@@ -1,127 +1,259 @@
-// Which trips on this device arrived from someone else's share link, and how to read that
-// link again. Nothing in the trip itself records it — an imported copy keeps the sender's
-// `trip.id` and is otherwise a trip like any other — so the receiving end is remembered
-// here, keyed by profile slot like the Drive binding and the sender-side share link are.
+// Reactive state for which trips on this device arrived from someone else's share link
+// (`upstream` remote), backed by `infra/storage/trip-origins.ts`.
 //
-// Only a trip that landed in a slot of its own, keeping the link's own identity, is
-// marked. Reopening a persistent link for a trip this device already holds is taking an
-// update to your own trip rather than being handed someone else's, and a copy that had to
-// be re-identified to sit beside it (`placeTrip`'s `copy`) deliberately forked away from the link.
+// A slot is marked when a link's trip lands in a slot of its own, keeping the link's own
+// identity, or when its Drive file carries an origin another of the user's devices recorded.
+// Reopening a persistent link for a trip this device already holds is taking an update to
+// your own trip rather than being handed someone else's, and a copy that had to be
+// re-identified to sit beside it (`placeTrip`'s `copy`) deliberately forked away from the link.
+// 停止追蹤 leaves a tombstone rather than nothing, because an empty slot is exactly what Drive
+// adoption fills in.
 //
-// The record holds the link's id next to its key, which is what lets a background check
-// ask the sender for a newer version without the URL being reopened. The privacy rule is
-// unchanged: the pair never meets off the device. This device already holds the plaintext
-// trip the key protects, so keeping the pair locally gives away nothing an attacker with
-// this device did not already have — the same reasoning as the sender's own record in
-// `infra/storage/share-links.ts`. An `editToken` is never part of this: a recipient has
-// no authority over the sender's blob and must never be handed any.
-//
-// A rune rather than a plain module read, because an import lands while 行程管理 is already
-// on screen and the badge has to appear without a remount.
+// A rune rather than a plain module read, because an import or Drive adoption lands while
+// 行程管理 is already on screen and the badge / remote card have to update without a remount.
 
-import { yamlFingerprint } from "$lib/domain/utils";
-import { appStorage } from "$lib/infra/storage/app-storage";
+import { sharedYamlFingerprint } from "$lib/domain/trip-progress";
+import {
+    loadTripOriginMap,
+    saveTripOriginMap,
+    TRIP_ORIGINS_KEY,
+    type TripOrigin,
+    type TripOriginMap,
+} from "$lib/infra/storage/trip-origins";
+import { shareLinks } from "./share-link.svelte";
 
-export const TRIP_ORIGINS_KEY = "trip_origins";
+export { TRIP_ORIGINS_KEY, type TripOrigin };
 
-/** What a slot remembers about the link its trip came from. */
-export interface TripOrigin {
-    /** ISO date-time the shared trip landed. */
-    receivedAt: string;
-    /**
-     * hop blob id and its AES key. Absent for an inline `#s=` link, which no server holds
-     * and which therefore can never be re-read — such a trip is marked, but not watched.
-     */
-    id?: string;
-    key?: string;
-    /**
-     * `yamlFingerprint` of the version last taken from this link, canonicalized. Both
-     * questions a background check asks are measured against it: the sender moved when the
-     * link no longer matches it, and this device moved when the local copy does not.
-     */
-    takenHash?: string;
+export function originStamp(origin: TripOrigin): number {
+    const ms = Date.parse(origin.updatedAt ?? origin.receivedAt);
+    return Number.isNaN(ms) ? 0 : ms;
 }
 
-type TripOriginMap = Record<string, TripOrigin>;
-
-function isOrigin(value: unknown): value is TripOrigin {
-    if (!value || typeof value !== "object") return false;
-    const o = value as TripOrigin;
-    return typeof o.receivedAt === "string"
-        && (o.id === undefined || typeof o.id === "string")
-        && (o.key === undefined || typeof o.key === "string")
-        && (o.takenHash === undefined || typeof o.takenHash === "string");
-}
-
-/** Unreadable or malformed storage yields {}; a malformed entry is dropped, not the map. */
-function loadOrigins(): TripOriginMap {
-    try {
-        const raw = appStorage.get(TRIP_ORIGINS_KEY);
-        if (!raw) return {};
-        const parsed: unknown = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-        const out: TripOriginMap = {};
-        for (const [profileId, value] of Object.entries(parsed as Record<string, unknown>)) {
-            if (isOrigin(value)) out[profileId] = value;
-        }
-        return out;
-    } catch {
-        return {};
-    }
+function withoutPendingPush(origin: TripOrigin): TripOrigin {
+    if (!origin.pendingPush) return origin;
+    const copy = { ...origin };
+    delete copy.pendingPush;
+    return copy;
 }
 
 class TripOriginStore {
     // Read at construction like the share links are; the loader swallows a blocked
     // localStorage, so import stays safe under vitest.
-    private origins = $state<TripOriginMap>(loadOrigins());
+    private origins = $state<TripOriginMap>(loadTripOriginMap());
 
-    /** Whether the trip in this slot came from someone else's share link. */
+    /** The active upstream share record for this slot (null when untracked or absent). */
+    forTrip(profileId: string): TripOrigin | null {
+        const origin = this.origins[profileId];
+        return origin && !origin.untracked ? origin : null;
+    }
+
+    /** Raw record including untracked tombstones and pendingPush flags, for Drive sync. */
+    rawForTrip(profileId: string): TripOrigin | null {
+        return this.origins[profileId] ?? null;
+    }
+
+    /** Whether the trip in this slot is actively tracking someone else's share link. */
     isShared(profileId: string): boolean {
-        return profileId in this.origins;
+        return this.forTrip(profileId) !== null;
     }
 
     /** The link to re-read for updates, or null for a slot that has none to re-read. */
     linkFor(profileId: string): { id: string; key: string; } | null {
-        const origin = this.origins[profileId];
+        const origin = this.forTrip(profileId);
         return origin?.id && origin.key ? { id: origin.id, key: origin.key } : null;
     }
 
-    /** The version last taken from this slot's link, or null when nothing has been taken. */
+    /** The shared-content fingerprint last taken from this slot's link, or null. */
     takenHash(profileId: string): string | null {
-        return this.origins[profileId]?.takenHash ?? null;
+        return this.forTrip(profileId)?.takenHash ?? null;
+    }
+
+    /** Slots whose local origin state (e.g. 保留本機版本, 停止追蹤) still needs a Drive metadata patch. */
+    pendingPushIds(): string[] {
+        return Object.entries(this.origins)
+            .filter(([, origin]) => origin.pendingPush === true)
+            .map(([profileId]) => profileId);
+    }
+
+    /** Mark a slot's local origin state as needing a Drive metadata push. */
+    markPendingPush(profileId: string): void {
+        const origin = this.origins[profileId];
+        if (!origin || origin.pendingPush) return;
+        this.write({ ...this.origins, [profileId]: { ...origin, pendingPush: true } });
+    }
+
+    /** Whether `linkId` belongs to this slot's own published share link (self-origin guard). */
+    isOwnLink(profileId: string, linkId: string | undefined, extraOwnShareId?: string): boolean {
+        if (!linkId) return false;
+        const localOwnId = shareLinks.forTrip(profileId)?.id;
+        return linkId === localOwnId || (!!extraOwnShareId && linkId === extraOwnShareId);
+    }
+
+    /** Clear the pendingPush flag only if the local origin is still the exact revision pushed. */
+    markSynced(profileId: string, expectedUpdatedAt: string | undefined): void {
+        const origin = this.origins[profileId];
+        if (!origin?.pendingPush) return;
+        if (origin.updatedAt !== expectedUpdatedAt) return;
+        this.write({ ...this.origins, [profileId]: withoutPendingPush(origin) });
     }
 
     /**
-     * Record that this slot's trip arrived from `link`, holding `yaml` as what was taken.
-     * `yaml` must be the canonical form that gets compared later, not the bytes off the
-     * wire — a fingerprint of anything else would report a change nobody made.
+     * Record that this slot's trip arrived from `link`, holding `yaml`'s shared content as
+     * what was taken. Personal progress (`checked` / `status`) is stripped before hashing so
+     * ticking checklists locally never reads as a divergence from the sender.
      */
     markShared(profileId: string, link: { id: string; key: string; } | null, yaml: string): void {
+        if (this.isOwnLink(profileId, link?.id)) return;
+        const now = new Date().toISOString();
         this.write({
             ...this.origins,
             [profileId]: {
-                receivedAt: new Date().toISOString(),
+                receivedAt: now,
+                updatedAt: now,
                 ...(link ?? {}),
-                takenHash: yamlFingerprint(yaml),
+                takenHash: sharedYamlFingerprint(yaml),
             },
         });
     }
 
     /**
-     * Record `yaml` as the version this slot has now taken from its link — after landing an
-     * update, and equally after declining one, which settles that offer without taking it.
-     * A no-op for a slot that is not tracking a link. `link`, when given, replaces the one
-     * being watched: a reopened link may be one the sender recreated under a new id.
+     * Record `yaml`'s shared content as the version this slot has now taken (or declined)
+     * from its link. A no-op for a slot that is not actively tracking a link. `link`, when
+     * given, replaces the one being watched: a reopened link may be one the sender recreated
+     * under a new id.
      */
     recordTaken(profileId: string, yaml: string, link?: { id: string; key: string; }): void {
-        const origin = this.origins[profileId];
-        if (!origin) return;
-        this.write({ ...this.origins, [profileId]: { ...origin, ...(link ?? {}), takenHash: yamlFingerprint(yaml) } });
+        this.recordTakenHash(profileId, sharedYamlFingerprint(yaml), link);
     }
 
-    /** For a slot that is being deleted or refilled — the mark describes the trip, not the slot. */
+    /** Like `recordTaken`, when the caller already computed the shared-content fingerprint. */
+    recordTakenHash(
+        profileId: string,
+        takenHash: string,
+        link?: { id: string; key: string; },
+        options?: { pendingPush?: boolean; },
+    ): void {
+        if (this.isOwnLink(profileId, link?.id)) {
+            this.forget(profileId);
+            return;
+        }
+        const origin = this.forTrip(profileId);
+        if (!origin) return;
+        if (this.isOwnLink(profileId, origin.id)) {
+            this.forget(profileId);
+            return;
+        }
+        this.write({
+            ...this.origins,
+            [profileId]: {
+                ...origin,
+                ...(link ?? {}),
+                takenHash,
+                updatedAt: new Date().toISOString(),
+                ...(options?.pendingPush ? { pendingPush: true } : {}),
+            },
+        });
+    }
+
+    /**
+     * Stop watching the upstream link while keeping a tombstone so Drive listings cannot
+     * re-adopt an older origin onto this slot. Returns whether there was an active origin.
+     */
+    untrack(profileId: string): boolean {
+        const origin = this.forTrip(profileId);
+        if (!origin) return false;
+        this.write({
+            ...this.origins,
+            [profileId]: {
+                receivedAt: origin.receivedAt,
+                updatedAt: new Date().toISOString(),
+                untracked: true,
+                pendingPush: true,
+            },
+        });
+        return true;
+    }
+
+    /**
+     * Adopt an upstream origin carried on the recipient's own Drive file so another device
+     * (or an installed iOS PWA) keeps watching the sender's link. Respects local untracked
+     * tombstones and pending local pushes unless Drive already carries a strictly newer revision.
+     */
+    adopt(profileId: string, incoming: TripOrigin, extraOwnShareId?: string): void {
+        if (this.isOwnLink(profileId, incoming.id, extraOwnShareId)) return;
+        const existing = this.origins[profileId];
+        if (!existing) {
+            this.write({ ...this.origins, [profileId]: withoutPendingPush(incoming) });
+            return;
+        }
+        const incomingNewer = originStamp(incoming) > originStamp(existing);
+        if (existing.pendingPush && !incomingNewer) return;
+        if (existing.untracked) {
+            // Only a newer active origin revives an untracked slot; a newer remote tombstone
+            // satisfies our pending push.
+            if (!incomingNewer) return;
+            if (!incoming.untracked || existing.pendingPush) {
+                this.write({ ...this.origins, [profileId]: withoutPendingPush(incoming) });
+            }
+            return;
+        }
+        if (incoming.untracked) {
+            if (!incomingNewer) return;
+            this.write({
+                ...this.origins,
+                [profileId]: {
+                    receivedAt: existing.receivedAt,
+                    updatedAt: incoming.updatedAt ?? incoming.receivedAt,
+                    untracked: true,
+                },
+            });
+            return;
+        }
+        const sameLink = existing.id === incoming.id && existing.key === incoming.key;
+        const sameHash = existing.takenHash === incoming.takenHash;
+        if (sameLink && sameHash && !existing.pendingPush) return;
+        const fillsLink = !(existing.id && existing.key) && !!(incoming.id && incoming.key);
+        const fillsHash = !existing.takenHash && !!incoming.takenHash;
+        if (!incomingNewer && !fillsLink && !fillsHash) return;
+        this.write({
+            ...this.origins,
+            [profileId]: {
+                receivedAt: existing.receivedAt,
+                updatedAt: incomingNewer ? (incoming.updatedAt ?? incoming.receivedAt) : (existing.updatedAt ?? existing.receivedAt),
+                ...(incoming.id && incoming.key
+                    ? { id: incoming.id, key: incoming.key }
+                    : existing.id && existing.key
+                    ? { id: existing.id, key: existing.key }
+                    : {}),
+                takenHash: incomingNewer ? (incoming.takenHash ?? existing.takenHash) : (existing.takenHash ?? incoming.takenHash),
+            },
+        });
+    }
+
+    /**
+     * Reconcile the slot's origin after a Drive pull overwrote local YAML, so an active slot's
+     * `takenHash` describes the YAML that actually landed rather than a discarded local choice.
+     * Leaves the slot untouched when Drive carried no origin, and preserves a local untracked
+     * tombstone unless Drive carries a strictly newer active origin and no untrack push is pending.
+     */
+    replaceFromRemote(profileId: string, remoteOrigin: TripOrigin | undefined, extraOwnShareId?: string): void {
+        if (!remoteOrigin || this.isOwnLink(profileId, remoteOrigin.id, extraOwnShareId)) return;
+        const existing = this.origins[profileId];
+        if (existing?.untracked) {
+            if (remoteOrigin.untracked) {
+                if (originStamp(remoteOrigin) >= originStamp(existing)) {
+                    this.write({ ...this.origins, [profileId]: withoutPendingPush(remoteOrigin) });
+                }
+                return;
+            }
+            if (existing.pendingPush || originStamp(remoteOrigin) <= originStamp(existing)) return;
+        }
+        this.write({ ...this.origins, [profileId]: withoutPendingPush(remoteOrigin) });
+    }
+
+    /** For a slot that is being deleted or reset — drops the entry (including any tombstone). */
     forget(profileId: string): void {
-        if (!this.isShared(profileId)) return;
+        if (!(profileId in this.origins)) return;
         const next = { ...this.origins };
         delete next[profileId];
         this.write(next);
@@ -132,8 +264,7 @@ class TripOriginStore {
     private write(next: TripOriginMap): void {
         this.origins = next;
         try {
-            if (Object.keys(next).length === 0) appStorage.remove(TRIP_ORIGINS_KEY);
-            else appStorage.set(TRIP_ORIGINS_KEY, JSON.stringify(next));
+            saveTripOriginMap(next);
         } catch (err) {
             console.error("Failed to record trip origin:", err);
         }

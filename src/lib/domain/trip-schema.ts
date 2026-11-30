@@ -85,7 +85,7 @@ const eventEntries = {
     desc: v.optional(text(`詳細說明描述，${MARKDOWN_HINT}`)),
     status: v.optional(v.pipe(
         v.picklist(["done", "skipped"]),
-        v.description("打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，並隨 YAML 與分享連結保留進度。"),
+        v.description("打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，隨 YAML 與雲端同步保留；屬於個人進度，分享連結會去除，不會帶給收到的人。"),
     )),
     bullets: v.optional(v.pipe(v.array(v.string()), v.description(`備註條列式項目，例如訂位確認碼、入住須知。${MARKDOWN_HINT}（不支援 HTML）`))),
     localName: v.optional(text(LOCAL_NAME_DESC)),

@@ -1141,4 +1141,268 @@ describe("sync: the share link rides in appProperties", () => {
 
         expect(calls.at(-1)?.body).toBe('{"appProperties":{"shareLink":null,"shareLinkAt":null}}');
     });
+
+    it("syncs tripOrigin in appProperties on push and clears it when untracked", async () => {
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-shared" } }),
+        );
+        await loadSync();
+        const calls = createDriveStub({ upload: { id: "file-1", name: "東京.yaml" } });
+
+        await sync.sync(YAML_A, TRIP);
+
+        const upload = calls.find(c => c.url.includes("/upload/"));
+        expect(upload?.body).toContain(`"originLink":"${LINK.id}.${LINK.key}"`);
+        expect(upload?.body).toContain("h-shared");
+        expect(upload?.body).not.toContain("edit-token");
+
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        tripOrigins.untrack(TRIP);
+        await sync.pushTripOrigin(TRIP);
+        expect(calls.at(-1)?.body).toContain('"originLink":"untracked"');
+    });
+
+    it("retries a pending origin push on the next refreshFiles when an earlier push had no cached token", async () => {
+        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) } });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+        );
+        await loadSync();
+        // Token expired while user chose 停止追蹤 → queued as pendingPush.
+        gdrive.clearCachedAccessToken();
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        tripOrigins.untrack(TRIP);
+        await sync.pushTripOrigin(TRIP);
+        expect(tripOrigins.pendingPushIds()).toEqual([TRIP]);
+
+        // Next listing with a valid token flushes the untracked tombstone instead of re-adopting Drive's older origin.
+        gdrive.setCachedAccessToken("valid-token", 3600);
+        const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
+        const oldRemoteOrigin = encodeTripOriginProperties({
+            receivedAt: "2026-09-04T00:00:00.000Z",
+            updatedAt: "2026-09-04T00:00:00.000Z",
+            id: LINK.id,
+            key: LINK.key,
+            takenHash: "h-v1",
+        })!;
+        const calls = createDriveStub({
+            list: [{ id: "file-1", name: "東京.yaml", modifiedTime: "2026-09-05T00:00:00.000Z", md5Checksum: "md5-1", appProperties: { contentHash: yamlFingerprint(YAML_A), ...oldRemoteOrigin } }],
+        });
+
+        await sync.refreshFiles({ force: true });
+
+        expect(calls.some(c => c.method === "PATCH" && c.body?.includes('"originLink":"untracked"'))).toBe(true);
+        expect(tripOrigins.isShared(TRIP)).toBe(false);
+        expect(tripOrigins.pendingPushIds()).toEqual([]);
+    });
+
+    it("ignores and clears a self-referential origin on Drive when shareLink owns the same id", async () => {
+        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) } });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+        );
+        await loadSync();
+        const calls = createDriveStub({
+            meta: {
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-1",
+                    appProperties: {
+                        contentHash: yamlFingerprint(YAML_A),
+                        shareLink: `${LINK.id}.${LINK.key}.${LINK.editToken}`,
+                        shareLinkAt: "...",
+                        originLink: `${LINK.id}.${LINK.key}`,
+                        originState: "...",
+                    },
+                },
+            },
+        });
+
+        await sync.sync(YAML_A, TRIP);
+
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        expect(tripOrigins.isShared(TRIP)).toBe(false);
+        expect(calls.some(c => c.method === "PATCH" && c.body === '{"appProperties":{"originLink":null,"originState":null}}')).toBe(true);
+    });
+
+    it("replaces a newer local takenHash with the remote origin when committing a forced pull", async () => {
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+        });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-10T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-newer-local" } }),
+        );
+        await loadSync();
+        const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
+        const cloudOrigin = encodeTripOriginProperties({
+            receivedAt: "2026-09-04T00:00:00.000Z",
+            updatedAt: "2026-09-05T00:00:00.000Z",
+            id: LINK.id,
+            key: LINK.key,
+            takenHash: "h-cloud-v1",
+        })!;
+        createDriveStub({
+            meta: {
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-2",
+                    appProperties: { contentHash: yamlFingerprint(YAML_B), ...cloudOrigin },
+                },
+            },
+            download: YAML_B,
+        });
+
+        const res = await sync.sync(YAML_A, TRIP, { force: "remote" });
+        res?.commit?.();
+
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        expect(tripOrigins.takenHash(TRIP)).toBe("h-cloud-v1");
+    });
+
+    it("adopts tripOrigin on pull commit, not before pulling when remote YAML moved ahead", async () => {
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+        });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+        );
+        await loadSync();
+        const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
+        const newerOrigin = encodeTripOriginProperties({
+            receivedAt: "2026-09-04T00:00:00.000Z",
+            updatedAt: "2026-09-06T00:00:00.000Z",
+            id: LINK.id,
+            key: LINK.key,
+            takenHash: "h-v2",
+        })!;
+        createDriveStub({
+            meta: {
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-2",
+                    appProperties: { contentHash: yamlFingerprint(YAML_B), ...newerOrigin },
+                },
+            },
+            download: YAML_B,
+        });
+
+        const res = await sync.sync(YAML_A, TRIP);
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        // Not committed yet: takenHash stays at h-v1 so this device does not claim v2 before landing it.
+        expect(tripOrigins.takenHash(TRIP)).toBe("h-v1");
+
+        res?.commit?.();
+        expect(tripOrigins.takenHash(TRIP)).toBe("h-v2");
+    });
+
+    it("preserves a pending local untracked tombstone when pulling a Drive copy with an older active origin", async () => {
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+        });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({
+                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-10T00:00:00.000Z", untracked: true, pendingPush: true },
+            }),
+        );
+        await loadSync();
+        const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
+        const olderActiveOrigin = encodeTripOriginProperties({
+            receivedAt: "2026-09-01T00:00:00.000Z",
+            updatedAt: "2026-09-02T00:00:00.000Z",
+            id: LINK.id,
+            key: LINK.key,
+            takenHash: "h-v1",
+        })!;
+        createDriveStub({
+            meta: {
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-2",
+                    appProperties: { contentHash: yamlFingerprint(YAML_B), ...olderActiveOrigin },
+                },
+            },
+            download: YAML_B,
+        });
+
+        const res = await sync.sync(YAML_A, TRIP);
+        res?.commit?.();
+
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        expect(tripOrigins.isShared(TRIP)).toBe(false);
+        expect(tripOrigins.pendingPushIds()).toEqual([TRIP]);
+    });
+
+    it("skips flushing a stale pending origin push when Drive already carries a newer origin", async () => {
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+        });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({
+                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-02T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-stale-local", pendingPush: true },
+            }),
+        );
+        await loadSync();
+        const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
+        const newerDriveOrigin = encodeTripOriginProperties({
+            receivedAt: "2026-09-01T00:00:00.000Z",
+            updatedAt: "2026-09-05T00:00:00.000Z",
+            id: LINK.id,
+            key: LINK.key,
+            takenHash: "h-newer-drive",
+        })!;
+        const calls = createDriveStub({
+            list: [{ id: "file-1", name: "東京.yaml", modifiedTime: "2026-09-05T00:00:00.000Z", md5Checksum: "md5-1", appProperties: { contentHash: yamlFingerprint(YAML_A), ...newerDriveOrigin } }],
+        });
+
+        await sync.refreshFiles({ force: true });
+
+        expect(calls.some(c => c.method === "PATCH")).toBe(false);
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        expect(tripOrigins.takenHash(TRIP)).toBe("h-newer-drive");
+        expect(tripOrigins.pendingPushIds()).toEqual([]);
+    });
+
+    it("keeps pendingPush if the local origin changes while pushTripOrigin is in flight", async () => {
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+        });
+        localStorage.setItem(
+            "showmeway_trip_origins",
+            JSON.stringify({
+                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-02T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" },
+            }),
+        );
+        await loadSync();
+        let releasePatch!: () => void;
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() =>
+                new Promise(resolve => {
+                    releasePatch = () => resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: "file-1" }) });
+                })
+            ),
+        );
+
+        const { tripOrigins } = await import("./trip-origin.svelte");
+        const inFlight = sync.pushTripOrigin(TRIP);
+        await vi.waitFor(() => expect(releasePatch).toBeTypeOf("function"));
+        // While PATCH is still in flight, user untracks the trip (writing a newer timestamp).
+        tripOrigins.untrack(TRIP);
+        releasePatch();
+        await inFlight;
+
+        expect(tripOrigins.isShared(TRIP)).toBe(false);
+        expect(tripOrigins.pendingPushIds()).toEqual([TRIP]);
+    });
 });

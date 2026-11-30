@@ -6,7 +6,11 @@ import {
     serializeToYaml,
     validateYaml,
 } from "$lib/domain/trip";
-import { isCalendarDate } from "$lib/domain/utils";
+import { serializeSharedYaml } from "$lib/domain/trip-progress";
+import {
+    isCalendarDate,
+    yamlFingerprint,
+} from "$lib/domain/utils";
 import {
     clearDeadShareLink,
     type CloudTripFile,
@@ -20,6 +24,7 @@ import {
     saveTripSyncMap,
     setCachedAccessToken,
     type TripSyncRecord,
+    updateCloudShareLink,
     uploadAttachment,
 } from "$lib/infra/http/gdrive";
 import {
@@ -645,8 +650,8 @@ async function push(): Promise<void> {
     else console.log(`已上傳到雲端「${file.name}」${forced ? "（以本機版本為準；Drive 的版本記錄還留著舊版）" : ""}`);
     const link = plan.remoteFile?.shareLink;
     if (!link) return;
-    // The app marks a link stale only for an edit made on that device, never for a version it
-    // pulled, so skipping the update here would leave nothing to remind the owner.
+    // A device that pulls this version would offer to update the link, but only once the owner
+    // opens it; refreshing here gets the new version to the people holding the link now.
     if (flags["no-share"]) console.log(`沒有更新分享連結（--no-share），連結上還是舊版本。${RESHARE_HINT}`);
     else await refreshShareLink(token, file.id, link, yaml);
 }
@@ -674,16 +679,22 @@ async function attach(path: string): Promise<void> {
 
 const RESHARE_HINT = "要更新時，手機載入新版後到「工具 → 行程管理」按「更新分享連結」";
 
-/** Replaces the ciphertext behind `link` with `yaml` (canonical, as the app shares it), keeping its id and key, so the URL already handed out shows this version. */
+/** Replaces the ciphertext behind `link` with `yaml`'s shared content (personal progress stripped), keeping its id and key, and records `publishedHash` back onto Drive. */
 async function refreshShareLink(token: string, fileId: string, link: ShareLinkRecord, yaml: string): Promise<void> {
     // A later push finds nothing to send and never gets here, so the message has to say the retry is the phone's.
     const failed = (reason: string) => {
         console.error(`雲端已經更新，但分享連結沒更新（重跑 push 不會再試）：${reason}`);
         process.exitCode = 1;
     };
+    const sharedYaml = serializeSharedYaml(validateYaml(yaml));
+    const publishedHash = yamlFingerprint(sharedYaml);
+    if (link.publishedHash && link.publishedHash === publishedHash) {
+        console.log("分享連結已是最新版本（僅個人勾選狀態異動）");
+        return;
+    }
     let payload: string;
     try {
-        payload = await resealShareToken(yaml, link.key);
+        payload = await resealShareToken(sharedYaml, link.key);
     } catch {
         // A malformed key in the file's properties; the push itself has already landed.
         return failed("Drive 上記的連結資料不完整，要分享得回手機重新產生一條");
@@ -698,6 +709,14 @@ async function refreshShareLink(token: string, fileId: string, link: ShareLinkRe
         const dropped = await clearDeadShareLink(token, fileId, link.id).catch(() => false);
         return failed(`hop 回報這條連結已經失效${dropped ? "，已從雲端拿掉" : ""}，要分享得回手機重新產生一條`);
     }
+    // Stamp the fresh publishedHash onto Drive so phones pulling this push immediately know
+    // the share link is up to date (best effort: the hop update itself already succeeded).
+    await updateCloudShareLink(token, fileId, {
+        ...link,
+        updatedAt: new Date().toISOString(),
+        expiresAt: updated.expiresAt !== null ? new Date(updated.expiresAt).toISOString() : link.expiresAt,
+        publishedHash,
+    }).catch(() => {});
     const url = buildShortShareUrl(link.id, link.key, SITE_URL);
     console.log(url ? `分享連結已更新：${url}` : "分享連結已更新");
 }

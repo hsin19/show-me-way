@@ -643,12 +643,55 @@ todo:
             });
             shareLinks.adopt(profileId, { id: "own00001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
             await store.load();
-            store.toggleChecklistItem("todo", store.data!.todo[0]!._id!);
+            store.addChecklistItem("todo", "帶雨傘");
 
             await store.saveFromEditor(profileId, appStorage.get(USER_YAML_KEY)!);
             vi.advanceTimersByTime(12_000);
 
             expect(toast.items.at(-1)?.message).toBe("行程有改動，分享連結還是舊版本");
+            shareLinks.forget(profileId);
+        });
+
+        it("does not mark the share link stale when only personal checklist ticks or event check-ins change", async () => {
+            vi.useFakeTimers();
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            shareLinks.adopt(profileId, {
+                id: "own00003",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+                expiresAt: null,
+                publishedHash: yamlFingerprint(LOCAL_YAML),
+            });
+            await store.load();
+            clearToastByKey("publish-pending");
+            store.toggleChecklistItem("todo", store.data!.todo[0]!._id!);
+            store.setEventStatus(store.data!.days[0]!.timeline[0]!._id!, "done");
+
+            vi.advanceTimersByTime(12_000);
+
+            expect(store.isLinkStale(profileId, appStorage.get(USER_YAML_KEY)!)).toBe(false);
+            expect(toast.items.map(item => item.message)).not.toContain("行程有改動，分享連結還是舊版本");
+            shareLinks.forget(profileId);
+        });
+
+        it("does not mark the share link stale when another device published a newer version ahead of this device", () => {
+            const v1Hash = yamlFingerprint(LOCAL_YAML);
+            shareLinks.adopt(
+                profileId,
+                { id: "own00004", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null, publishedHash: v1Hash },
+                v1Hash,
+            );
+            // Another device updated the share link to v2 and wrote publishedHash to Drive, while this device still holds v1.
+            shareLinks.adopt(
+                profileId,
+                { id: "own00004", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z", expiresAt: null, publishedHash: "hash-v2" },
+            );
+
+            expect(store.isLinkStale(profileId, LOCAL_YAML)).toBe(false);
             shareLinks.forget(profileId);
         });
 
@@ -662,9 +705,9 @@ todo:
             await store.load();
             // Toasts are module state; an earlier test may have left this very prompt up.
             clearToastByKey("publish-pending");
-            const itemId = store.data!.todo[0]!._id!;
-            store.toggleChecklistItem("todo", itemId);
-            store.toggleChecklistItem("todo", itemId);
+            store.addChecklistItem("todo", "帶雨傘");
+            const addedId = store.data!.todo.at(-1)!._id!;
+            store.deleteChecklistItem("todo", addedId);
 
             vi.advanceTimersByTime(12_000);
 
@@ -1081,5 +1124,58 @@ days:
         // Settled rather than suppressed: the sender's copy counts as taken, so a later
         // check of that same version finds nothing and only their next change asks again.
         expect(tripOrigins.takenHash(profileId)).toBe(yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))));
+    });
+
+    it("preserves local checklist ticks and event check-ins when taking an upstream update, without raising a conflict", async () => {
+        const withChecklist = serializeToYaml(validateYaml(`${RECEIVED_YAML}todo:\n  - text: 買網卡\npacking:\n  - text: 護照\n`));
+        const sendersUpdate = withChecklist.replace("朋友的行程", "朋友的行程二版");
+        await stubLinkPayload(sendersUpdate);
+        appStorage.set(USER_YAML_KEY, withChecklist);
+        store.data = validateYaml(withChecklist);
+        tripOrigins.markShared(profileId, LINK, withChecklist);
+
+        // Recipient ticks checklist and marks an event done locally
+        store.toggleChecklistItem("todo", store.data.todo[0]!._id!);
+        store.toggleChecklistItem("packing", store.data.packing[0]!._id!);
+        store.setEventStatus(store.data.days[0]!.timeline[0]!._id!, "done");
+
+        await store.checkSharedTripForUpdates(() => {});
+
+        expect(store.sharedUpdate?.localChanged).toBe(false);
+        const outcome = await store.takeSharedUpdate();
+        expect(outcome?.kind).toBe("landed");
+        const landed = appStorage.get(USER_YAML_KEY) ?? "";
+        expect(landed).toContain("朋友的行程二版");
+        expect(landed).toContain("checked: true");
+        expect(landed).toContain("status: done");
+    });
+
+    it("manual check bypasses cooldown and reports up-to-date, and untrack clears origin", async () => {
+        await stubLinkPayload(received);
+        tripOrigins.markShared(profileId, LINK, received);
+
+        // Background check populates lastSharedCheckAt
+        await store.checkSharedTripForUpdates(() => {});
+        // Manual check right after still fetches and reports up-to-date
+        await store.checkSharedTripForUpdates(() => {}, { manual: true });
+        expect(toast.items.at(-1)?.message).toBe("目前已經是分享連結的最新版本");
+
+        const pushOrigin = vi.spyOn(gdriveSync, "pushTripOrigin").mockResolvedValue();
+        store.untrackSharedTrip(profileId);
+        expect(tripOrigins.isShared(profileId)).toBe(false);
+        expect(pushOrigin).toHaveBeenCalledWith(profileId);
+        expect(toast.items.at(-1)?.message).toBe("已停止追蹤分享連結的更新");
+    });
+
+    it("ignores and clears a self-referential origin matching this slot's own share link", async () => {
+        await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+        shareLinks.adopt(profileId, { id: LINK.id, key: LINK.key, editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+        tripOrigins.markShared(profileId, LINK, received);
+
+        await store.checkSharedTripForUpdates(() => {});
+
+        expect(store.sharedUpdate).toBeNull();
+        expect(tripOrigins.isShared(profileId)).toBe(false);
+        shareLinks.forget(profileId);
     });
 });

@@ -18,6 +18,13 @@ import {
     removeCachedKeys,
     writeCachedJson,
 } from "$lib/infra/storage/storage-cache";
+import {
+    decodeTripOriginProperties,
+    encodeTripOriginProperties,
+    ORIGIN_LINK_PROPERTY,
+    ORIGIN_STATE_PROPERTY,
+    type TripOrigin,
+} from "$lib/infra/storage/trip-origins";
 
 export const GDRIVE_FOLDER_NAME = "ShowMeWay";
 const FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
@@ -61,6 +68,12 @@ export interface CloudTripFile {
      * uploaded since.
      */
     shareLink?: ShareLinkRecord;
+    /**
+     * The upstream share link this trip arrived from (recipient side, never an `editToken`),
+     * carried in the recipient's own Drive `appProperties` so their other devices keep
+     * checking the sender for updates.
+     */
+    tripOrigin?: TripOrigin;
 }
 
 /**
@@ -455,7 +468,15 @@ interface RawDriveFile {
     size?: string;
     md5Checksum?: string;
     trashed?: boolean;
-    appProperties?: { showmewayTripId?: string; startDate?: string; contentHash?: string; shareLink?: string; shareLinkAt?: string; };
+    appProperties?: {
+        showmewayTripId?: string;
+        startDate?: string;
+        contentHash?: string;
+        shareLink?: string;
+        shareLinkAt?: string;
+        originLink?: string;
+        originState?: string;
+    };
 }
 
 /** Fetch metadata of a single Google Drive file */
@@ -483,6 +504,7 @@ export async function fetchCloudTripMeta(token: string, fileId: string): Promise
         md5Checksum: f.md5Checksum,
         contentHash: f.appProperties?.contentHash,
         shareLink: decodeShareLinkProperties(f.appProperties?.shareLink, f.appProperties?.shareLinkAt) ?? undefined,
+        tripOrigin: decodeTripOriginProperties(f.appProperties?.originLink, f.appProperties?.originState) ?? undefined,
     };
 }
 
@@ -533,6 +555,7 @@ export async function listCloudTrips(token: string): Promise<CloudTripFile[]> {
             md5Checksum: f.md5Checksum,
             contentHash: f.appProperties?.contentHash,
             shareLink: decodeShareLinkProperties(f.appProperties?.shareLink, f.appProperties?.shareLinkAt) ?? undefined,
+            tripOrigin: decodeTripOriginProperties(f.appProperties?.originLink, f.appProperties?.originState) ?? undefined,
         }));
 }
 
@@ -582,6 +605,14 @@ function shareLinkProperties(record: ShareLinkRecord | null): Record<string, str
     };
 }
 
+function tripOriginProperties(origin: TripOrigin | null): Record<string, string | null> {
+    const encoded = origin && encodeTripOriginProperties(origin);
+    return {
+        [ORIGIN_LINK_PROPERTY]: encoded?.originLink ?? null,
+        [ORIGIN_STATE_PROPERTY]: encoded?.originState ?? null,
+    };
+}
+
 function buildMultipartBody(boundary: string, metadata: Record<string, unknown>, content: string): string {
     return [
         `--${boundary}`,
@@ -607,7 +638,7 @@ export async function uploadOrUpdateCloudTrip(
     token: string,
     tripName: string,
     yamlContent: string,
-    options: { fileId?: string; tripId?: string; shareLink?: ShareLinkRecord | null; } = {},
+    options: { fileId?: string; tripId?: string; shareLink?: ShareLinkRecord | null; tripOrigin?: TripOrigin | null; } = {},
 ): Promise<CloudTripFile> {
     const boundary = `-------ShowMeWayBoundary${Date.now()}`;
     const fileName = `${tripName.trim() || "未命名行程"}.yaml`;
@@ -633,6 +664,9 @@ export async function uploadOrUpdateCloudTrip(
     // that minted it. Only an explicit null (a revoke) clears it.
     if (options.shareLink !== undefined) {
         Object.assign(appProperties, shareLinkProperties(options.shareLink));
+    }
+    if (options.tripOrigin !== undefined) {
+        Object.assign(appProperties, tripOriginProperties(options.tripOrigin));
     }
 
     let method: string;
@@ -713,21 +747,38 @@ export async function uploadAttachment(
     return { fileId: data.id, label, fileName };
 }
 
-/**
- * Writes just this trip's share-link properties onto its Drive file — minting or revoking
- * a link changes nothing in the YAML, so it must not cost an upload of the whole trip (or
- * disturb the content hash the sync decision is read from).
- */
-export async function updateCloudShareLink(token: string, fileId: string, record: ShareLinkRecord | null): Promise<void> {
+async function patchAppProperties(
+    token: string,
+    fileId: string,
+    appProperties: Record<string, string | null>,
+    errorLabel: string,
+): Promise<void> {
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
         method: "PATCH",
         headers: {
             "Authorization": `Bearer ${token}`,
             "Content-Type": "application/json",
         },
-        body: JSON.stringify({ appProperties: shareLinkProperties(record) }),
+        body: JSON.stringify({ appProperties }),
     });
-    assertDriveOk(res, "無法更新雲端的分享連結");
+    assertDriveOk(res, errorLabel);
+}
+
+/**
+ * Writes just this trip's share-link properties onto its Drive file — minting or revoking
+ * a link changes nothing in the YAML, so it must not cost an upload of the whole trip (or
+ * disturb the content hash the sync decision is read from).
+ */
+export async function updateCloudShareLink(token: string, fileId: string, record: ShareLinkRecord | null): Promise<void> {
+    await patchAppProperties(token, fileId, shareLinkProperties(record), "無法更新雲端的分享連結");
+}
+
+/**
+ * Writes or clears the upstream share-link origin on the recipient's own Drive file without
+ * touching the YAML — used when settling an offer without changing content, or untracking.
+ */
+export async function updateCloudTripOrigin(token: string, fileId: string, origin: TripOrigin | null): Promise<void> {
+    await patchAppProperties(token, fileId, tripOriginProperties(origin), "無法更新雲端的分享來源");
 }
 
 /**

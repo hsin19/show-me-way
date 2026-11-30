@@ -57,7 +57,14 @@ export type Placement =
  * captured earlier, to anything keyed by trip: a placement can move the active slot, so a
  * stale id would bind the new trip to the old one's cloud file.
  */
-export function placeTrip(yaml: string, ask: (question: PlaceQuestion) => boolean): Placement {
+export function placeTrip(
+    yaml: string,
+    ask: (question: PlaceQuestion) => boolean,
+    options?: {
+        /** Adjust `incoming` against the local trip it matches (same `trip.id`) before comparing or replacing; a forked copy lands as `incoming`, unadjusted. */
+        mergeIntoExisting?: (existing: TripData, incoming: TripData) => TripData;
+    },
+): Placement {
     let incoming: TripData;
     try {
         incoming = validateYaml(yaml);
@@ -70,20 +77,28 @@ export function placeTrip(yaml: string, ask: (question: PlaceQuestion) => boolea
     // case where the two are meant to diverge from here.
     const existing = findLocalTripByTripId(incoming.trip.id);
     if (existing !== null) {
+        let candidate = incoming;
+        if (options?.mergeIntoExisting) {
+            try {
+                candidate = options.mergeIntoExisting(validateYaml(existing.yaml), incoming);
+            } catch {
+                // Existing slot failed to parse; fall back to replacing with incoming verbatim.
+            }
+        }
         // A persistent link is reopened to pick up updates, so the common case is that
         // nothing changed since last time — asking to replace it with identical content
         // would only teach the user to dismiss the prompt. Storage holds only canonical
         // bytes, so comparing against the arrival's canonical form judges content alone.
-        if (existing.yaml === serializeToYaml(incoming)) {
+        if (existing.yaml === serializeToYaml(candidate)) {
             if (existing.profileId !== getActiveProfileId()) switchToProfile(existing.profileId);
             return { kind: "unchanged", profileId: existing.profileId };
         }
         const active = existing.profileId === getActiveProfileId();
-        if (ask({ kind: "replace", name: incoming.trip.name, active })) {
+        if (ask({ kind: "replace", name: candidate.trip.name, active })) {
             // Switching first is both what the user asked for and what puts the copy being
             // replaced in the backup ring, rather than whichever trip happened to be active.
             if (!active) switchToProfile(existing.profileId);
-            return { kind: "replaced", ...writeActiveTrip(incoming, { backup: true }) };
+            return { kind: "replaced", ...writeActiveTrip(candidate, { backup: true }) };
         }
         if (!ask({ kind: "copy" })) return { kind: "declined" };
         // Two trips sharing an id would fight over one Drive file.

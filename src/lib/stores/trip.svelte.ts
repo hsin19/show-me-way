@@ -26,6 +26,11 @@ import {
     validateYaml,
 } from "$lib/domain/trip";
 import {
+    carryPersonalProgress,
+    serializeSharedYaml,
+    sharedYamlFingerprint,
+} from "$lib/domain/trip-progress";
+import {
     getTodayIsoString,
     insertAtClamped,
     yamlFingerprint,
@@ -112,10 +117,12 @@ export type LandOutcome =
 /** A newer version of a received trip, waiting on the user. What 行程管理's strip renders. */
 export interface SharedUpdate {
     profileId: string;
-    /** The canonical YAML the link now carries — already validated, ready to land. */
+    /** The canonical YAML the link now carries — already validated and matched to this trip's id. */
     yaml: string;
+    /** `sharedYamlFingerprint` of `yaml`, recorded as `takenHash` once taken or declined. */
+    sharedHash: string;
     tripName: string;
-    /** Whether this device edited its copy since the version it last took from the link. */
+    /** Whether this device edited non-personal itinerary content since the version it last took from the link. */
     localChanged: boolean;
 }
 
@@ -191,15 +198,14 @@ export class TripStore {
     sharedLinkLoading = $state(false);
     /** True while a share link is being built — a hop round trip, so the buttons disable on it. */
     isSharing = $state(false);
+    /** True while the user manually asked to check a received share link for updates. */
+    checkingSharedUpdate = $state(false);
 
     private publishTimer: ReturnType<typeof setTimeout> | null = null;
     /**
-     * Per slot, the fingerprint of what its share link is taken to carry: what this device last
-     * published, or else what the slot held when first loaded this session or last received
-     * from elsewhere — a pulled or taken version is its sender's to put behind the link. A
-     * link is stale while the slot's bytes differ, so an edit undone is no longer one. In
-     * memory on purpose: nothing records what was last sent to hop, so a reload forgets, and
-     * the prompt under-offers rather than claiming a staleness it cannot prove.
+     * In-memory fallback baseline for legacy `ShareLinkRecord`s written before `publishedHash`
+     * was persisted: once a link is published or adopted with `publishedHash`, staleness is
+     * measured from storage instead and survives reloads and cross-device pulls.
      */
     private linkBaselines = new SvelteMap<string, string>();
     /**
@@ -262,6 +268,8 @@ export class TripStore {
 
             const profileId = ensureActiveProfileId();
             if (!this.linkBaselines.has(profileId)) this.linkCarriesStored(profileId);
+            const stored = this.storedYaml();
+            if (stored !== null) shareLinks.ensureLocalBasis(profileId, sharedYamlFingerprint(stored));
         } catch (err) {
             console.error("Failed to load trip data:", err);
             // Drop the previous trip too: with it still here, the tools tab keeps rendering it and the
@@ -477,7 +485,9 @@ export class TripStore {
         }
         this.isSharing = true;
         try {
-            const yaml = serializeToYaml(this.data);
+            // Strip personal checklist ticks and check-ins so recipients start clean and the
+            // sender's packing progress never leaks or marks the link stale.
+            const yaml = serializeSharedYaml(this.data);
             // Keyed by profile slot, like the Drive binding: a second tap must update the
             // link this trip already has rather than mint one the printed QR does not know.
             const profileId = ensureActiveProfileId();
@@ -687,43 +697,59 @@ export class TripStore {
      * the answer in front of the user. Only for a trip that arrived from someone else's
      * link and kept that link's identity; a trip of the user's own is Drive's business.
      *
-     * Costs a full download and decrypt — hop has no cheap "has this changed" — which is
-     * why it is rate-limited rather than run on every foreground. Silent on failure: a
-     * check that cannot reach hop, or whose link the sender has revoked, changes nothing
-     * on this device and leaves the user nothing to act on.
+     * Background checks are rate-limited and silent on failure; a `manual` check from 行程管理
+     * bypasses the cooldown and reports whether the trip is up to date or why the check failed.
      */
-    async checkSharedTripForUpdates(openTripManagement: () => void): Promise<void> {
+    async checkSharedTripForUpdates(openTripManagement: () => void, options: { manual?: boolean; } = {}): Promise<void> {
+        const manual = options.manual ?? false;
         const stored = this.storedYaml();
-        if (!stored || this.sharedUpdate) return;
+        if (!stored || (!manual && this.sharedUpdate)) return;
+        if (manual && this.checkingSharedUpdate) return;
         const profileId = ensureActiveProfileId();
         const link = tripOrigins.linkFor(profileId);
         const taken = tripOrigins.takenHash(profileId);
         if (!link || taken === null) return;
-        if (Date.now() - this.lastSharedCheckAt < SHARED_CHECK_TTL_MS) return;
+        if (tripOrigins.isOwnLink(profileId, link.id)) {
+            tripOrigins.forget(profileId);
+            return;
+        }
+        if (!manual && Date.now() - this.lastSharedCheckAt < SHARED_CHECK_TTL_MS) return;
         this.lastSharedCheckAt = Date.now();
+        if (manual) this.checkingSharedUpdate = true;
 
         let parsed: TripData;
         try {
             parsed = validateYaml(await resolveShareLink({ kind: "short", ...link }));
         } catch (err) {
             console.warn("Failed to re-read the shared trip link:", err);
+            if (manual) showErrorToast(err instanceof ShareLinkError ? err.message : "無法檢查分享連結更新，請稍後再試");
+            return;
+        } finally {
+            if (manual) this.checkingSharedUpdate = false;
+        }
+        // The user may have switched trips across the round trip, or reset / untracked this one.
+        if (!this.data || !isActiveProfile(profileId) || tripOrigins.linkFor(profileId)?.id !== link.id) return;
+        if (!manual && this.sharedUpdate) return;
+        // Measured as the slot's own trip, with personal progress stripped, so ticking
+        // checklists on either side never reads as a change or a divergence.
+        const canonical = asSameTrip(parsed, this.data.trip.id);
+        const yaml = serializeToYaml(canonical);
+        const sharedHash = yamlFingerprint(serializeSharedYaml(canonical));
+        const tripName = canonical.trip.name;
+        if (sharedHash === taken) {
+            if (manual) {
+                this.clearSharedUpdate();
+                showToast("目前已經是分享連結的最新版本");
+            }
             return;
         }
-        // The user may have switched trips across the round trip, or reset this one — which
-        // keeps the slot but forgets the link it came from.
-        if (!this.data || !isActiveProfile(profileId) || tripOrigins.linkFor(profileId)?.id !== link.id || this.sharedUpdate) return;
-        // Measured as the slot's own trip, as taking it would land it: YAML without an id gets
-        // a fresh one minted on every read, which would never match what was taken.
-        const yaml = serializeToYaml(asSameTrip(parsed, this.data.trip.id));
-        const tripName = parsed.trip.name;
-        if (yamlFingerprint(yaml) === taken) return;
 
         this.sharedUpdate = {
             profileId,
             yaml,
+            sharedHash,
             tripName,
-            // Storage holds the canonical form, which is what the taken fingerprint measures.
-            localChanged: yamlFingerprint(stored) !== taken,
+            localChanged: sharedYamlFingerprint(stored) !== taken,
         };
         showToast(
             this.sharedUpdate.localChanged
@@ -745,12 +771,22 @@ export class TripStore {
         );
     }
 
-    /** 採用對方版本 — land what the link now carries, over this device's copy. */
+    /** What taking `update` will actually store: the sender's itinerary with this device's personal ticks carried over. */
+    mergedSharedYaml(update: SharedUpdate, localYaml = this.storedYaml()): string {
+        if (!localYaml) return update.yaml;
+        try {
+            return serializeToYaml(carryPersonalProgress(validateYaml(localYaml), validateYaml(update.yaml)));
+        } catch {
+            return update.yaml;
+        }
+    }
+
+    /** 採用對方版本 — land what the link now carries over this device's copy, keeping local checklist ticks and check-ins. */
     async takeSharedUpdate(update = this.sharedUpdate): Promise<LandOutcome | null> {
         if (!update || !this.guardActive(update.profileId)) return null;
-        const outcome = await this.landYaml(update.profileId, update.yaml);
+        const outcome = await this.landYaml(update.profileId, this.mergedSharedYaml(update));
         if (outcome.kind !== "landed") return outcome;
-        tripOrigins.recordTaken(update.profileId, outcome.yaml);
+        tripOrigins.recordTakenHash(update.profileId, update.sharedHash);
         this.clearSharedUpdate();
         return outcome;
     }
@@ -763,9 +799,20 @@ export class TripStore {
     keepLocalOverSharedUpdate(): void {
         const update = this.sharedUpdate;
         if (!update) return;
-        tripOrigins.recordTaken(update.profileId, update.yaml);
+        tripOrigins.recordTakenHash(update.profileId, update.sharedHash, undefined, { pendingPush: true });
         this.clearSharedUpdate();
+        // Local YAML did not change, so push (or queue if busy/offline) the settled hash to
+        // the user's own Drive so their other devices do not re-offer this same version.
+        void gdriveSync.pushTripOrigin(update.profileId);
         showToast("已保留這台裝置的版本");
+    }
+
+    /** Stop watching the sender's link for updates while keeping the trip on this device. */
+    untrackSharedTrip(profileId: string): void {
+        if (!this.guardActive(profileId) || !tripOrigins.untrack(profileId)) return;
+        if (this.sharedUpdate?.profileId === profileId) this.clearSharedUpdate();
+        void gdriveSync.pushTripOrigin(profileId);
+        showToast("已停止追蹤分享連結的更新");
     }
 
     /**
@@ -862,16 +909,26 @@ export class TripStore {
         if (current !== null && this.isLinkStale(profileId, current)) await this.republishShareLink(profileId);
     }
 
-    /** Whether `profileId`'s share link carries something other than `yaml`, the bytes the slot holds. */
-    private isLinkStale(profileId: string, yaml: string): boolean {
+    /** Whether `profileId`'s share link is behind `yaml`'s shared itinerary content. */
+    isLinkStale(profileId: string, yaml: string): boolean {
+        const link = shareLinks.forTrip(profileId);
+        if (!link) return false;
+        const currentSharedHash = sharedYamlFingerprint(yaml);
+        if (link.publishedHash !== undefined) {
+            if (link.publishedHash === currentSharedHash) return false;
+            // If local still matches what this device last aligned with, another device moved
+            // the link ahead — never prompt to overwrite it with our older local copy.
+            if (link.localBasisHash !== undefined && currentSharedHash === link.localBasisHash) return false;
+            return true;
+        }
         const baseline = this.linkBaselines.get(profileId);
-        return !!shareLinks.forTrip(profileId) && baseline !== undefined && baseline !== yamlFingerprint(yaml);
+        return baseline !== undefined && baseline !== currentSharedHash;
     }
 
-    /** Take what the active slot now holds as what `profileId`'s link carries. */
+    /** Take what the active slot now holds as what `profileId`'s link carries (fallback for legacy records without `publishedHash`). */
     private linkCarriesStored(profileId: string) {
         const stored = this.storedYaml();
-        if (stored !== null) this.linkBaselines.set(profileId, yamlFingerprint(stored));
+        if (stored !== null) this.linkBaselines.set(profileId, sharedYamlFingerprint(stored));
     }
 
     /**
@@ -883,7 +940,7 @@ export class TripStore {
         if (!this.data || this.isSharing || !shareLinks.forTrip(profileId)) return;
         this.isSharing = true;
         try {
-            const yaml = serializeToYaml(this.data);
+            const yaml = serializeSharedYaml(this.data);
             const outcome = await shareLinks.publish(profileId, yaml);
             if (outcome.kind === "unreachable") {
                 showErrorToast("目前無法更新分享連結，請稍後再試一次（原本的連結仍然有效）");
@@ -1010,7 +1067,7 @@ export class TripStore {
         // what was stored — a file this app did not write should read as a local edit.
         if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged") this.linkCarriesStored(outcome.profileId);
         if (outcome.kind === "added" && !outcome.copy) {
-            gdriveSync.adoptCloudTrip(outcome.profileId, fileId, pulled.yaml, pulled.md5, pulled.shareLink);
+            gdriveSync.adoptCloudTrip(outcome.profileId, fileId, pulled.yaml, pulled.md5, pulled.shareLink, pulled.tripOrigin);
             // The listing may predate this version of the file, and a file this app did not
             // write — stored canonical, so a local edit — would read against it as a conflict.
             void gdriveSync.refreshFiles({ force: true });
@@ -1132,13 +1189,17 @@ export class TripStore {
      * reloads unless the outcome is `declined` or `invalid`, and keys anything by trip on the
      * `profileId` reported here.
      */
-    private place(yaml: string, ask: (question: PlaceQuestion) => boolean): PlaceOutcome {
+    private place(
+        yaml: string,
+        ask: (question: PlaceQuestion) => boolean,
+        options?: { mergeIntoExisting?: (existing: TripData, incoming: TripData) => TripData; },
+    ): PlaceOutcome {
         if (!this.flushUnsaved()) return { kind: "failed" };
         const outgoing = getActiveProfileId();
         const empty = this.storedYaml() === null;
         let outcome: Placement;
         try {
-            outcome = placeTrip(yaml, ask);
+            outcome = placeTrip(yaml, ask, options);
         } catch (err) {
             console.error("Failed to place trip:", err);
             showErrorToast("儲存失敗，請稍後再試");
@@ -1165,7 +1226,7 @@ export class TripStore {
      */
     private landSharedTrip(yaml: string, link: ShareLink): PlaceOutcome {
         const credentials = link.kind === "short" ? { id: link.id, key: link.key } : null;
-        const outcome = this.place(yaml, askAboutLink);
+        const outcome = this.place(yaml, askAboutLink, { mergeIntoExisting: carryPersonalProgress });
         // Received, not edited here: like a pull, it is its sender's to put behind a link.
         if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged") this.linkCarriesStored(outcome.profileId);
         if (outcome.kind === "replaced") {
@@ -1180,8 +1241,13 @@ export class TripStore {
         } else if (outcome.kind === "unchanged") {
             // Still worth recording: a link the sender recreated carries the same trip under a
             // new id, and a watch left on the old one would fail quietly from here on.
+            const previousLink = tripOrigins.linkFor(outcome.profileId);
             const stored = this.storedYaml();
             if (stored !== null) tripOrigins.recordTaken(outcome.profileId, stored, credentials ?? undefined);
+            const currentLink = tripOrigins.linkFor(outcome.profileId);
+            if (currentLink && (previousLink?.id !== currentLink.id || previousLink?.key !== currentLink.key)) {
+                void gdriveSync.pushTripOrigin(outcome.profileId);
+            }
             // The link has just shown it carries what is here, so an offer of another version
             // from it is out of date — and was measured against the baseline just moved.
             if (this.sharedUpdate?.profileId === outcome.profileId) this.clearSharedUpdate();

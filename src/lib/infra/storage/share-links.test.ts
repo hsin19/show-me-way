@@ -70,11 +70,18 @@ describe("share-links storage", () => {
 });
 
 describe("share-link Drive properties", () => {
-    it("round-trips a record through the property pair", () => {
-        const record: ShareLinkRecord = { ...RECORD, expiresAt: "2027-09-04T00:00:00.000Z" };
+    it("round-trips a record through the property pair, including publishedHash", () => {
+        const record: ShareLinkRecord = { ...RECORD, expiresAt: "2027-09-04T00:00:00.000Z", publishedHash: "3f2-1a2b3c4d5e6f7a8b" };
         const encoded = encodeShareLinkProperties(record)!;
 
         expect(encoded.shareLink).toBe(`${record.id}.${record.key}.${record.editToken}`);
+        expect(decodeShareLinkProperties(encoded.shareLink, encoded.shareLinkAt)).toEqual(record);
+    });
+
+    it("decodes legacy 3-part shareLinkAt without publishedHash", () => {
+        const record: ShareLinkRecord = { ...RECORD, expiresAt: "2027-09-04T00:00:00.000Z" };
+        const encoded = encodeShareLinkProperties(record)!;
+        expect(encoded.shareLinkAt.split(".")).toHaveLength(3);
         expect(decodeShareLinkProperties(encoded.shareLink, encoded.shareLinkAt)).toEqual(record);
     });
 

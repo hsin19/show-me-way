@@ -13,6 +13,7 @@ import {
     resealShareToken,
     sealShareToken,
 } from "$lib/domain/share-crypto";
+import { yamlFingerprint } from "$lib/domain/utils";
 import {
     createHopBlob,
     deleteHopBlob,
@@ -65,24 +66,70 @@ class ShareLinkStore {
     /**
      * Take the link a trip's Drive file carries as this slot's own, so the link a user
      * minted on one device is updated from the next instead of forking into a second id.
-     * A no-op while the secrets match: the timestamps ride along for the labels alone and
-     * must not rewrite storage on every listing.
+     * While the secrets match it only moves forward — a newer `updatedAt`, a `publishedHash`
+     * it lacked, a `localBasisHash` the local copy has caught up to — so a listing that
+     * brings nothing new never rewrites storage.
      *
      * Never reaches hop, and never clears — a file written by a device that did not know
      * about the link carries no properties, and that is not a revoke. Never goes back either:
      * a different link minted no later than this slot's own is one this device has already
      * replaced, still on the file only because the push that would have said so was skipped.
      */
-    adopt(profileId: string, record: ShareLinkRecord) {
+    adopt(profileId: string, record: ShareLinkRecord, currentLocalSharedHash?: string) {
         const existing = this.forTrip(profileId);
-        if (existing?.id === record.id && existing.key === record.key && existing.editToken === record.editToken) return;
+        if (existing?.id === record.id && existing.key === record.key && existing.editToken === record.editToken) {
+            const incomingNewer = Date.parse(record.updatedAt) > Date.parse(existing.updatedAt);
+            const nextPublishedHash = incomingNewer
+                ? (record.publishedHash ?? existing.publishedHash)
+                : (existing.publishedHash ?? record.publishedHash);
+            // Advance `localBasisHash` when local matches the previous link version before the
+            // remote moved ahead (or already matches the current link), so subsequent cycles
+            // after pulling from Drive never mistake our older synced copy for a local edit.
+            let nextBasis = existing.localBasisHash;
+            if (nextBasis === undefined) {
+                nextBasis = currentLocalSharedHash ?? nextPublishedHash;
+            } else if (
+                currentLocalSharedHash !== undefined
+                && ((incomingNewer && existing.publishedHash !== undefined && currentLocalSharedHash === existing.publishedHash)
+                    || (nextPublishedHash !== undefined && currentLocalSharedHash === nextPublishedHash))
+            ) {
+                nextBasis = currentLocalSharedHash;
+            }
+            const updatesHash = existing.publishedHash !== nextPublishedHash;
+            const updatesBasis = existing.localBasisHash !== nextBasis;
+            if (!incomingNewer && !updatesHash && !updatesBasis) return;
+            try {
+                this.remember(profileId, {
+                    ...existing,
+                    updatedAt: incomingNewer ? record.updatedAt : existing.updatedAt,
+                    expiresAt: incomingNewer ? (record.expiresAt ?? existing.expiresAt) : (existing.expiresAt ?? record.expiresAt),
+                    publishedHash: nextPublishedHash,
+                    localBasisHash: nextBasis,
+                });
+            } catch (err) {
+                console.error("Failed to adopt the cloud share link:", err);
+            }
+            return;
+        }
         if (existing && existing.id !== record.id && Date.parse(record.createdAt) <= Date.parse(existing.createdAt)) return;
         try {
-            this.remember(profileId, record);
+            const basis = currentLocalSharedHash ?? record.publishedHash;
+            this.remember(profileId, { ...record, ...(basis ? { localBasisHash: basis } : {}) });
         } catch (err) {
             // Adoption rides along with a sync; a refused write costs this device the
             // shared link, not the trip that was being synced.
             console.error("Failed to adopt the cloud share link:", err);
+        }
+    }
+
+    /** Record `localBasisHash` if not yet set (e.g. legacy record from before `localBasisHash` existed). */
+    ensureLocalBasis(profileId: string, sharedHash: string) {
+        const existing = this.forTrip(profileId);
+        if (!existing || existing.localBasisHash !== undefined) return;
+        try {
+            this.remember(profileId, { ...existing, localBasisHash: sharedHash });
+        } catch {
+            // Best effort.
         }
     }
 
@@ -101,6 +148,7 @@ class ShareLinkStore {
     async publish(profileId: string, yaml: string): Promise<PublishOutcome> {
         if (!isEncryptedShareSupported()) return { kind: "inline", url: await buildShareUrl(yaml) };
 
+        const publishedHash = yamlFingerprint(yaml);
         const existing = this.forTrip(profileId);
         let recreated = false;
         let deadLinkId: string | undefined;
@@ -110,7 +158,7 @@ class ShareLinkStore {
             if (updated.ok) {
                 const url = buildShortShareUrl(existing.id, existing.key);
                 if (url) {
-                    this.remember(profileId, { ...existing, updatedAt: new Date().toISOString(), expiresAt: isoOrNull(updated.expiresAt) });
+                    this.remember(profileId, { ...existing, updatedAt: new Date().toISOString(), expiresAt: isoOrNull(updated.expiresAt), publishedHash, localBasisHash: publishedHash });
                     return { kind: "updated", url };
                 }
             } else if (updated.reason === "network") {
@@ -134,7 +182,7 @@ class ShareLinkStore {
         // one, so an empty string means a hop this build does not understand. Do not
         // remember it — the next tap would find a record it cannot use and recreate anyway.
         if (created.editToken) {
-            this.remember(profileId, { id: created.id, key: sealed.key, editToken: created.editToken, createdAt: now, updatedAt: now, expiresAt: isoOrNull(created.expiresAt) });
+            this.remember(profileId, { id: created.id, key: sealed.key, editToken: created.editToken, createdAt: now, updatedAt: now, expiresAt: isoOrNull(created.expiresAt), publishedHash, localBasisHash: publishedHash });
         }
         return { kind: recreated ? "recreated" : "created", url };
     }

@@ -1,4 +1,5 @@
 import { openShareToken } from "$lib/domain/share-crypto";
+import { yamlFingerprint } from "$lib/domain/utils";
 import { createLocalStorageStub } from "$lib/testing/stubs";
 import {
     afterEach,
@@ -63,7 +64,13 @@ describe("shareLinks", () => {
 
         expect(outcome.kind).toBe("created");
         const key = KEY_RE.exec((outcome as { url: string; }).url)![1]!;
-        expect(store.forTrip("p-1")).toMatchObject({ id: "abcd1234", key, editToken: "tok-abcd1234", expiresAt: new Date(1_000).toISOString() });
+        expect(store.forTrip("p-1")).toMatchObject({
+            id: "abcd1234",
+            key,
+            editToken: "tok-abcd1234",
+            expiresAt: new Date(1_000).toISOString(),
+            publishedHash: yamlFingerprint("trip:\n  name: a\n"),
+        });
         // Uploaded: ciphertext the fragment's key opens, and not the key itself.
         expect(await openShareToken(calls[0]!.body!, key)).toBe("trip:\n  name: a\n");
         expect(JSON.stringify(calls)).not.toContain(key);
@@ -81,6 +88,7 @@ describe("shareLinks", () => {
         expect(calls[1]).toMatchObject({ method: "PUT", url: "https://hop.hsin19.com/api/v1/blobs/abcd1234?ttl=31536000", auth: "Bearer tok-abcd1234" });
         expect(await openShareToken(calls[1]!.body!, key)).toBe("v2");
         expect(store.forTrip("p-1")?.expiresAt).toBe(new Date(2_000).toISOString());
+        expect(store.forTrip("p-1")?.publishedHash).toBe(yamlFingerprint("v2"));
     });
 
     it("forgets a link hop reports gone and mints a replacement, reporting it as recreated", async () => {
@@ -205,6 +213,83 @@ describe("shareLinks", () => {
 
         store.adopt("p1", link("newest01", "2026-09-03T00:00:00.000Z"));
         expect(store.forTrip("p1")?.id).toBe("newest01");
+    });
+
+    it("refreshes publishedHash when Drive reports a newer publish of the same link", async () => {
+        const store = await freshStore();
+        const base = { id: "same0001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-01T00:00:00.000Z", expiresAt: null, publishedHash: "hash-v1" };
+        store.adopt("p1", base);
+
+        // Older update is ignored
+        store.adopt("p1", { ...base, updatedAt: "2026-08-31T00:00:00.000Z", publishedHash: "hash-v0" });
+        expect(store.forTrip("p1")?.publishedHash).toBe("hash-v1");
+
+        // Newer update (e.g. from trip:sync push or another device) advances publishedHash
+        // while keeping this device's own localBasisHash untouched.
+        store.adopt("p1", { ...base, updatedAt: "2026-09-02T00:00:00.000Z", publishedHash: "hash-v2" });
+        expect(store.forTrip("p1")?.publishedHash).toBe("hash-v2");
+        expect(store.forTrip("p1")?.localBasisHash).toBe("hash-v1");
+        expect(store.forTrip("p1")?.updatedAt).toBe("2026-09-02T00:00:00.000Z");
+    });
+
+    it("advances localBasisHash across multiple remote-publish + pull cycles without hiding genuine local edits", async () => {
+        const store = await freshStore();
+        const base = { id: "same0001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-01T00:00:00.000Z", expiresAt: null, publishedHash: "H1" };
+
+        // Cycle 1: device synced at H1.
+        store.adopt("p1", base, "H1");
+        expect(store.forTrip("p1")?.localBasisHash).toBe("H1");
+
+        // Cycle 2: phone publishes H2 and pushes Drive; tablet adopts H2 while still at H1, then pulls H2.
+        store.adopt("p1", { ...base, updatedAt: "2026-09-02T00:00:00.000Z", publishedHash: "H2" }, "H1");
+        expect(store.forTrip("p1")).toMatchObject({ publishedHash: "H2", localBasisHash: "H1" });
+
+        // Cycle 3: phone edits to H3 and updates share link only (no Drive push); tablet is now at H2.
+        // Because H2 matched existing.publishedHash, basis advances to H2 so tablet is not flagged stale.
+        store.adopt("p1", { ...base, updatedAt: "2026-09-03T00:00:00.000Z", publishedHash: "H3" }, "H2");
+        expect(store.forTrip("p1")).toMatchObject({ publishedHash: "H3", localBasisHash: "H2" });
+
+        // Genuine local edit (H2_local !== H3) keeps localBasisHash at H2 when phone publishes H4.
+        store.adopt("p1", { ...base, updatedAt: "2026-09-04T00:00:00.000Z", publishedHash: "H4" }, "H2_local");
+        expect(store.forTrip("p1")).toMatchObject({ publishedHash: "H4", localBasisHash: "H2" });
+    });
+
+    it("preserves a newer local publishedHash when only filling a missing localBasisHash from an older Drive record", async () => {
+        localStorage.setItem(
+            "showmeway_share_links",
+            JSON.stringify({
+                p1: {
+                    id: "same0001",
+                    key: "k".repeat(22),
+                    editToken: "tok",
+                    createdAt: "2026-09-01T00:00:00.000Z",
+                    updatedAt: "2026-09-05T00:00:00.000Z",
+                    expiresAt: "2027-09-05T00:00:00.000Z",
+                    publishedHash: "H-local-newer",
+                },
+            }),
+        );
+        const store = await freshStore();
+
+        store.adopt(
+            "p1",
+            {
+                id: "same0001",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-09-01T00:00:00.000Z",
+                updatedAt: "2026-09-02T00:00:00.000Z",
+                expiresAt: null,
+            },
+            "H-local-yaml",
+        );
+
+        expect(store.forTrip("p1")).toMatchObject({
+            publishedHash: "H-local-newer",
+            localBasisHash: "H-local-yaml",
+            updatedAt: "2026-09-05T00:00:00.000Z",
+            expiresAt: "2027-09-05T00:00:00.000Z",
+        });
     });
 
     it("forget drops the record without calling hop", async () => {

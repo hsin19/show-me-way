@@ -23,6 +23,7 @@
 
 import { googleClientId } from "$lib/config";
 import type { Attachment } from "$lib/domain/trip";
+import { sharedYamlFingerprint } from "$lib/domain/trip-progress";
 import { yamlFingerprint } from "$lib/domain/utils";
 import {
     clearCachedAccessToken,
@@ -47,6 +48,7 @@ import {
     type TripSyncMap,
     type TripSyncRecord,
     updateCloudShareLink,
+    updateCloudTripOrigin,
     uploadAttachment,
 } from "$lib/infra/http/gdrive";
 import {
@@ -54,6 +56,7 @@ import {
     tripIdFromYaml,
 } from "$lib/infra/storage/profiles";
 import type { ShareLinkRecord } from "$lib/infra/storage/share-links";
+import type { TripOrigin } from "$lib/infra/storage/trip-origins";
 import {
     agreedRecord,
     decideSyncAction,
@@ -69,6 +72,10 @@ import {
     showErrorToast,
     showToast,
 } from "./toast.svelte";
+import {
+    originStamp,
+    tripOrigins,
+} from "./trip-origin.svelte";
 
 /** Both sides changed since the last sync — something the user has to decide before this trip can sync again. */
 interface SyncConflict {
@@ -208,6 +215,7 @@ class GDriveSyncState {
     private refreshInFlight: Promise<CloudTripFile[]> | null = null;
     /** A listing landed mid-sync and skipped its rebind pass; `withBusyLock` re-runs it on the way out. */
     private reconcileMissed = false;
+    private pendingSelfOriginClears = new SvelteSet<string>();
 
     /** The Drive file a trip is bound to, if any. */
     cloudFileId(tripId: string): string | null {
@@ -237,13 +245,14 @@ class GDriveSyncState {
 
     /**
      * Adopts a Drive file as this trip's cloud copy, recording the downloaded bytes as
-     * what both sides now agree on, and the share link the file carries as this trip's.
+     * what both sides now agree on, and the share link / upstream origin the file carries.
      * The caller must have stored the trip first; a file this app did not write is stored
      * canonical, so it then reads as a local edit, and the upload prompt is the repair.
      */
-    adoptCloudTrip(tripId: string, fileId: string, yaml: string, remoteMd5?: string, shareLink?: ShareLinkRecord) {
+    adoptCloudTrip(tripId: string, fileId: string, yaml: string, remoteMd5?: string, shareLink?: ShareLinkRecord, tripOrigin?: TripOrigin) {
         this.adopt(tripId, agreedRecord(fileId, yaml, remoteMd5));
-        if (shareLink) shareLinks.adopt(tripId, shareLink);
+        if (shareLink) shareLinks.adopt(tripId, shareLink, sharedYamlFingerprint(yaml));
+        if (tripOrigin) tripOrigins.adopt(tripId, tripOrigin, shareLink?.id);
     }
 
     /** Stores an agreement both sides hold, which is also what settles any conflict on the trip. */
@@ -269,20 +278,97 @@ class GDriveSyncState {
     }
 
     /**
-     * Takes the share link a trip's Drive file carries, so every device of the owner's
-     * updates one link rather than minting its own. Called wherever a file's metadata
-     * reaches a slot it is bound to; `adopt` itself is idempotent and never clears.
+     * Takes the share link and upstream origin a trip's Drive file carries, so every device
+     * of the user's updates one link (or watches the same upstream) instead of forking.
+     * `tripOrigin` is adopted only when this slot holds none yet, Drive carries an untracked
+     * tombstone, or both sides hold the same YAML — adopting a newer `takenHash` before this
+     * device pulls that Drive YAML would claim an upstream version this device has not taken.
+     * Also clears self-referential origins where this account is the share link's owner.
      */
-    private absorbShareLink(tripId: string, file: CloudTripFile) {
-        if (file.shareLink) shareLinks.adopt(tripId, file.shareLink);
+    private absorbRemoteMetadata(tripId: string, file: CloudTripFile, { adoptOrigin = false, localYaml }: { adoptOrigin?: boolean; localYaml?: string; } = {}) {
+        if (file.shareLink) {
+            const rawLocal = localYaml ?? listLocalTrips().find(t => t.profileId === tripId)?.yaml;
+            const localSharedHash = rawLocal ? sharedYamlFingerprint(rawLocal) : undefined;
+            shareLinks.adopt(tripId, file.shareLink, localSharedHash);
+        }
+        if (tripOrigins.isOwnLink(tripId, tripOrigins.forTrip(tripId)?.id, file.shareLink?.id)) {
+            tripOrigins.forget(tripId);
+        }
+        if (file.tripOrigin) {
+            if (tripOrigins.isOwnLink(tripId, file.tripOrigin.id, file.shareLink?.id)) {
+                // Self-origin was mistakenly written to Drive by another device before it saw
+                // `shareLink`; clear it quietly when idle (or at the end of a non-push sync).
+                if (!this.busy) void this.clearSelfOriginOnDrive(file.id);
+                else this.pendingSelfOriginClears.add(file.id);
+                return;
+            }
+            if (
+                adoptOrigin
+                || file.tripOrigin.untracked
+                || !tripOrigins.rawForTrip(tripId)
+                || (!!file.contentHash && this.trips[tripId]?.localHash === file.contentHash)
+            ) {
+                tripOrigins.adopt(tripId, file.tripOrigin, file.shareLink?.id);
+            }
+        }
+    }
+
+    private async clearSelfOriginOnDrive(fileId: string): Promise<void> {
+        try {
+            const token = await this.getValidToken("cache-only");
+            await updateCloudTripOrigin(token, fileId, null);
+        } catch {
+            // Best effort; the next sync push will also clear it.
+        }
     }
 
     /** The listing is the one place every bound trip's metadata arrives at once. */
-    private absorbListedShareLinks(files: CloudTripFile[]) {
+    private absorbListedMetadata(files: CloudTripFile[], localByProfile: Map<string, string>) {
         const byFileId = new Map(files.map(file => [file.id, file]));
         for (const [tripId, record] of Object.entries(this.trips)) {
             const file = byFileId.get(record.fileId);
-            if (file) this.absorbShareLink(tripId, file);
+            if (file) this.absorbRemoteMetadata(tripId, file, { localYaml: localByProfile.get(tripId) });
+        }
+    }
+
+    private async patchTripOrigin(token: string, tripId: string, fileId: string, remoteFile?: CloudTripFile): Promise<void> {
+        const rawOrigin = tripOrigins.rawForTrip(tripId);
+        if (!rawOrigin) return;
+        const selfOrigin = tripOrigins.isOwnLink(tripId, rawOrigin.id, remoteFile?.shareLink?.id);
+        if (
+            !selfOrigin
+            && remoteFile?.tripOrigin
+            && !tripOrigins.isOwnLink(tripId, remoteFile.tripOrigin.id, remoteFile.shareLink?.id)
+            && originStamp(remoteFile.tripOrigin) > originStamp(rawOrigin)
+        ) {
+            // Drive already carries a newer origin from another device; drop this stale
+            // pending push instead of overwriting it, and let metadata adoption pick it up.
+            tripOrigins.markSynced(tripId, rawOrigin.updatedAt);
+            return;
+        }
+        const sentUpdatedAt = rawOrigin.updatedAt;
+        const payload = selfOrigin ? null : rawOrigin;
+        await updateCloudTripOrigin(token, fileId, payload);
+        this.cloudFiles = this.cloudFiles.map(f => f.id === fileId ? { ...f, tripOrigin: payload ?? undefined } : f);
+        if (payload === null) {
+            if (tripOrigins.rawForTrip(tripId)?.updatedAt === sentUpdatedAt) tripOrigins.forget(tripId);
+        } else {
+            tripOrigins.markSynced(tripId, sentUpdatedAt);
+        }
+    }
+
+    private async flushPendingOriginPushes(token: string, files: CloudTripFile[]): Promise<void> {
+        if (this.busy) return;
+        const byFileId = new Map(files.map(file => [file.id, file]));
+        for (const tripId of tripOrigins.pendingPushIds()) {
+            const fileId = this.cloudFileId(tripId);
+            const file = fileId ? byFileId.get(fileId) : undefined;
+            if (!file) continue;
+            try {
+                await this.patchTripOrigin(token, tripId, file.id, file);
+            } catch (err) {
+                console.warn("Failed to flush pending trip origin to Drive:", err);
+            }
         }
     }
 
@@ -300,6 +386,25 @@ class GDriveSyncState {
             await updateCloudShareLink(token, fileId, shareLinks.forTrip(tripId));
         } catch (err) {
             console.warn("Failed to publish the share link to Drive:", err);
+        }
+    }
+
+    /**
+     * Writes this trip's upstream origin (or untracked tombstone) onto the bound Drive file
+     * without touching the YAML. Marks `pendingPush` first so if Drive is unreachable, busy,
+     * or the token expired, the next listing or sync push finishes the write.
+     */
+    async pushTripOrigin(tripId: string): Promise<void> {
+        if (!tripOrigins.rawForTrip(tripId)) return;
+        tripOrigins.markPendingPush(tripId);
+        const fileId = this.cloudFileId(tripId);
+        if (!this.isConnected || !fileId || this.busy) return;
+        try {
+            const token = await this.getValidToken("cache-only");
+            const cachedFile = this.cloudFiles.find(file => file.id === fileId);
+            await this.patchTripOrigin(token, tripId, fileId, cachedFile);
+        } catch (err) {
+            console.warn("Failed to publish the trip origin to Drive:", err);
         }
     }
 
@@ -600,8 +705,13 @@ class GDriveSyncState {
                 this.cloudFiles = files;
                 this.lastRefreshAt = Date.now();
                 this.cloudListState = "ready";
-                this.absorbListedShareLinks(files);
-                this.reconcileBindings(files);
+                // Flush pending local origin decisions before adopting from the listing so a
+                // queued 保留本機版本 or 停止追蹤 reaches Drive instead of being skipped or lost.
+                await this.flushPendingOriginPushes(token, files);
+                const localTrips = listLocalTrips();
+                const localByProfile = new Map(localTrips.map(t => [t.profileId, t.yaml]));
+                this.absorbListedMetadata(files, localByProfile);
+                this.reconcileBindings(files, localTrips);
                 return files;
             } catch (err) {
                 // Listing is a background convenience, so it touches neither `isSyncing` nor
@@ -635,7 +745,7 @@ class GDriveSyncState {
      * conflict is raised for the user to settle — see `buildRebindRecord`, whose record
      * decides `push` on its own and depends on that conflict to hold it.
      */
-    private reconcileBindings(files: CloudTripFile[]) {
+    private reconcileBindings(files: CloudTripFile[], localTrips = listLocalTrips()) {
         // A sync in flight owns these records; it will write its own agreement on the way
         // out. Flagged rather than dropped: nothing else would retry this pass — the TTL
         // makes every later refresh a cache hit — and a trip left unbound creates a
@@ -645,7 +755,7 @@ class GDriveSyncState {
             return;
         }
 
-        for (const { profileId, yaml } of listLocalTrips()) {
+        for (const { profileId, yaml } of localTrips) {
             // Written before the next profile asks, so two profiles holding one trip id (a copy
             // made before copies were re-identified) each take a file of their own rather than
             // sharing one — and neither pushes a third copy of a trip Drive already holds twice.
@@ -655,7 +765,7 @@ class GDriveSyncState {
             // `record.diverged` when they differ is the conflict — no separate in-memory
             // entry, which is what used to vanish on reload and let the next edit push.
             this.writeRecord(profileId, rebind.record);
-            this.absorbShareLink(profileId, rebind.file);
+            this.absorbRemoteMetadata(profileId, rebind.file, { adoptOrigin: !rebind.record.diverged, localYaml: yaml });
         }
     }
 
@@ -680,6 +790,11 @@ class GDriveSyncState {
         } finally {
             this.isSyncing = false;
             this.busy = false;
+            if (this.pendingSelfOriginClears.size > 0) {
+                const fileIds = [...this.pendingSelfOriginClears];
+                this.pendingSelfOriginClears.clear();
+                await Promise.all(fileIds.map(id => this.clearSelfOriginOnDrive(id)));
+            }
             if (this.reconcileMissed) {
                 this.reconcileMissed = false;
                 // Forced, because the listing this replaces is inside the TTL window.
@@ -724,7 +839,7 @@ class GDriveSyncState {
                     const plan = await planCloudSync(token, this.trips[tripId] ?? null, localYaml);
                     // The user's answer to a conflict replaces the decision.
                     const decision = options.force === "local" ? "push" : options.force === "remote" ? "pull" : plan.decision;
-                    if (plan.remoteFile) this.absorbShareLink(tripId, plan.remoteFile);
+                    if (plan.remoteFile) this.absorbRemoteMetadata(tripId, plan.remoteFile, { localYaml });
 
                     if (decision === "push") {
                         if (options.checkOnly) {
@@ -737,11 +852,20 @@ class GDriveSyncState {
                             return { action: "push_ready", file: plan.remoteFile ?? undefined };
                         }
                         this.syncPhase = "pushing";
-                        // Undefined, not null, when this device holds no link: absence means "leave
-                        // whatever the file carries" — only a revoke clears it. The properties are
-                        // metadata, so nothing here reaches the YAML a recipient decrypts. Read
-                        // after `absorbShareLink`, so a link the file just taught this device rides along.
-                        const pushed = await plan.push(shareLinks.forTrip(tripId) ?? undefined);
+                        // Undefined, not null, when this device holds no link or origin: absence
+                        // means "leave whatever the file carries" — a share-link revoke clears
+                        // `shareLink`, while untracking writes a tombstone and only a self-origin
+                        // pushes `null` to clear `tripOrigin`. Both ride as metadata, so nothing
+                        // reaches the YAML. Read after `absorbRemoteMetadata`, so anything the
+                        // file just taught this device rides along.
+                        const rawOrigin = tripOrigins.rawForTrip(tripId);
+                        const selfOrigin = !!(rawOrigin && tripOrigins.isOwnLink(tripId, rawOrigin.id, plan.remoteFile?.shareLink?.id));
+                        if (selfOrigin) tripOrigins.forget(tripId);
+                        const sentUpdatedAt = rawOrigin?.updatedAt;
+                        const originArg = selfOrigin ? null : (rawOrigin ?? undefined);
+                        const pushed = await plan.push(shareLinks.forTrip(tripId) ?? undefined, originArg);
+                        if (!selfOrigin && rawOrigin) tripOrigins.markSynced(tripId, sentUpdatedAt);
+                        this.pendingSelfOriginClears.delete(pushed.file.id);
                         this.adopt(tripId, pushed.record);
                         const res = pushed.file;
                         // A forced push is the user resolving a conflict, so say what it cost
@@ -779,6 +903,10 @@ class GDriveSyncState {
                             file: remoteFile,
                             commit: () => {
                                 this.adopt(tripId, pulled.record);
+                                if (remoteFile.shareLink) {
+                                    shareLinks.adopt(tripId, remoteFile.shareLink, sharedYamlFingerprint(pulled.yaml));
+                                }
+                                tripOrigins.replaceFromRemote(tripId, remoteFile.tripOrigin, remoteFile.shareLink?.id);
                                 showToast(`已載入雲端版本「${remoteFile.name}」`);
                                 // The listing still has the file from before the pull. A file this
                                 // app did not write lands canonical and reads as a local edit, and
@@ -815,7 +943,7 @@ class GDriveSyncState {
      * version it applied rather than trusting the cached listing. This is for opening a
      * cloud trip nothing local is bound to yet; reconciling a bound one is `sync`.
      */
-    async loadTripYaml(fileId: string): Promise<{ yaml: string; md5?: string; shareLink?: ShareLinkRecord; } | null> {
+    async loadTripYaml(fileId: string): Promise<{ yaml: string; md5?: string; shareLink?: ShareLinkRecord; tripOrigin?: TripOrigin; } | null> {
         if (!this.isConnected) return null;
         return this.withBusyLock(
             () => {
@@ -825,7 +953,7 @@ class GDriveSyncState {
             async () => {
                 const token = await this.getValidToken();
                 const { yaml, remoteFile } = await fetchCloudTrip(token, fileId);
-                return { yaml, md5: remoteFile?.md5Checksum, shareLink: remoteFile?.shareLink };
+                return { yaml, md5: remoteFile?.md5Checksum, shareLink: remoteFile?.shareLink, tripOrigin: remoteFile?.tripOrigin };
             },
             msg => {
                 showErrorToast(`下載雲端行程失敗: ${msg}`);

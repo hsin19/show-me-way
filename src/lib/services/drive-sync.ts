@@ -18,6 +18,7 @@ import {
     tripNameFromYaml,
 } from "$lib/infra/storage/profiles";
 import type { ShareLinkRecord } from "$lib/infra/storage/share-links";
+import type { TripOrigin } from "$lib/infra/storage/trip-origins";
 
 /** What a sync should do, given what both sides last agreed on. */
 export type SyncDecision = "push" | "pull" | "up_to_date" | "conflict";
@@ -191,7 +192,7 @@ export interface CloudSyncPlan {
     decision: SyncDecision;
     /** The live remote; null when the trip has no file or its file is gone, which only `push` can follow. */
     remoteFile: CloudTripFile | null;
-    push: (shareLink: ShareLinkRecord | undefined) => Promise<{ file: CloudTripFile; record: TripSyncRecord; }>;
+    push: (shareLink: ShareLinkRecord | undefined, tripOrigin?: TripOrigin | null) => Promise<{ file: CloudTripFile; record: TripSyncRecord; }>;
     /** Null without a live remote to take. */
     pull: (() => Promise<{ yaml: string; record: TripSyncRecord; }>) | null;
     /** For `up_to_date` proven by equal content, the agreement to store; null otherwise. */
@@ -212,7 +213,7 @@ export async function planCloudSync(token: string, record: TripSyncRecord | null
     return {
         decision,
         remoteFile,
-        push: async shareLink => {
+        push: async (shareLink, tripOrigin) => {
             const file = await uploadOrUpdateCloudTrip(token, tripNameFromYaml(localYaml), localYaml, {
                 // A record whose Drive copy is gone has to create a new file rather than
                 // PATCH the id that just answered 404.
@@ -221,6 +222,7 @@ export async function planCloudSync(token: string, record: TripSyncRecord | null
                 // one after losing its local state, recognises the file by.
                 tripId: tripIdFromYaml(localYaml) ?? undefined,
                 shareLink,
+                tripOrigin,
             });
             // Fingerprinted from the bytes actually sent, not from whatever the editor
             // holds by now: a save that landed mid-upload is not in `localYaml`, and

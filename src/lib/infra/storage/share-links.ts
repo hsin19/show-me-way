@@ -27,6 +27,14 @@ export interface ShareLinkRecord {
     updatedAt: string;
     /** ISO date-time hop will drop the blob, or null when hop did not say. */
     expiresAt: string | null;
+    /** `sharedYamlFingerprint` of the itinerary last uploaded to hop; absent on records from older versions. */
+    publishedHash?: string;
+    /**
+     * Local-only `sharedYamlFingerprint` of what this device last aligned with (never sent to
+     * Drive), so adopting a newer `publishedHash` from another device does not look like a
+     * local edit waiting to overwrite it.
+     */
+    localBasisHash?: string;
 }
 
 export type ShareLinkMap = Record<string, ShareLinkRecord>;
@@ -36,7 +44,9 @@ function isRecord(value: unknown): value is ShareLinkRecord {
     const r = value as ShareLinkRecord;
     return typeof r.id === "string" && typeof r.key === "string" && typeof r.editToken === "string"
         && typeof r.createdAt === "string" && typeof r.updatedAt === "string"
-        && (r.expiresAt === null || typeof r.expiresAt === "string");
+        && (r.expiresAt === null || typeof r.expiresAt === "string")
+        && (r.publishedHash === undefined || typeof r.publishedHash === "string")
+        && (r.localBasisHash === undefined || typeof r.localBasisHash === "string");
 }
 
 /** Unreadable or malformed storage yields {}; a malformed entry is dropped, not the map. */
@@ -103,8 +113,9 @@ function fromEpoch36(value: string | undefined): string | null {
  */
 export function encodeShareLinkProperties(record: ShareLinkRecord): { shareLink: string; shareLinkAt: string; } | null {
     if ([record.id, record.key, record.editToken].some(part => !part || part.includes("."))) return null;
+    const hash = record.publishedHash && !record.publishedHash.includes(".") ? record.publishedHash : "";
     const shareLink = `${record.id}.${record.key}.${record.editToken}`;
-    const shareLinkAt = `${toEpoch36(record.createdAt)}.${toEpoch36(record.updatedAt)}.${record.expiresAt ? toEpoch36(record.expiresAt) : ""}`;
+    const shareLinkAt = `${toEpoch36(record.createdAt)}.${toEpoch36(record.updatedAt)}.${record.expiresAt ? toEpoch36(record.expiresAt) : ""}${hash ? `.${hash}` : ""}`;
     if (!fitsDriveProperty(SHARE_LINK_PROPERTY, shareLink) || !fitsDriveProperty(SHARE_LINK_TIMES_PROPERTY, shareLinkAt)) return null;
     return { shareLink, shareLinkAt };
 }
@@ -113,7 +124,7 @@ export function encodeShareLinkProperties(record: ShareLinkRecord): { shareLink:
 export function decodeShareLinkProperties(shareLink?: string, shareLinkAt?: string): ShareLinkRecord | null {
     const [id, key, editToken] = (shareLink ?? "").split(".");
     if (!id || !key || !editToken) return null;
-    const [created, updated, expires] = (shareLinkAt ?? "").split(".");
+    const [created, updated, expires, publishedHash] = (shareLinkAt ?? "").split(".");
     // Refusing the link over missing times would lose the one thing worth carrying. The labels
     // fall back to now; the minting time to the epoch, so an undated link never outranks one
     // this device knows the age of.
@@ -125,5 +136,6 @@ export function decodeShareLinkProperties(shareLink?: string, shareLinkAt?: stri
         createdAt: fromEpoch36(created) ?? new Date(0).toISOString(),
         updatedAt: fromEpoch36(updated) ?? fallback,
         expiresAt: fromEpoch36(expires),
+        ...(publishedHash ? { publishedHash } : {}),
     };
 }

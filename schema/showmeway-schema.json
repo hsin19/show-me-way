@@ -80,7 +80,7 @@
                   "skipped"
                 ],
                 "type": "string",
-                "description": "打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，並隨 YAML 與分享連結保留進度。"
+                "description": "打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，隨 YAML 與雲端同步保留；屬於個人進度，分享連結會去除，不會帶給收到的人。"
               },
               "bullets": {
                 "type": "array",
@@ -304,7 +304,7 @@
                     "skipped"
                   ],
                   "type": "string",
-                  "description": "打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，並隨 YAML 與分享連結保留進度。"
+                  "description": "打卡狀態 (選填)：done=已完成, skipped=略過。未設定表示尚未造訪。通常由 App 內的打卡按鈕寫入，隨 YAML 與雲端同步保留；屬於個人進度，分享連結會去除，不會帶給收到的人。"
                 },
                 "bullets": {
                   "type": "array",
