@@ -323,7 +323,7 @@ test("衝突時選擇保留本機：雲端內容被本機取代", async () => {
     // 背景清單已經看出兩邊都改過：行程管理一打開就是衝突，不會先給一個按了才說衝突的上傳鈕。
     await openTripManagement(user);
     await screen.findByRole("alertdialog", { name: /都改過/ });
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "請先在下方解決雲端衝突" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "請先在上方解決雲端衝突" }).disabled).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "保留本機版本" }));
     await user.click(screen.getByRole("button", { name: "覆蓋雲端" }));
@@ -750,4 +750,105 @@ test("切換行程抽屜：一個月前的雲端行程摺起來，載入後再�
     await user.click(drawerToggle());
     await screen.findByRole("button", { name: "載入更早的 1 筆行程" });
     expect(earlierRow()).toBeNull();
+});
+
+test("收件端把分享行程備份到自己的 Drive 後，另一台裝置載入會延續追蹤更新", async () => {
+    const page = createPage();
+    const drive = installFakeDrive(page);
+    seedConnected();
+    const originId = "up5tr3am";
+    const originKey = "U".repeat(22);
+    window.localStorage.setItem(
+        "showmeway_trip_origins",
+        JSON.stringify({
+            [PROFILE_ID]: {
+                receivedAt: "2026-09-04T00:00:00.000Z",
+                updatedAt: "2026-09-04T00:00:00.000Z",
+                id: originId,
+                key: originKey,
+                takenHash: yamlFingerprint(FIXTURE_YAML),
+            },
+        }),
+    );
+    await gotoLoaded(page);
+    const { user } = page;
+
+    await openTripManagement(user);
+    // 行程管理的「同步與分享」卡片顯示收件端的「分享來源」與檢查更新／停止追蹤。
+    screen.getByText("分享來源");
+    await user.click(await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }));
+    await screen.findByText(/已建立雲端備份/);
+
+    const fileId = drive.list()[0]!.id;
+    expect(drive.props(fileId).originLink).toBe(`${originId}.${originKey}`);
+    // 檔案內容不含金鑰，且絕不會有 editToken。
+    expect(drive.read(fileId)).not.toContain(originKey);
+
+    // 模擬換到一台全新裝置登入同一個 Google 帳號並載入這份雲端行程。
+    const savedProps = drive.props(fileId);
+    const savedContent = drive.read(fileId)!;
+    window.localStorage.clear();
+    window.localStorage.setItem("showmeway_pwa_install_dismissed", String(Date.now()));
+    installFakeDrive(page, [{ id: fileId, name: "測試行程.yaml", content: savedContent, tripId: "t-fixture", props: savedProps }]);
+    seedConnected();
+    await page.goto("/");
+    await waitFor(firstDayChip);
+
+    await openTripManagement(user);
+    await user.click(expander());
+    await user.click(await screen.findByRole("button", { name: /測試行程.*載入/ }));
+    await user.click(screen.getByRole("button", { name: "確定載入" }));
+    await screen.findByText(/已從 Google Drive 載入/);
+
+    await openTripManagement(user);
+    await screen.findByRole("button", { name: /目前行程.*來自分享/ });
+    screen.getByText("分享來源");
+    expect(window.localStorage.getItem("showmeway_trip_origins") ?? "").toContain(originId);
+});
+
+test("同步與分享卡片：Drive 與分享連結都落後時，一鍵「全部同步」兩邊一起更新（跨重整仍準確）", async () => {
+    const page = createPage();
+    const drive = installFakeDrive(page, [CLOUD_COPY]);
+    seedConnected({ record: IN_SYNC });
+    let hopUploaded = "";
+    const hopBase = "https://hop.hsin19.com";
+    page.route(`${hopBase}/`, async request => {
+        const body = await request.text();
+        if (request.method === "PUT") {
+            hopUploaded = body;
+            return Response.json({ id: "sh0rt1d", expiresAt: Date.now() + 365 * 86400_000 });
+        }
+        return new Response("not found", { status: 404 });
+    });
+    window.localStorage.setItem(
+        "showmeway_share_links",
+        JSON.stringify({
+            [PROFILE_ID]: {
+                id: "sh0rt1d",
+                key: SHARE_KEY,
+                editToken: "edit-token",
+                createdAt: "2026-09-04T00:00:00.000Z",
+                updatedAt: "2026-09-04T00:00:00.000Z",
+                expiresAt: null,
+                publishedHash: yamlFingerprint(FIXTURE_YAML),
+                localBasisHash: yamlFingerprint(FIXTURE_YAML),
+            },
+        }),
+    );
+    // 模擬已存有本地修改後重開 App（驗證 publishedHash 持久化，不靠記憶體）
+    const edited = yamlNamed("雙遠端新版");
+    window.localStorage.setItem("showmeway_user_yaml", edited);
+    await gotoLoaded(page);
+    const { user } = page;
+
+    await openTripManagement(user);
+    screen.getByText("有本機修改尚未上傳");
+    screen.getByText("尚未更新");
+    await user.click(screen.getByRole("button", { name: "全部同步" }));
+
+    await waitFor(() => expect(drive.counts().uploads).toBe(1));
+    await waitFor(() => expect(hopUploaded.length).toBeGreaterThan(0));
+    expect(drive.read(CLOUD_FILE_ID)).toContain("雙遠端新版");
+    await screen.findByText("已是最新");
+    expect(screen.queryByRole("button", { name: "全部同步" })).toBeNull();
 });

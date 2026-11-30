@@ -501,3 +501,66 @@ test("有分享連結的行程：刪除與重置的確認框說明連結不會�
     await page.user.click(screen.getByRole("button", { name: "重置全部本機資料" }));
     screen.getByText(/且無法復原。已建立的分享連結不會失效，但這台裝置之後無法再更新或撤銷它們/);
 });
+
+test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸發衝突、可展開查看變更，也可停止追蹤", async () => {
+    const page = createPage();
+    const hop: HopStore = { uploaded: "", puts: [], sent: [] };
+    const sharedUrl = await shareOwnTripShort(page, hop);
+    const firstUpload = hop.uploaded;
+
+    // 寄件端先勾選自己的待辦項目：分享連結應維持「已是最新」，且更新後不會把勾選送給收件端。
+    await page.user.click(navTab("工具"));
+    const senderTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    await page.user.click(senderTodo);
+    await waitFor(() => expect(senderTodo.checked).toBe(true));
+    await openTripManagement(page.user);
+    screen.getByText("已是最新");
+
+    // 寄件端改行程名稱並更新連結。
+    await renameTripInEditor(page, "測試行程二版");
+    await shareTripFromMenu(page);
+    await waitFor(() => expect(status().textContent).toContain("分享連結已更新"));
+    const secondUpload = hop.uploaded;
+
+    // 換到全新收件裝置，先匯入第一版。
+    becomeFreshDevice();
+    hop.uploaded = firstUpload;
+    mockHop(page, hop);
+    await page.goto(sharedUrl);
+    await screen.findByRole("heading", { level: 2, name: "測試行程" });
+
+    // 收件端自己勾了待辦項目。
+    await page.user.click(navTab("工具"));
+    const receiverTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    expect(receiverTodo.checked).toBe(false);
+    await page.user.click(receiverTodo);
+    await waitFor(() => expect(receiverTodo.checked).toBe(true));
+
+    // 寄件端發佈二版後，收件端在行程管理直接按「檢查更新」（不等 10 分鐘冷卻）。
+    hop.uploaded = secondUpload;
+    await openTripManagement(page.user);
+    await page.user.click(screen.getByRole("button", { name: "檢查更新" }));
+
+    // 不該視為衝突：只問要不要更新，並提供可展開的「查看變更」。
+    await screen.findByText(/要更新成對方的版本嗎/);
+    await page.user.click(screen.getByText("查看變更"));
+    screen.getByText(/name: 測試行程二版/);
+
+    await page.user.click(screen.getByRole("button", { name: "採用對方版本" }));
+    await page.user.click(screen.getByRole("button", { name: "採用對方" }));
+
+    await screen.findByRole("heading", { level: 2, name: "測試行程二版" });
+    // 收件端原本勾的待辦項目必須完整保留！
+    await page.user.click(navTab("工具"));
+    await page.user.click(screen.getByRole("button", { name: "準備" }));
+    const afterTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    expect(afterTodo.checked).toBe(true);
+
+    // 停止追蹤：切回行程管理按「停止追蹤」並確認後，移除「來自分享」與「分享來源」列。
+    await openTripManagement(page.user);
+    await page.user.click(screen.getByRole("button", { name: "停止追蹤" }));
+    await page.user.click(screen.getByRole("button", { name: "確定停止" }));
+    await waitFor(() => expect(status().textContent).toContain("已停止追蹤分享連結的更新"));
+    expect(screen.queryByText("分享來源")).toBeNull();
+    expect(buttonName(expander())).not.toMatch(/來自分享/);
+});

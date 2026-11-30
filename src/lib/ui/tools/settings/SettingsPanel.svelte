@@ -1,5 +1,4 @@
 <script lang="ts">
-import { buildShortShareUrl } from "$lib/domain/share";
 import { formatBackupTime } from "$lib/domain/utils";
 import { fetchDefaultYamlText } from "$lib/infra/http/itinerary-loader";
 import { appStorage } from "$lib/infra/storage/app-storage";
@@ -17,7 +16,6 @@ import {
 } from "$lib/infra/storage/yaml-storage";
 import { gdriveSync } from "$lib/stores/gdrive.svelte";
 import { settingsDraft } from "$lib/stores/settings-draft.svelte";
-import { shareLinks } from "$lib/stores/share-link.svelte";
 import {
     copyToClipboard,
     showErrorToast,
@@ -28,22 +26,14 @@ import {
     tripStore,
 } from "$lib/stores/trip.svelte";
 import ConfirmBar from "$lib/ui/shared/ConfirmBar.svelte";
-import Ban from "@lucide/svelte/icons/ban";
-import CloudAlert from "@lucide/svelte/icons/cloud-alert";
-import CloudDownload from "@lucide/svelte/icons/cloud-download";
-import CloudOff from "@lucide/svelte/icons/cloud-off";
-import CloudSync from "@lucide/svelte/icons/cloud-sync";
-import CloudUpload from "@lucide/svelte/icons/cloud-upload";
 import Copy from "@lucide/svelte/icons/copy";
 import History from "@lucide/svelte/icons/history";
 import Lightbulb from "@lucide/svelte/icons/lightbulb";
-import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-import Share2 from "@lucide/svelte/icons/share-2";
 import Sliders from "@lucide/svelte/icons/sliders";
 import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 import { onMount } from "svelte";
 import ProfileManager from "./ProfileManager.svelte";
-import { signInButton } from "./sign-in-button";
+import TripRemotesCard from "./TripRemotesCard.svelte";
 import VersionChoiceStrip from "./VersionChoiceStrip.svelte";
 
 // Data flows go straight to `tripStore`; only navigation comes in as props, because the
@@ -111,15 +101,6 @@ const activeTripId = ensureActiveProfileId();
 // binding it to the textarea ran one per keystroke to move a year-month label.
 let activeTripStartDate = $derived(tripStartDateFromYaml(yamlSnapshot) ?? undefined);
 
-let shareLink = $derived(shareLinks.forTrip(activeTripId));
-let shareLinkUrl = $derived(shareLink ? buildShortShareUrl(shareLink.id, shareLink.key) : null);
-let confirmingRevoke = $state(false);
-
-function revokeShareLink() {
-    confirmingRevoke = false;
-    void tripStore.revokeShareLink();
-}
-
 /** The editor after a successful write: showing exactly what storage holds, with no draft, no error, and the backup list the write just grew. */
 function adoptSaved(yaml: string) {
     yamlInput = yaml;
@@ -153,69 +134,6 @@ async function save() {
     }
 }
 
-/** Login is this tap's whole job — whatever the button turns into next (上傳/同步/下載) is a separate, explicit tap once connected. */
-async function loginToCloud() {
-    await gdriveSync.connect();
-}
-
-/** Only asks Drive and updates the button (or the conflict strip below) — never transfers anything itself. */
-async function checkCloudStatus() {
-    await gdriveSync.sync(yamlInput, activeTripId, { checkOnly: true });
-}
-
-/**
- * What "上傳" and "下載" both actually do: the same plain `sync()`. It re-decides from
- * scratch and acts, so a still-safe push/pull goes through, and anything that moved out
- * from under it (e.g. an edit typed while "下載" was on offer) turns into a `conflict`
- * instead of blindly transferring — one reconcile covers both directions.
- */
-async function reconcileCloudTrip() {
-    applyLanding(await tripStore.syncWithCloud(activeTripId, yamlInput));
-}
-
-/**
- * The UI half of the header's cloud button: `cloudActionFor` decides what the next tap
- * means, this maps that decision onto icon, label, and handler — computed once so the
- * template and `handleCloudAction` both read the same answer. `run` is `null` exactly
- * when `disabled` is true: those states have nothing a tap could do.
- */
-let cloudButton = $derived.by(() => {
-    const action = gdriveSync.cloudActionFor(activeTripId, yamlInput);
-    switch (action.kind) {
-        case "connecting":
-            return { icon: CloudSync, iconClass: "animate-spin text-accent", disabled: true, label: "連線 Google 雲端硬碟中…", run: null };
-        case "busy": {
-            const icon = action.phase === "pushing" ? CloudUpload : action.phase === "pulling" ? CloudDownload : CloudSync;
-            const label = action.phase === "pushing"
-                ? "正在上傳到 Google Drive…"
-                : action.phase === "pulling"
-                ? "正在從 Google Drive 下載…"
-                : "正在比對雲端版本…";
-            return { icon, iconClass: "animate-spin text-accent", disabled: true, label, run: null };
-        }
-        case "conflict":
-            return { icon: CloudAlert, iconClass: "text-danger", disabled: true, label: "請先在下方解決雲端衝突", run: null };
-        case "login": {
-            const signIn = signInButton("登入 Google 雲端硬碟");
-            return signIn.busy
-                ? { icon: CloudSync, iconClass: "animate-spin text-accent", disabled: true, label: signIn.label, run: null }
-                : { icon: CloudOff, iconClass: "", disabled: signIn.disabled, label: signIn.label, run: signIn.disabled ? null : loginToCloud };
-        }
-        case "upload":
-            return {
-                icon: CloudUpload,
-                iconClass: action.overwrite ? "text-accent" : "",
-                disabled: false,
-                label: action.overwrite ? "上傳本機異動到 Google Drive (覆蓋雲端版本)" : "上傳此行程至 Google Drive (建立新檔案)",
-                run: reconcileCloudTrip,
-            };
-        case "download":
-            return { icon: CloudDownload, iconClass: "text-accent", disabled: false, label: "下載雲端最新版本 (覆蓋本機)", run: reconcileCloudTrip };
-        case "check":
-            return { icon: CloudSync, iconClass: "text-accent", disabled: false, label: "同步行程 (比對本地與雲端內容差異)", run: checkCloudStatus };
-    }
-});
-
 /**
  * Saves an unsaved editor draft before anything uploads it, as 儲存並解析 would — so what
  * goes to Drive is canonical and carries a `trip.id`. False when there is nothing to go on
@@ -233,13 +151,36 @@ async function landDraft(): Promise<boolean> {
     return false;
 }
 
-async function handleCloudAction() {
-    const run = cloudButton.run;
-    // An unsaved draft is what the user means by "this trip" — for a transfer. Signing in
-    // moves nothing, and saving would store an empty slot's template as a trip, which the
-    // trip loaded from the cloud next would then park beside itself.
-    if (run !== loginToCloud && !await landDraft()) return;
-    await run?.();
+/** Login is this tap's whole job — whatever the button turns into next is a separate, explicit tap once connected. */
+async function loginToCloud() {
+    await gdriveSync.connect();
+}
+
+/** Only asks Drive and updates the button (or the conflict strip below) — never transfers anything itself. */
+async function checkCloudStatus() {
+    if (!await landDraft()) return;
+    await gdriveSync.sync(yamlInput, activeTripId, { checkOnly: true });
+}
+
+/**
+ * What "上傳" and "下載" both actually do: the same plain `sync()`. It re-decides from
+ * scratch and acts, so a still-safe push/pull goes through, and anything that moved out
+ * from under it (e.g. an edit typed while "下載" was on offer) turns into a `conflict`
+ * instead of blindly transferring — one reconcile covers both directions.
+ */
+async function reconcileCloudTrip() {
+    if (!await landDraft()) return;
+    applyLanding(await tripStore.syncWithCloud(activeTripId, yamlInput));
+}
+
+async function handleShareTrip() {
+    if (yamlInput !== yamlSnapshot && !await landDraft()) return;
+    await tripStore.shareCurrentTrip();
+}
+
+async function handleSyncAll() {
+    if (!await landDraft()) return;
+    await tripStore.publishPendingChanges(activeTripId);
 }
 
 async function keepLocalVersion() {
@@ -268,6 +209,11 @@ let activeConflict = $derived(gdriveSync.conflictFor(activeTripId, yamlInput));
 // A cloud conflict outranks it in the markup: that one holds the trip's sync, this one only
 // offers someone else's newer copy.
 let sharedUpdate = $derived(tripStore.sharedUpdate);
+let sharedUpdateDiff = $derived(
+    sharedUpdate && yamlSnapshot
+        ? { base: yamlSnapshot, proposed: tripStore.mergedSharedYaml(sharedUpdate, yamlSnapshot) }
+        : undefined,
+);
 
 /** Both land YAML, so both close the panel the same way an editor save does. */
 async function handleTakeSharedUpdate() {
@@ -318,25 +264,11 @@ function discardDraft() {
 }
 </script>
 
-<div class="mb-4 flex items-center justify-between gap-2">
-    <div>
-        <h2 class="text-xl font-extrabold text-text-primary tracking-tight flex items-center gap-2">
-            <Sliders size={22} class="text-accent" aria-hidden="true" />行程管理
-        </h2>
-        <p class="text-xs text-text-secondary mt-0.5">切換行程、直接編輯行程資料，儲存後立即套用</p>
-    </div>
-    <div class="flex items-center gap-1.5 shrink-0">
-        <button
-            type="button"
-            disabled={cloudButton.disabled}
-            onclick={handleCloudAction}
-            aria-label={cloudButton.label}
-            title={cloudButton.label}
-            class="btn-secondary min-w-[44px] px-0 disabled:opacity-40"
-        >
-            <cloudButton.icon size={18} class={cloudButton.iconClass} aria-hidden="true" />
-        </button>
-    </div>
+<div class="mb-4">
+    <h2 class="text-xl font-extrabold text-text-primary tracking-tight flex items-center gap-2">
+        <Sliders size={22} class="text-accent" aria-hidden="true" />行程管理
+    </h2>
+    <p class="text-xs text-text-secondary mt-0.5">切換行程、管理同步與分享，或直接編輯行程資料</p>
 </div>
 
 {#if activeConflict}
@@ -376,10 +308,13 @@ function discardDraft() {
             message={sharedUpdate.localChanged
             ? `「${sharedUpdate.tripName}」的分享連結有新版本，這台裝置也改過，請選擇要保留哪一份。`
             : `「${sharedUpdate.tripName}」的分享連結有新版本，要更新成對方的版本嗎？`}
+            diff={sharedUpdateDiff}
             takeRemote={{
                 label: "採用對方版本",
                 confirmLabel: "採用對方",
-                confirmMessage: `確定改用分享連結的「${sharedUpdate.tripName}」嗎？這台裝置的修改會被取代，覆蓋前會先存一份備份。`,
+                confirmMessage: sharedUpdate.localChanged
+                    ? `確定改用分享連結的「${sharedUpdate.tripName}」嗎？這台裝置的行程修改會被取代（清單勾選與打卡會保留），覆蓋前會先存一份備份。`
+                    : `確定更新成分享連結的「${sharedUpdate.tripName}」嗎？清單勾選與打卡會保留，覆蓋前會先存一份備份。`,
                 run: () => void handleTakeSharedUpdate(),
             }}
             keepLocal={{
@@ -410,6 +345,26 @@ function discardDraft() {
         {onDeleteProfile}
         onLoadCloudTrip={handleLoadFromCloud}
         onDeleteCloudTrip={fileId => tripStore.deleteCloudTrip(fileId)}
+    />
+</div>
+
+<div class="mb-3">
+    <TripRemotesCard
+        tripId={activeTripId}
+        {yamlInput}
+        {yamlSnapshot}
+        linkStale={yamlSnapshot ? tripStore.isLinkStale(activeTripId, yamlSnapshot) : false}
+        isSharing={tripStore.isSharing}
+        checkingSharedUpdate={tripStore.checkingSharedUpdate}
+        sharedUpdate={sharedUpdate?.profileId === activeTripId ? sharedUpdate : null}
+        onLoginCloud={loginToCloud}
+        onCheckCloud={checkCloudStatus}
+        onReconcileCloud={reconcileCloudTrip}
+        onShare={handleShareTrip}
+        onRevokeShare={() => tripStore.revokeShareLink()}
+        onSyncAll={handleSyncAll}
+        onCheckSharedUpdate={() => tripStore.checkSharedTripForUpdates(() => {}, { manual: true })}
+        onUntrackOrigin={() => tripStore.untrackSharedTrip(activeTripId)}
     />
 </div>
 
@@ -489,7 +444,7 @@ function discardDraft() {
         <ul class="list-disc pl-4 mt-1.5 space-y-1.5">
             <li>貼上 YAML 行程內容，或他人的分享連結，按「儲存並解析」即可匯入；原本的行程會留在下方的備份紀錄。</li>
             <li>要回到預設的 <a href="./itinerary.yaml" target="_blank" rel="noopener noreferrer" class="text-accent underline hover:text-text-primary transition">itinerary.yaml</a>，用最下方的「回復預設行程」。</li>
-            <li>行程存在這台裝置上。產生分享連結時，行程會先在瀏覽器加密，只有密文上傳到短連結服務；連線 Google 雲端硬碟後，同步會把整份行程複製到你自己的 Drive。</li>
+            <li>行程存在這台裝置上。產生分享連結時，行程會先在瀏覽器加密，只有密文上傳到短連結服務（不含個人勾選與打卡進度）；連線 Google 雲端硬碟後，同步會把整份行程複製到你自己的 Drive。</li>
         </ul>
     </div>
 
@@ -529,64 +484,6 @@ function discardDraft() {
                     </li>
                 {/each}
             </ul>
-        {/if}
-    </div>
-
-    <!-- The same link the overview hero's 分享行程 button produces — one per trip, updated in
-         place, so a QR code printed from it keeps showing the newest version. -->
-    <div class="text-[10px] text-text-muted leading-normal bg-well p-3 rounded-lg border border-line-faint">
-        <p class="flex items-center gap-1 font-bold text-text-primary text-xs">
-            <Share2 size={12} class="shrink-0 text-accent" aria-hidden="true" />分享連結
-        </p>
-        {#if shareLink && shareLinkUrl}
-            <p class="mt-1.5">
-                建立於 {formatBackupTime(shareLink.createdAt)}，最後更新 {formatBackupTime(shareLink.updatedAt)}{shareLink.expiresAt ? `，有效至 ${shareLink.expiresAt.slice(0, 10)}` : ""}。再按一次「更新」會把目前的行程加密上傳到同一條連結，已分享出去的連結與 QR code 不用換。
-            </p>
-            <div class="grid grid-cols-2 gap-2 mt-2">
-                <button
-                    onclick={() => void tripStore.shareCurrentTrip()}
-                    disabled={tripStore.isSharing}
-                    aria-busy={tripStore.isSharing}
-                    class="w-full min-h-[44px] flex items-center justify-center gap-1 px-1.5 rounded-lg bg-accent/10 text-[11px] font-bold text-accent hover:bg-accent/15 transition cursor-pointer text-center disabled:opacity-40 disabled:cursor-wait"
-                >
-                    <RefreshCw size={12} class="shrink-0" aria-hidden="true" /> 更新分享連結
-                </button>
-                <button
-                    onclick={() => copyToClipboard(shareLinkUrl, "已複製分享連結")}
-                    class="w-full min-h-[44px] flex items-center justify-center gap-1.5 px-2 rounded-lg bg-tint-1 border border-card-border text-[11px] font-bold text-text-secondary hover:text-accent hover:bg-tint-2 transition cursor-pointer text-center"
-                >
-                    <Copy size={12} class="shrink-0" aria-hidden="true" /> 複製分享連結
-                </button>
-            </div>
-            {#if confirmingRevoke}
-                <div class="mt-2">
-                    <ConfirmBar
-                        message="撤銷後會刪除短連結服務上的加密內容，所有拿到這條連結或 QR code 的人都無法再開啟。確定撤銷？"
-                        confirmLabel="確定撤銷"
-                        onconfirm={revokeShareLink}
-                        oncancel={() => (confirmingRevoke = false)}
-                    />
-                </div>
-            {:else}
-                <button
-                    type="button"
-                    onclick={() => (confirmingRevoke = true)}
-                    disabled={tripStore.isSharing}
-                    class="w-full min-h-[44px] mt-2 flex items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-text-muted hover:text-danger hover:bg-danger/10 transition cursor-pointer disabled:opacity-40"
-                >
-                    <Ban size={12} class="shrink-0" aria-hidden="true" /> 撤銷分享連結
-                </button>
-            {/if}
-        {:else}
-            <p class="mt-1.5">這趟行程還沒有分享連結。建立後會得到一條加密短連結，之後每次再分享都會更新同一條連結，做成 QR code 也不會過時。</p>
-            <button
-                onclick={() => void tripStore.shareCurrentTrip()}
-                disabled={tripStore.isSharing}
-                aria-busy={tripStore.isSharing}
-                class="w-full min-h-[44px] mt-2 flex items-center justify-center gap-1 px-1.5 rounded-lg bg-accent/10 text-[11px] font-bold text-accent hover:bg-accent/15 transition cursor-pointer text-center disabled:opacity-40 disabled:cursor-wait"
-            >
-                <Share2 size={12} class="shrink-0" aria-hidden="true" /> 建立分享連結
-            </button>
         {/if}
     </div>
 

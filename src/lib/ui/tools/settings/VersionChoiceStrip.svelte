@@ -2,9 +2,9 @@
 /**
  * The decision strip for "two versions of this trip exist and only the user can choose".
  * Drive raises it when a sync finds both sides moved; a received share link raises it when
- * the sender published while this device was editing. One component because the choice is
- * the same choice — take theirs, keep ours, or keep both — and only the wording and what
- * each branch does differ.
+ * the sender published a newer version. One component because the choice is the same
+ * choice — take theirs, keep ours, or keep both — and only the wording, optional diff, and
+ * what each branch does differ.
  *
  * Every choice goes through a ConfirmBar first: each one overwrites something, and two of
  * them overwrite a version the user has not seen. The confirm label says what is about to
@@ -14,6 +14,7 @@
  * newer than an untouched local one — and that button is left out rather than disabled.
  */
 import ConfirmBar from "$lib/ui/shared/ConfirmBar.svelte";
+import DiffView from "$lib/ui/shared/DiffView.svelte";
 import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 
 /** One way out of the conflict: what the button says, what the confirm asks, what it does. */
@@ -30,10 +31,12 @@ interface Props {
     takeRemote: Choice;
     keepLocal: Choice;
     keepBoth?: Choice;
+    /** Optional line diff shown behind a collapsible summary when the remote YAML is already on hand. */
+    diff?: { base: string; proposed: string; };
     disabled?: boolean;
 }
 
-let { message, takeRemote, keepLocal, keepBoth, disabled = false }: Props = $props();
+let { message, takeRemote, keepLocal, keepBoth, diff, disabled = false }: Props = $props();
 
 let confirming = $state<Choice | null>(null);
 
@@ -56,6 +59,11 @@ function commit(choice: Choice) {
             <TriangleAlert size={14} class="shrink-0 mt-px" aria-hidden="true" />
             {message}
         </p>
+        {#if diff}
+            <div class="mt-2 rounded-lg bg-well px-2.5 border border-line-faint">
+                <DiffView base={diff.base} proposed={diff.proposed} />
+            </div>
+        {/if}
         <div class="mt-2 flex gap-2">
             <button
                 type="button"
