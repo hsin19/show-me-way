@@ -10,6 +10,7 @@ import {
     type UiMessage,
 } from "$lib/stores/ai-chat.svelte";
 import { createModelPicker } from "$lib/stores/gemini-models.svelte";
+import DiffView from "$lib/ui/shared/DiffView.svelte";
 import { edgeFade } from "$lib/ui/shared/edge-fade";
 import RichText from "$lib/ui/shared/RichText.svelte";
 import Check from "@lucide/svelte/icons/check";
@@ -25,7 +26,6 @@ import SquarePen from "@lucide/svelte/icons/square-pen";
 import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
 import WandSparkles from "@lucide/svelte/icons/wand-sparkles";
 import { tick } from "svelte";
-import DiffView from "./DiffView.svelte";
 
 interface Props {
     tripData: TripData;
