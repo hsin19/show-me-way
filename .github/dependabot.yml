@@ -62,3 +62,10 @@ updates:
           - 'actions/configure-pages'
           - 'actions/deploy-pages'
           - 'actions/upload-pages-artifact'
+      # 上面那組只收版本更新；同幾支 action 的安全性更新要另一組接住，不然會沒有 group、照常 auto-merge。
+      pages-actions-security-manual:
+        applies-to: security-updates
+        patterns:
+          - 'actions/configure-pages'
+          - 'actions/deploy-pages'
+          - 'actions/upload-pages-artifact'

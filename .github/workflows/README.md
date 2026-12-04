@@ -61,14 +61,12 @@ check against this ref" is available without going through either.
 ## Dependabot auto-merge → deploy
 
 `pr.yml`'s `auto-merge` job hands a Dependabot PR to the shared
-[`dependabot-automerge.yml`](https://github.com/hsin19/actions), which
-squash-merges it once `check` is green. It merges with
-`secrets.AUTOMERGE_TOKEN` (a dedicated token, **not** the default
-`GITHUB_TOKEN`) so the resulting push to `main` triggers `deploy.yml` — GitHub
-never lets a `GITHUB_TOKEN` push start another workflow. Open Dependabot PRs
-merge one at a time: if `main` has moved since the check ran, the PR waits its
-turn, gets rebased, and goes through the gate again; that repo's README has the
-reasoning.
+[`dependabot-automerge.yml`](https://github.com/hsin19/actions) once `check` is
+green. It squash-merges with `secrets.AUTOMERGE_TOKEN` (a dedicated token,
+**not** the default `GITHUB_TOKEN`) so the resulting push to `main` triggers
+`deploy.yml` — GitHub never lets a `GITHUB_TOKEN` push start another workflow.
+If `main` has moved since the check ran, the PR is rebased instead and goes
+through the gate again; that repo's README has the reasoning.
 
 > `AUTOMERGE_TOKEN` must live in **Dependabot** secrets
 > (Settings → Secrets and variables → Dependabot), not Actions secrets —
@@ -83,10 +81,11 @@ repository access list includes this repo.
 A red Dependabot PR (typically peer-dependency skew) is left for a human; there
 is no auto-repair job.
 
-The `pages-actions-manual` group in `dependabot.yml` is not auto-merged — the
-shared workflow skips every group whose name ends in `-manual`. Those actions
-only ever run in `deploy.yml` on a push to `main`, so a green PR proves nothing
-about them — they get a human look instead.
+The `pages-actions-manual` group in `dependabot.yml` (and
+`pages-actions-security-manual`, the same actions' security updates) is not
+auto-merged — the shared workflow skips every group whose name ends in `-manual`.
+Those actions only ever run in `deploy.yml` on a push to `main`, so a green PR
+proves nothing about them — they get a human look instead.
 
 ## Coverage → Codecov
 
