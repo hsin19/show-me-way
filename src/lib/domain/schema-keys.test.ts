@@ -62,7 +62,7 @@ describe("schema 與範本", () => {
     }
     const schemaFields = fields(generatedSchema as Node);
 
-    // The itinerary-yaml-builder skill and the editor read these instead of a field table.
+    // Authors (people and agents) and the editor read these instead of a field table.
     it("每個欄位都有寫給作者看的 description", () => {
         expect(schemaFields.filter(([, node]) => !node.description).map(([path]) => path), "在 trip-schema.ts 用 v.description 說明").toEqual([]);
     });

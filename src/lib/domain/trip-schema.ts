@@ -15,8 +15,8 @@ import * as v from "valibot";
  * an old file that still writes one loads with the value recomputed.
  *
  * `v.description` doubles as the field's documentation: the editor shows it on
- * hover and the itinerary-yaml-builder skill reads the generated schema instead
- * of a hand-kept field table, so write it for an author, not a maintainer.
+ * hover and whoever writes YAML (an agent included) reads the generated schema
+ * instead of a hand-kept field table, so write it for an author, not a maintainer.
  * `v.metadata` carries editor-only hints (`readOnly`, `maxLength`, `enum`) that
  * the app deliberately does not enforce -- a title over the length hint wraps,
  * it does not fail to load -- and the generator spreads them into the JSON
