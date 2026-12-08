@@ -46,13 +46,15 @@ describe("設計 token", () => {
     it("元件裡沒有寫死的顏色：一律用 app.css 的 token", () => {
         const rules: [RegExp, string][] = [
             [/(?<![&\w])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b/gi, "hex 色碼"],
-            [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/g, "CSS 色彩函式"],
-            [/\b(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|fill|stroke|from|via|to|outline|divide|decoration|accent|caret|placeholder|shadow|inset-shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)\b/g, "Tailwind 原生色票"],
+            [/\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color-mix)\(/gi, "CSS 色彩函式"],
+            [/\b(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|inset-ring|fill|stroke|from|via|to|outline|divide|decoration|accent|caret|placeholder|shadow|inset-shadow|text-shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)\b/g, "Tailwind 原生色票"],
         ];
         const found: string[] = [];
         for (const [path, text] of Object.entries(FILES)) {
             if (!path.endsWith(".svelte") && !path.startsWith("/src/lib/ui/")) continue;
-            text.split("\n").forEach((line, index) => {
+            // Comments are cut out (newlines kept, so line numbers hold): `// PR #124` is not a color.
+            const code = text.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(^|[^:\w])\/\/.*$/gm, (comment, lead: string | undefined) => (lead ?? "") + comment.replace(/[^\n]/g, ""));
+            code.split("\n").forEach((line, index) => {
                 for (const [pattern, kind] of rules) {
                     for (const match of line.matchAll(pattern)) found.push(`${path.slice(1)}:${index + 1} ${kind} ${match[0]}`);
                 }
@@ -64,16 +66,16 @@ describe("設計 token", () => {
     it("深色 bg-main 與 index.html、PWA manifest、icon 的底色一致", () => {
         const bgMain = dark.get("bg-main")?.toLowerCase();
         expect(bgMain).toMatch(/^#[0-9a-f]{6}$/);
-        const copies: [string, RegExp][] = [
-            ["/index.html", /<meta name="theme-color" content="(#[0-9a-f]{6})"/gi],
-            ["/vite.config.ts", /(?:background_color|theme_color): "(#[0-9a-f]{6})"/gi],
-            ["/pwa-assets.config.ts", /background: "(#[0-9a-f]{6})"/gi],
-            ["/public/icon.svg", /<rect width="512" height="512" fill="(#[0-9a-f]{6})"/gi],
+        // Each copy is counted, so one of two going stale (or changing format) cannot hide behind the other.
+        const copies: [string, RegExp, number][] = [
+            ["/index.html", /<meta name="theme-color" content="([^"]*)"/g, 1],
+            ["/vite.config.ts", /(?:background_color|theme_color): ["']([^"']*)["']/g, 2],
+            ["/pwa-assets.config.ts", /background: ["']([^"']*)["']/g, 2],
+            ["/public/icon.svg", /<rect width="512" height="512" fill="([^"]*)"/g, 1],
         ];
-        for (const [path, pattern] of copies) {
+        for (const [path, pattern, count] of copies) {
             const values = [...file(path).matchAll(pattern)].map(([, value = ""]) => value.toLowerCase());
-            expect(values.length, `${path} 找不到底色`).toBeGreaterThan(0);
-            expect(new Set(values), `${path.slice(1)} 的底色要等於 app.css 的 --color-bg-main`).toEqual(new Set([bgMain]));
+            expect(values, `${path.slice(1)} 的 ${count} 處底色都要等於 app.css 的 --color-bg-main`).toEqual(Array<string>(count).fill(bgMain ?? ""));
         }
     });
 });

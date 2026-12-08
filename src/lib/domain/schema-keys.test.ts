@@ -49,6 +49,8 @@ describe("schema 與範本", () => {
         description?: string;
         properties?: Record<string, Node>;
         items?: Node;
+        anyOf?: Node[];
+        oneOf?: Node[];
     }
     function fields(node: Node | undefined, path = ""): [string, Node][] {
         if (!node) return [];
@@ -58,13 +60,14 @@ describe("schema 與範本", () => {
                 return [[at, child], ...fields(child, at)];
             }),
             ...fields(node.items, `${path}[]`),
+            ...[...node.anyOf ?? [], ...node.oneOf ?? []].flatMap(branch => fields(branch, path)),
         ];
     }
     const schemaFields = fields(generatedSchema as Node);
 
     // Authors (people and agents) and the editor read these instead of a field table.
     it("每個欄位都有寫給作者看的 description", () => {
-        expect(schemaFields.filter(([, node]) => !node.description).map(([path]) => path), "在 trip-schema.ts 用 v.description 說明").toEqual([]);
+        expect(schemaFields.filter(([, node]) => !node.description?.trim()).map(([path]) => path), "在 trip-schema.ts 用 v.description 說明").toEqual([]);
     });
 
     // What the template does not show, nobody copying it learns about.

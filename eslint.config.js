@@ -8,6 +8,9 @@ import globals from "globals";
 import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
 
+const LUCIDE_BARREL = { name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." };
+const NO_PARENT_PATHS = { group: ["../*"], message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'." };
+
 export default defineConfig(
     globalIgnores(["dist/", "dev-dist/", "node_modules/", ".svelte-check/"]),
     js.configs.recommended,
@@ -142,18 +145,26 @@ export default defineConfig(
                 { name: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." },
                 ...["fetch", "XMLHttpRequest", "WebSocket"].map(name => ({ name, message: "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns." })),
             ],
+            // Re-lists localStorage for the same reason; `globalThis.fetch` must not slip past the globals rule.
+            "no-restricted-properties": [
+                "error",
+                ...["window", "globalThis", "self"].flatMap(object => [
+                    { object, property: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." },
+                    ...["fetch", "XMLHttpRequest", "WebSocket"].map(property => ({ object, property, message: "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns." })),
+                ]),
+            ],
         },
     },
     {
         // A different rule name from the per-directory `no-restricted-imports` blocks, so neither replaces the other.
         files: ["src/**/*.{ts,svelte}"],
         rules: {
-            "@typescript-eslint/no-restricted-imports": ["error", { paths: [{ name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." }] }],
+            "@typescript-eslint/no-restricted-imports": ["error", { paths: [LUCIDE_BARREL] }],
         },
     },
-    // ui/ is cut by screen and shared/ holds generic leaves; TripOverview borrowing
-    // ProfileManager is the one page-to-page import. Each block re-lists "../*" for the
-    // same reason the services/ block does.
+    // ui/ is cut by screen and shared/ holds generic leaves; itinerary/ borrowing
+    // ProfileManager (TripOverview's drawer) is the one page-to-page import. Each block
+    // re-lists "../*" for the same reason the services/ block does.
     ...[
         ["shared", ["itinerary", "tools", "ai", "privacy"]],
         ["itinerary", ["tools", "ai", "privacy"]],
@@ -167,9 +178,9 @@ export default defineConfig(
                 "error",
                 {
                     patterns: [
-                        { group: ["../*"], message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'." },
+                        NO_PARENT_PATHS,
                         {
-                            regex: `^\\$lib/ui/(?!tools/settings/ProfileManager\\.svelte$)(${others.join("|")})/`,
+                            regex: `^\\$lib/ui/${screen === "itinerary" ? "(?!tools/settings/ProfileManager\\.svelte$)" : ""}(${others.join("|")})/`,
                             message: `ui/${screen}/ must not import another screen; move what both need into ui/shared/ (generic) or pass it in as props.`,
                         },
                     ],
@@ -186,6 +197,8 @@ export default defineConfig(
             "@typescript-eslint/no-restricted-imports": [
                 "error",
                 {
+                    // Re-lists the lucide rule: this block replaces the src-wide one whole.
+                    paths: [LUCIDE_BARREL],
                     patterns: [
                         { group: ["$lib/stores/*", "$lib/ui/*", "$lib/services/*", "$lib/infra/*"], allowTypeImports: true, message: "Drive the app through the DOM (harness.ts); read what it wrote instead of importing its modules." },
                     ],
@@ -201,11 +214,25 @@ export default defineConfig(
         rules: {
             "no-restricted-syntax": [
                 "error",
-                ...["Literal", "SvelteLiteral"].map(node => ({
-                    selector: `${node}[value=/^\\/[\\w.-]+\\.(yaml|json|svg|png|webp|ico|webmanifest|html|txt)$/]`,
+                // A template literal only from its first piece: `${repo}/main/x.json` is no root path.
+                ...["Literal[value", "SvelteLiteral[value", "TemplateLiteral > TemplateElement:first-child[value.raw"].map(node => ({
+                    selector: `${node}=/^\\/(?:[\\w.-]+\\/)*[\\w.-]+\\.(yaml|json|svg|png|webp|ico|webmanifest|html|txt)$/]`,
                     message: "Reference bundled public/ assets relatively ('./name.ext' or import.meta.env.BASE_URL): production is served from a subpath.",
                 })),
             ],
+        },
+    },
+    {
+        // showToast is the one store infra/ may reach: it is a global sink any layer calls.
+        files: ["src/lib/infra/**/*.{ts,js}"],
+        rules: {
+            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/(services|ui)(/|$)|^\\$lib/stores(/(?!toast\\.svelte$)|$)", message: "infra/ talks to the outside for the layers above it; it must not depend on $lib/services, $lib/stores (showToast aside) or $lib/ui." }] }],
+        },
+    },
+    {
+        files: ["src/lib/stores/**/*.{ts,js}"],
+        rules: {
+            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/ui(/|$)", message: "stores/ hold state for ui/; they must not import it." }] }],
         },
     },
     {
