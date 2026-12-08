@@ -40,8 +40,6 @@
     "**/pnpm-lock.yaml",
     "dist/**",
     "**/*.svg",
-    ".agents/skills/**",
-    ".claude/skills/**",
     "public/itinerary.yaml",
     "public/itinerary.local.yaml"
   ],

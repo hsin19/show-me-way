@@ -111,7 +111,12 @@ export interface AppPage {
     /** `goto` the current URL, as `page.reload()` does. */
     reload: () => Promise<void>;
     url: () => string;
-    /** Sets `document.visibilityState` and fires `visibilitychange`, as leaving or returning to the app does. */
+    /**
+     * Sets `document.visibilityState` and fires `visibilitychange`, as leaving or returning to the app does.
+     * It is also when the app re-reads the clock: a test pins "today" with
+     * `vi.useFakeTimers({ toFake: ["Date"], now })` and moves it with `vi.setSystemTime` then this.
+     * Fake `Date` alone — faked timers stall Testing Library's polling.
+     */
     setVisibility: (state: DocumentVisibilityState) => void;
     /** Sets `navigator.onLine` and fires `online` / `offline`. Only the signal: `route` still answers every request. */
     setOnline: (online: boolean) => void;

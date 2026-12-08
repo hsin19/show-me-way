@@ -206,7 +206,8 @@
               "title"
             ],
             "additionalProperties": false
-          }
+          },
+          "description": "住宿，每間一筆。入住到退房之間，App 會在每天的時間軸自動加上「回飯店休息」與退房節點。"
         },
         "attachments": {
           "type": "array",
@@ -235,7 +236,8 @@
         "name",
         "hotels"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "整趟行程的設定與住宿。起訖日與出發倒數由 days 推算，不必填寫。"
     },
     "days": {
       "type": "array",
@@ -428,7 +430,8 @@
                 "title"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "當天的事件。退房與「回飯店休息」由 App 依 trip.hotels 自動產生，不要寫成事件。"
           }
         },
         "required": [
