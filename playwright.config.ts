@@ -23,7 +23,7 @@ export default defineConfig({
         baseURL: BASE_URL,
         trace: "on-first-retry",
         serviceWorkers: "block",
-        // 日期邏輯以本地時間解析（CLAUDE.md）；固定時區讓 CI（UTC)與本機一致。
+        // 日期以本地時間解析（src/lib/domain/utils.ts）；固定時區讓 CI（UTC）與本機一致。
         timezoneId: "Asia/Taipei",
         // TabPager 會把選中的 chip smooth-scroll 進視野（尊重 prefers-reduced-motion）；
         // 關閉動畫讓定位立即完成——smoke/today 兩支測試對 scrollLeft 與 chip 位置的
