@@ -7,7 +7,7 @@ import {
 /*
  * What the schema accepts but the app shows wrong: Markdown where it renders literally, a
  * URL left bare, digits read as emphasis, a link no chip will open, a place with no map
- * button, a 退房 node the timeline already draws. `trip:validate` prints these, so whoever
+ * button, a 退房 node the timeline already draws, an emoji where the owner wants none. `trip:validate` prints these, so whoever
  * writes the YAML sees at check time what the phone would only show later. Prose is read
  * with the app's own parser and links with its own allowlist, so this cannot disagree
  * with what renders. It walks the parsed document before `normalizeTripData` sorts and
@@ -62,6 +62,12 @@ export function lintItinerary(doc: unknown): LintResult {
     function plain(value: unknown, path: string): void {
         const text = asText(value);
         if (text && parseInline(text).some(node => node.type !== "text")) problem(path, "這個欄位不支援 Markdown，符號會照字面顯示");
+        emoji(text, path);
+    }
+
+    // The owner's convention, not a rendering defect: trips written before it keep theirs.
+    function emoji(text: string | undefined, path: string): void {
+        if (text && /\p{Extended_Pictographic}/u.test(text)) result.notes.push(`${path}：行程的標題與條列不放 emoji`);
     }
 
     function link(value: unknown, path: string): void {
@@ -79,7 +85,10 @@ export function lintItinerary(doc: unknown): LintResult {
         plain(entry.address, `${path}.address`);
         prose(entry.desc, `${path}.desc`);
         if (!isHotel && AUTO_HOTEL_NODE.test(asText(entry.title) ?? "")) result.notes.push(`${path}.title：退房與「回飯店休息」由 trip.hotels 自動畫在時間軸上，不用另外寫成事件`);
-        (Array.isArray(entry.bullets) ? entry.bullets : []).forEach((bullet, i) => prose(bullet, `${path}.bullets[${i}]`));
+        (Array.isArray(entry.bullets) ? entry.bullets : []).forEach((bullet, i) => {
+            prose(bullet, `${path}.bullets[${i}]`);
+            emoji(asText(bullet), `${path}.bullets[${i}]`);
+        });
         place(entry, path);
         asEntries(entry.links).forEach((item, i) => {
             plain(item.label, `${path}.links[${i}].label`);

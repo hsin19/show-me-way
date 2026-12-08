@@ -57,7 +57,7 @@ days:
     pace: '輕鬆漫遊'
     timeline:
       - time: '08:00'
-        title: '✈️ 前往目的地'
+        title: '前往目的地'
         type: 'booked' # booked | must-go | standard | option
         desc: '出發！'
   - date: '2026-10-03' # 中間跳過的日期會自動補成自由活動

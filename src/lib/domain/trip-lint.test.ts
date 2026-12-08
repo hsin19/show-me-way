@@ -26,7 +26,9 @@ describe("lintItinerary", () => {
 
     it.each([
         ["沒有地圖的一站", { stops: [{ name: "A" }] }, `${at}.stops[0]：沒有 localName 或 mapLink`],
-        ["手寫的退房節點", { title: "🏨 退房" }, `${at}.title：退房與「回飯店休息」`],
+        ["手寫的退房節點", { title: "退房" }, `${at}.title：退房與「回飯店休息」`],
+        ["標題的 emoji", { title: "✈️ 出發" }, `${at}.title：行程的標題與條列不放 emoji`],
+        ["條列的 emoji", { bullets: ["🎫 電子票"] }, `${at}.bullets[0]：行程的標題與條列不放 emoji`],
     ])("%s 是提醒", (_, fields, expected) => {
         expect(lintItinerary(event(fields))).toEqual({ problems: [], notes: [expect.stringContaining(expected)] });
     });
