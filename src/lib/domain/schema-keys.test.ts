@@ -43,3 +43,52 @@ describe("findUnexpectedKeys", () => {
             .toEqual(["trip.hotels[0].mapLnk"]);
     });
 });
+
+describe("schema 與範本", () => {
+    interface Node {
+        description?: string;
+        properties?: Record<string, Node>;
+        items?: Node;
+    }
+    function fields(node: Node | undefined, path = ""): [string, Node][] {
+        if (!node) return [];
+        return [
+            ...Object.entries(node.properties ?? {}).flatMap(([key, child]): [string, Node][] => {
+                const at = path ? `${path}.${key}` : key;
+                return [[at, child], ...fields(child, at)];
+            }),
+            ...fields(node.items, `${path}[]`),
+        ];
+    }
+    const schemaFields = fields(generatedSchema as Node);
+
+    // The itinerary-yaml-builder skill and the editor read these instead of a field table.
+    it("每個欄位都有寫給作者看的 description", () => {
+        expect(schemaFields.filter(([, node]) => !node.description).map(([path]) => path), "在 trip-schema.ts 用 v.description 說明").toEqual([]);
+    });
+
+    // What the template does not show, nobody copying it learns about.
+    it("範本行程用到 schema 的每個欄位", () => {
+        const NOT_IN_TEMPLATE = new Set([
+            "trip.id", // minted per device; a template carrying one would bind every copy to one Drive file
+            "days[].timeline[].attachments", // written by the app's upload, which knows the Drive file id
+        ]);
+        const used = new Set<string>();
+        const walk = (value: unknown, path: string): void => {
+            if (Array.isArray(value)) value.forEach(item => walk(item, `${path}[]`));
+            else if (value && typeof value === "object") {
+                for (const [key, child] of Object.entries(value)) {
+                    const at = path ? `${path}.${key}` : key;
+                    used.add(at);
+                    walk(child, at);
+                }
+            }
+        };
+        walk(parseYaml(templateYaml), "");
+        // A hotel carries exactly an event's fields, so the timeline shows those for both.
+        const missing = schemaFields.map(([path]) => path)
+            .filter(path => !used.has(path) && !used.has(path.replace(/^trip\.hotels\[\]/, "days[].timeline[]")))
+            .filter(path => ![...NOT_IN_TEMPLATE].some(skip => path === skip || path.startsWith(`${skip}[]`) || path.startsWith(`${skip}.`)));
+        expect(missing, "在 public/itinerary.yaml 加一個用到它的例子").toEqual([]);
+    });
+});

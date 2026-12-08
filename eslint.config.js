@@ -35,7 +35,9 @@ export default defineConfig(
             parserOptions: {
                 parser: ts.parser,
                 extraFileExtensions: [".svelte"],
-                svelteConfig,
+                // ESLint must serialize its config, and svelte.config.js decides `runes` with a
+                // function; everything ESLint parses is the app's own code, so it is plainly true.
+                svelteConfig: { ...svelteConfig, compilerOptions: { ...svelteConfig.compilerOptions, runes: true } },
             },
         },
     },
@@ -86,12 +88,16 @@ export default defineConfig(
                                 "../*",
                                 "$lib/infra",
                                 "$lib/infra/*",
+                                "$lib/services",
+                                "$lib/services/*",
                                 "$lib/stores",
                                 "$lib/stores/*",
                                 "$lib/ui",
                                 "$lib/ui/*",
+                                "svelte",
+                                "svelte/*",
                             ],
-                            message: "domain/ is a pure calculation layer and must not depend on outer modules ($lib/infra, $lib/stores, $lib/ui).",
+                            message: "domain/ is a pure calculation layer: no svelte runtime and no outer modules ($lib/infra, $lib/services, $lib/stores, $lib/ui).",
                         },
                     ],
                 },
@@ -107,8 +113,8 @@ export default defineConfig(
                 {
                     patterns: [
                         {
-                            group: ["../*", "$lib/stores", "$lib/stores/*", "$lib/ui", "$lib/ui/*"],
-                            message: "services/ is plain TypeScript below the stores; it must not depend on $lib/stores or $lib/ui.",
+                            group: ["../*", "$lib/stores", "$lib/stores/*", "$lib/ui", "$lib/ui/*", "svelte", "svelte/*"],
+                            message: "services/ is plain TypeScript below the stores: no svelte runtime, and no $lib/stores or $lib/ui (toasts included; whatever asks the user is passed in).",
                         },
                     ],
                 },
@@ -123,6 +129,82 @@ export default defineConfig(
             "no-restricted-properties": [
                 "error",
                 ...["window", "globalThis", "self"].map(object => ({ object, property: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." })),
+            ],
+        },
+    },
+    {
+        // Re-lists localStorage: a later block's no-restricted-globals replaces the earlier one whole.
+        files: ["src/lib/domain/**/*.ts", "src/lib/services/**/*.ts"],
+        ignores: ["src/**/*.test.ts"],
+        rules: {
+            "no-restricted-globals": [
+                "error",
+                { name: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." },
+                ...["fetch", "XMLHttpRequest", "WebSocket"].map(name => ({ name, message: "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns." })),
+            ],
+        },
+    },
+    {
+        // A different rule name from the per-directory `no-restricted-imports` blocks, so neither replaces the other.
+        files: ["src/**/*.{ts,svelte}"],
+        rules: {
+            "@typescript-eslint/no-restricted-imports": ["error", { paths: [{ name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." }] }],
+        },
+    },
+    // ui/ is cut by screen and shared/ holds generic leaves; TripOverview borrowing
+    // ProfileManager is the one page-to-page import. Each block re-lists "../*" for the
+    // same reason the services/ block does.
+    ...[
+        ["shared", ["itinerary", "tools", "ai", "privacy"]],
+        ["itinerary", ["tools", "ai", "privacy"]],
+        ["tools", ["itinerary", "ai", "privacy"]],
+        ["ai", ["itinerary", "tools", "privacy"]],
+        ["privacy", ["itinerary", "tools", "ai"]],
+    ].map(([screen, others]) => ({
+        files: [`src/lib/ui/${screen}/**/*.{ts,svelte}`],
+        rules: {
+            "no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        { group: ["../*"], message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'." },
+                        {
+                            regex: `^\\$lib/ui/(?!tools/settings/ProfileManager\\.svelte$)(${others.join("|")})/`,
+                            message: `ui/${screen}/ must not import another screen; move what both need into ui/shared/ (generic) or pass it in as props.`,
+                        },
+                    ],
+                },
+            ],
+        },
+    })),
+    {
+        // An app test reads the mounted app through the DOM, localStorage and the routes it
+        // answered; importing a store or component would reach a different module instance
+        // than the one harness.ts mounted. Type imports are fine.
+        files: ["src/app-tests/**/*.test.ts"],
+        rules: {
+            "@typescript-eslint/no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        { group: ["$lib/stores/*", "$lib/ui/*", "$lib/services/*", "$lib/infra/*"], allowTypeImports: true, message: "Drive the app through the DOM (harness.ts); read what it wrote instead of importing its modules." },
+                    ],
+                },
+            ],
+        },
+    },
+    {
+        // Production serves from a subpath (BASE_PATH) while dev, preview and e2e run at `/`,
+        // so a root-absolute asset path 404s only in production.
+        files: ["src/**/*.{ts,svelte}"],
+        ignores: ["src/**/*.test.ts", "src/app-tests/**", "src/lib/testing/**"],
+        rules: {
+            "no-restricted-syntax": [
+                "error",
+                ...["Literal", "SvelteLiteral"].map(node => ({
+                    selector: `${node}[value=/^\\/[\\w.-]+\\.(yaml|json|svg|png|webp|ico|webmanifest|html|txt)$/]`,
+                    message: "Reference bundled public/ assets relatively ('./name.ext' or import.meta.env.BASE_URL): production is served from a subpath.",
+                })),
             ],
         },
     },

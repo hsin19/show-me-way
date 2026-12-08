@@ -7,6 +7,7 @@ import {
     parseYaml,
     validateYaml,
 } from "$lib/domain/trip";
+import { lintItinerary } from "$lib/domain/trip-lint";
 import {
     existsSync,
     readFileSync,
@@ -19,9 +20,9 @@ import {
 /*
  * Checks itinerary YAML the way the app loads it: `validateYaml` is the gate, so a file
  * this passes is a file the app opens. On top of that it names every key the schema
- * would drop on save, because the app drops a typo like `mapLnk` without a word. A
- * hotel's older field name is not one of those — the app reads it under its new name —
- * so it is a note, not a failure. With no arguments it checks the two files the app falls
+ * would drop on save, because the app drops a typo like `mapLnk` without a word, and what
+ * `lintItinerary` finds the app would render wrong. A hotel's older field name is not one
+ * of those — the app reads it under its new name — so it is a note, not a failure. With no arguments it checks the two files the app falls
  * back to. Exits 1 when any file fails. Runs on plain `node` like gen-schema.ts (see its
  * header for the `$lib` import).
  */
@@ -48,9 +49,9 @@ function check(file: string): { problems: string[]; notes: string[]; summary: st
     } catch (error) {
         return { problems: [(error as Error).message], notes: [], summary: "" };
     }
-    const problems: string[] = [];
-    const notes: string[] = [];
-    for (const path of findUnexpectedKeys(parseYaml(text), schema)) {
+    const doc = parseYaml(text);
+    const { problems, notes } = lintItinerary(doc);
+    for (const path of findUnexpectedKeys(doc, schema)) {
         const current = renamedTo(path);
         if (current) notes.push(`${path}：舊欄位名，讀成 ${current}，存檔時改寫成 ${current}`);
         else problems.push(`${path}：不在 schema 裡（可能拼錯，或是已移除的欄位），存檔時會被丟掉`);

@@ -16,7 +16,7 @@
     "schema:check": "node --import ./scripts/resolve-hooks.ts scripts/gen-schema.ts --check",
     "trip:sync": "node --import ./scripts/resolve-hooks.ts scripts/trip-sync.ts",
     "trip:validate": "node --import ./scripts/resolve-hooks.ts scripts/trip-validate.ts",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json",
     "test": "vitest run",
     "test:ci": "vitest run --coverage --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=test-report.junit.xml",
     "test:watch": "vitest",

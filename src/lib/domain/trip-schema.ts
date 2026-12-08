@@ -133,7 +133,10 @@ const daySchema = v.object({
         v.metadata({ maxLength: 30 }),
     )),
     city: v.optional(text("當日所在城市，覆蓋 trip.city 的天氣查詢 (選填，多城市行程用)。建議使用英文名稱 (例如: Kyoto)，可加兩碼國碼後綴消歧 (例如: 'Springfield, US')。留空字串視同未設定，回退至 trip.city。")),
-    timeline: v.array(timelineEventSchema),
+    timeline: v.pipe(
+        v.array(timelineEventSchema),
+        v.description("當天的事件。退房與「回飯店休息」由 App 依 trip.hotels 自動產生，不要寫成事件。"),
+    ),
 });
 
 const checklistItemSchema = v.object({
@@ -160,7 +163,10 @@ const tripSchema = v.object({
         v.description("地圖搜尋使用的服務 (選填)。韓國因地圖法規建議設 naver，未設定時預設使用 Google Maps。"),
     )),
     city: v.optional(text("目的地城市，用於查詢每日天氣預報 (選填，未設定或留空字串時不顯示天氣)。建議使用英文名稱 (例如: Tokyo, Seoul, Osaka)；中文名稱僅部分可查 (東京、京都可，首爾、大阪、釜山等查不到或比對錯國家)。同名城市可加兩碼國碼後綴消歧 (例如: 'Springfield, US')。可在個別 day 以 city 覆蓋 (多城市行程)。")),
-    hotels: v.array(hotelSchema),
+    hotels: v.pipe(
+        v.array(hotelSchema),
+        v.description("住宿，每間一筆。入住到退房之間，App 會在每天的時間軸自動加上「回飯店休息」與退房節點。"),
+    ),
     attachments: v.optional(v.pipe(
         v.array(attachmentSchema),
         v.description(`整趟行程的附件 (選填)，例如保險證明、簽證，顯示在行程總覽。${ATTACHMENTS_HINT}屬於某個事件或住宿的 (電子票、訂房確認) 請放在那個事件的 attachments。`),
@@ -169,7 +175,7 @@ const tripSchema = v.object({
 
 /** The whole authored document. Parse with `abortEarly` and hand the first issue to `describeIssue` for the user-facing message. */
 export const itinerarySchema = v.object({
-    trip: tripSchema,
+    trip: v.pipe(tripSchema, v.description("整趟行程的設定與住宿。起訖日與出發倒數由 days 推算，不必填寫。")),
     days: v.pipe(v.array(daySchema), v.minLength(1), v.description("每日行程細節列表 (順序不敏感，系統會自動按日期排序並補齊中間空白天)")),
     todo: v.optional(v.pipe(v.array(checklistItemSchema), v.description("行前待辦清單"))),
     packing: v.optional(v.pipe(v.array(checklistItemSchema), v.description("隨身行李與打包清單"))),

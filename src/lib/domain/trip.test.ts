@@ -690,6 +690,13 @@ describe("serializeToYaml 與 round-trip", () => {
         }
     });
 
+    // public/itinerary*.yaml sit outside dprint, so nothing else keeps the template in
+    // the form a save writes. It has no trip.id on purpose: each device mints its own.
+    it("範本行程就是存檔後的樣子（除了每台裝置自己產生的 trip.id）", () => {
+        const saved = serializeToYaml(validateYaml(templateYaml)).replace(/^ {2}id: .*\n/m, "");
+        expect(templateYaml, "public/itinerary.yaml 要照 serializeToYaml 的寫法：單引號、不折行、schema 的欄位順序").toBe(saved);
+    });
+
     // 同步記錄比的是 bytes：勾了又取消的項目，存出來要跟從沒勾過的一模一樣。
     it("未勾選是預設值：沒寫 checked 與 checked: false 存出來相同", () => {
         const unwritten = serializeToYaml(validateYaml(timelineYaml(" []") + "\ntodo:\n  - text: '換錢'"));

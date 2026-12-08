@@ -25,7 +25,9 @@ export default defineConfig({
         projects: [
             {
                 extends: true,
-                test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/app-tests/**"], environment: "node" },
+                // Vitest blanks every CSS module, `?raw` included, unless it is listed here;
+                // design-tokens.test.ts reads app.css as text.
+                test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/app-tests/**"], environment: "node", css: { include: [/\/src\/app\.css/] } },
             },
             {
                 // The whole App mounted into happy-dom and driven through the DOM, with
