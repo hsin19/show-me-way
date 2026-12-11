@@ -28,7 +28,14 @@ import {
 
 export const GDRIVE_FOLDER_NAME = "ShowMeWay";
 const FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
+/** What this app labels a trip with. Versions already installed list only this label, so it stays although RFC 9512 prefers application/yaml. */
 const TRIP_MIME_TYPE = "text/yaml";
+/**
+ * Every label a trip may carry once another tool has written it: RFC 9512's application/yaml
+ * and the three aliases it records as in use. Exact matches, because Drive documents
+ * `contains` as prefix matching for names and not at all for mimeType.
+ */
+const TRIP_MIME_TYPES = [TRIP_MIME_TYPE, "application/yaml", "text/x-yaml", "application/x-yaml"];
 /** Checked explicitly after consent; the userinfo scopes fail loudly in `connect()` instead. */
 const GDRIVE_SCOPE_DRIVE_FILE = "https://www.googleapis.com/auth/drive.file";
 
@@ -531,7 +538,8 @@ export async function listCloudTrips(token: string): Promise<CloudTripFile[]> {
     const folders = ((await foldersRes.json()) as { files?: { id: string; }[]; }).files ?? [];
     if (folders.length === 0) return [];
 
-    const query = `(${folders.map(folder => `${queryLiteral(folder.id)} in parents`).join(" or ")}) and mimeType = '${TRIP_MIME_TYPE}' and trashed = false`;
+    const mimeTypes = TRIP_MIME_TYPES.map(type => `mimeType = '${type}'`).join(" or ");
+    const query = `(${folders.map(folder => `${queryLiteral(folder.id)} in parents`).join(" or ")}) and (${mimeTypes}) and trashed = false`;
     const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,modifiedTime,size,md5Checksum,appProperties)&orderBy=modifiedTime+desc&pageSize=1000`;
 
     const res = await fetch(url, {

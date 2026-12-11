@@ -20,6 +20,8 @@ export interface FakeFile {
     props?: Record<string, string>;
     /** 所在的資料夾；沒指定的初始檔案會各自放進一個屬於它那趟行程的資料夾 */
     parents?: string[];
+    /** Drive 記的標籤，預設是 app 自己寫的 text/yaml；別的工具寫進來的可能是別的 */
+    mimeType?: string;
 }
 
 /** 附件：分段上傳（resumable）進來的檔案，跟行程檔分開記，不算進 `counts().uploads` */
@@ -160,7 +162,8 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
             const parents = [...q.matchAll(/'([^']+)' in parents/g)].map(m => m[1]!);
             if (q.includes("mimeType = 'text/yaml'")) {
                 listings++;
-                return json({ files: [...files.values()].filter(f => !f.trashed && f.parents?.some(p => parents.includes(p))).map(meta) });
+                const mimeTypes = [...q.matchAll(/mimeType = '([^']+)'/g)].map(m => m[1]!);
+                return json({ files: [...files.values()].filter(f => !f.trashed && f.parents?.some(p => parents.includes(p)) && mimeTypes.includes(f.mimeType ?? "text/yaml")).map(meta) });
             }
             if (parents.length > 0) {
                 return json({ files: [...folders.values()].filter(f => f.parents.some(p => parents.includes(p))).map(f => ({ id: f.id })) });

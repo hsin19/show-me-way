@@ -201,7 +201,7 @@ describe("gdrive module", () => {
                 { id: "f2", name: "京都散策", modifiedTime: "2026-08-22T10:00:00Z", size: 2345, tripId: undefined },
             ]);
             expect(decodeURIComponent(drive.find(c => decodeURIComponent(c.url).includes("in parents and mimeType = 'application")).url)).toContain("'folder-root' in parents");
-            expect(decodeURIComponent(drive.find(c => c.url.includes("text%2Fyaml")).url)).toContain("q=('folder-a' in parents or 'folder-b' in parents) and mimeType = 'text/yaml' and trashed = false");
+            expect(decodeURIComponent(drive.find(c => c.url.includes("text%2Fyaml")).url)).toContain("q=('folder-a' in parents or 'folder-b' in parents) and (mimeType = 'text/yaml' or mimeType = 'application/yaml' or mimeType = 'text/x-yaml' or mimeType = 'application/x-yaml') and trashed = false");
         });
 
         it("lists nothing, without asking for YAML, while ShowMeWay holds no trip folder", async () => {

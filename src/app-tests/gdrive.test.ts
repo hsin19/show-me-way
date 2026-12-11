@@ -391,6 +391,18 @@ test("雲端行程清單：載入為新行程，原行程仍可切回；刪除�
     expect(within(parked).queryByRole("img", { name: "已同步雲端" })).toBeNull();
 });
 
+test("雲端行程清單：別的工具寫過、標成 text/x-yaml 的行程照樣列出來", async () => {
+    const page = createPage();
+    installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行").replace("id: t-fixture", "id: t-other"), mimeType: "text/x-yaml" }]);
+    seedConnected();
+    await gotoLoaded(page);
+    const { user } = page;
+
+    await openTripManagement(user);
+    await user.click(expander());
+    await screen.findByRole("button", { name: /另一趟旅行.*載入/ });
+});
+
 // 分享連結是 metadata：上傳時走 appProperties，所以同一個 Google 帳號的另一台裝置能更新
 // 同一條連結，而收件端解出來的 YAML 裡沒有金鑰也沒有 editToken。
 const SHARE_KEY = "KKKKKKKKKKKKKKKKKKKKKK";
