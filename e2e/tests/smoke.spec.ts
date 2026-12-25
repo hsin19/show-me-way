@@ -38,7 +38,7 @@ test("日程列：總覽 chip 不隨日期捲動離開，切到總覽也不把�
 
     const pinned = await page.evaluate(() => {
         const scroller = document.querySelector("[data-pager-scroller]") as HTMLElement;
-        const chip = [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === "總覽")!;
+        const chip = [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "總覽")!;
         return {
             scrolled: scroller.scrollLeft > 0,
             insideScroller: scroller.contains(chip),

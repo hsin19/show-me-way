@@ -221,8 +221,8 @@ function extractTurn(payload: unknown): ChatTurn {
     if (!Array.isArray(steps)) return empty;
     const typed = steps.map(s => s as InteractionStep);
     const text = typed
-        .filter(s => s.type === "model_output" && Array.isArray(s.content))
-        .flatMap(s => s.content!)
+        .filter(s => s.type === "model_output")
+        .flatMap(s => (Array.isArray(s.content) ? s.content : []))
         .map(c => (c.type === "text" && typeof c.text === "string" ? c.text : ""))
         .join("")
         .trim();
@@ -315,7 +315,7 @@ function parseModels(payload: unknown): GeminiModel[] {
     if (!Array.isArray(models)) return [];
     return models
         .map(m => m as RawModel)
-        .filter(m => {
+        .filter((m): m is RawModel & { name: string; } => {
             if (typeof m.name !== "string") return false;
             if (!Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes("generateContent")) {
                 return false;
@@ -323,8 +323,8 @@ function parseModels(payload: unknown): GeminiModel[] {
             return !UNWANTED_MODEL_REGEX.test(m.name);
         })
         .map(m => ({
-            id: m.name!.replace(/^models\//, ""),
-            displayName: m.displayName?.trim() || m.name!.replace(/^models\//, ""),
+            id: m.name.replace(/^models\//, ""),
+            displayName: m.displayName?.trim() || m.name.replace(/^models\//, ""),
         }));
 }
 
@@ -365,7 +365,7 @@ export function listGeminiModels(apiKey: string): Promise<GeminiModel[]> {
         } while (pageToken);
 
         return [...collected].sort((a, b) => b.id.localeCompare(a.id));
-    })().catch(err => {
+    })().catch((err: unknown) => {
         // Drop the memo on failure, or the picker's 重試 button would keep handing
         // back the same rejection.
         if (cachedModelsKey === apiKey) {

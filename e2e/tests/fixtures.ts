@@ -68,7 +68,7 @@ export async function captureClipboard(page: Page): Promise<void> {
             configurable: true,
             value: {
                 writeText: (text: string) => {
-                    buffer.text = String(text);
+                    buffer.text = text;
                     return Promise.resolve();
                 },
                 readText: () => Promise.resolve(buffer.text),

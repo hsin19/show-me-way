@@ -86,7 +86,7 @@ test("總覽：行程進行中時標出今天，點今天卡片回到當天", as
     await screen.findByRole("heading", { level: 2, name: "今天測試" });
 
     // 日期列的 chip 本來就有標記；這裡要的是總覽清單裡的那一列。
-    const marked = screen.getAllByRole("button", { current: "date" }).map(button => button.textContent ?? "");
+    const marked = screen.getAllByRole("button", { current: "date" }).map(button => button.textContent);
     expect(marked.filter(text => text.includes("第2天區域") && text.includes("今天"))).toHaveLength(1);
 
     // 中午時 09:00 的事件已經開始。

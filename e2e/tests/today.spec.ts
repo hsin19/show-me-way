@@ -43,12 +43,12 @@ test("開啟時自動定位到今天：面板、今天標記與 chip 進入視�
     const state = await page.evaluate(() => {
         const marked = document.querySelector('button[data-day][aria-current="date"]');
         return {
-            markedLabel: marked?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+            markedLabel: marked?.textContent.replace(/\s+/g, " ").trim() ?? null,
             // Today's edge is its own border recolored, so it has to differ from both
             // a selected chip's (transparent) and an idle one's.
             edge: marked ? getComputedStyle(marked).borderColor : null,
             idleEdge: getComputedStyle(document.querySelector("button[data-day]:not([aria-current])")!).borderColor,
-            srOnly: marked?.textContent?.includes("今天") ?? false,
+            srOnly: marked?.textContent.includes("今天") ?? false,
         };
     });
     // The marked chip must be day 4 AND carry today's date, so a marker that

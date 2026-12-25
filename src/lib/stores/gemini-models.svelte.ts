@@ -30,6 +30,7 @@ export function createModelPicker(getKey: () => string | null) {
 
     $effect(() => {
         const key = getKey();
+        // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- reading it is the point: `retry()` changes it to run this effect again.
         void retryToken;
         if (!key) {
             list = [];

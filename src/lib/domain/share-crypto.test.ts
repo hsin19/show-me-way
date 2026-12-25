@@ -71,7 +71,7 @@ describe("sealShareToken / openShareToken", () => {
     it("rejects a tampered ciphertext", async () => {
         const sealed = await sealShareToken(SAMPLE_YAML);
         // Flip one character well past the 12-byte IV so the GCM auth tag is what fails.
-        const chars = [...sealed.payload];
+        const chars = Array.from(sealed.payload);
         const at = chars.length - 5;
         chars[at] = chars[at] === "A" ? "B" : "A";
         await expect(openShareToken(chars.join(""), sealed.key)).rejects.toThrow();

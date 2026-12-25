@@ -75,7 +75,8 @@ class TripEditStore {
         tidyDraft(draft);
 
         this.errors.clear();
-        let firstError: string | null = null;
+        // Cast rather than annotated: TypeScript does not see `flag` assign it, and would read it as null below.
+        let firstError = null as string | null;
         const flag = (entry: object, issue: string | null, where: string) => {
             if (!issue) return;
             this.errors.set(entry, issue);

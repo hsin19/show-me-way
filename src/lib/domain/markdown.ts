@@ -68,7 +68,7 @@ function sanitize(raw: unknown, allowed: readonly string[]): string | null {
     if (typeof raw !== "string") return null;
     const href = raw.trim();
     if (!href || /\s/.test(href)) return null;
-    if ([...href].some(ch => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return null;
+    if (Array.from(href, ch => ch.charCodeAt(0)).some(code => code < 0x20 || code === 0x7f)) return null;
 
     const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
     if (scheme) {
@@ -162,7 +162,7 @@ function unescapeDelimiters(src: string): string {
     let out = "";
     for (let i = 0; i < src.length; i++) {
         if (src[i] === "\\" && ESCAPABLE.includes(src[i + 1] ?? "")) i++;
-        out += src[i];
+        out += src.charAt(i);
     }
     return out;
 }
@@ -195,7 +195,7 @@ function parse(src: string, allowLink: boolean): InlineNode[] {
     };
 
     while (i < src.length) {
-        const c = src[i];
+        const c = src.charAt(i);
         const next = src[i + 1];
 
         if (c === "\\" && next !== undefined && ESCAPABLE.includes(next)) {
@@ -328,15 +328,15 @@ export function parseMarkdown(text: string | undefined): BlockNode[] {
             continue;
         }
         const heading = HEADING.exec(line);
-        if (heading) {
+        if (heading?.[1]) {
             paragraph = null;
             list = null;
-            blocks.push({ type: "heading", level: Math.min(heading[1]!.length, 3) as 1 | 2 | 3, children: parseInline(heading[2]) });
+            blocks.push({ type: "heading", level: Math.min(heading[1].length, 3) as 1 | 2 | 3, children: parseInline(heading[2]) });
             continue;
         }
         const marker = LIST_ITEM.exec(line);
-        if (marker) {
-            const indent = marker[1]!.length;
+        if (marker?.[1] !== undefined) {
+            const indent = marker[1].length;
             const ordered = marker[2] !== undefined;
             const start = ordered ? Number(marker[2]) : 1;
             const item: ListItem = { lines: [parseInline(marker[3])] };

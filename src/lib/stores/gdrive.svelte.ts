@@ -137,7 +137,8 @@ const subscribeToConnectivity = createSubscriber(update => {
 
 function isOffline(): boolean {
     subscribeToConnectivity();
-    return typeof navigator !== "undefined" && navigator.onLine === false;
+    // Only an explicit false: the `navigator` of plain Node, where the store tests run, has no `onLine`.
+    return typeof navigator !== "undefined" && (navigator as { onLine?: boolean; }).onLine === false;
 }
 
 /**

@@ -445,7 +445,7 @@ function report(tripId: string, plan: CloudSyncPlan, command: "pull" | "push"): 
 
 /** Terminal columns, not code units: CJK and fullwidth characters take two, which is what padStart/padEnd miss. */
 function displayWidth(text: string): number {
-    return [...text].reduce((width, char) => width + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(char) ? 2 : 1), 0);
+    return Array.from(text).reduce((width, char) => width + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(char) ? 2 : 1), 0);
 }
 
 function padDisplay(text: string, width: number): string {
@@ -614,7 +614,10 @@ async function pull(): Promise<void> {
     const token = await accessToken();
     const plan = await planCloudSync(token, await recordFor(token, tripId, localYaml), localYaml);
     const forced = flags.force && (plan.decision === "conflict" || plan.decision === "push");
-    if ((plan.decision !== "pull" && !forced) || !plan.pull || !plan.remoteFile) return report(tripId, plan, "pull");
+    if ((plan.decision !== "pull" && !forced) || !plan.pull || !plan.remoteFile) {
+        report(tripId, plan, "pull");
+        return;
+    }
 
     const { yaml, record: pulled } = await plan.pull();
     // Local trip files are gitignored, so an overwrite would otherwise be the only copy gone.
@@ -641,7 +644,10 @@ async function push(): Promise<void> {
     const token = await accessToken();
     const plan = await planCloudSync(token, await recordFor(token, tripId, yaml), yaml);
     const forced = flags.force && plan.decision === "conflict";
-    if (plan.decision !== "push" && !forced) return report(tripId, plan, "push");
+    if (plan.decision !== "push" && !forced) {
+        report(tripId, plan, "push");
+        return;
+    }
 
     // Undefined leaves the file's share-link properties in place: new ciphertext changes nothing they hold.
     const { file, record: pushed } = await plan.push(undefined);
@@ -697,17 +703,22 @@ async function refreshShareLink(token: string, fileId: string, link: ShareLinkRe
         payload = await resealShareToken(sharedYaml, link.key);
     } catch {
         // A malformed key in the file's properties; the push itself has already landed.
-        return failed("Drive 上記的連結資料不完整，要分享得回手機重新產生一條");
+        failed("Drive 上記的連結資料不完整，要分享得回手機重新產生一條");
+        return;
     }
     const updated = await updateHopBlob(link.id, link.editToken, payload, PERSISTENT_LINK_TTL_SECONDS);
     if (!updated.ok) {
-        if (updated.reason === "network") return failed(`連不到 hop。${RESHARE_HINT}`);
+        if (updated.reason === "network") {
+            failed(`連不到 hop。${RESHARE_HINT}`);
+            return;
+        }
         // hop's own answer, not a failure to reach it, so the link is dead for good. Where the
         // app would mint a replacement this leaves that to the phone (see the module comment),
         // but it does take the dead one off Drive, so later pushes stop failing here — until a
         // device that still holds it pushes it back, which only its next share can cure.
         const dropped = await clearDeadShareLink(token, fileId, link.id).catch(() => false);
-        return failed(`hop 回報這條連結已經失效${dropped ? "，已從雲端拿掉" : ""}，要分享得回手機重新產生一條`);
+        failed(`hop 回報這條連結已經失效${dropped ? "，已從雲端拿掉" : ""}，要分享得回手機重新產生一條`);
+        return;
     }
     // Stamp the fresh publishedHash onto Drive so phones pulling this push immediately know
     // the share link is up to date (best effort: the hop update itself already succeeded).

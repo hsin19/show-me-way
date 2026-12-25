@@ -8,9 +8,9 @@
  * Imports nothing from $lib, so every layer and the plain-Node `trip:sync` can use it. An
  * env-backed value is a getter over its own static `import.meta.env?.VITE_X`, read per call:
  * Vite inlines only static reads, vitest stubs the env per test, and plain Node has no
- * `import.meta.env` at all and lands on the default. That default is the production value,
- * which is what the CLI wants — it works on the owner's real data, not on whatever a local
- * .env points dev builds at.
+ * `import.meta.env` at all — which its type does not say, hence the casts — and lands on the
+ * default. That default is the production value, which is what the CLI wants: it works on the
+ * owner's real data, not on whatever a local .env points dev builds at.
  */
 
 /** Unset and blank are the same: a `VITE_X=` line left in someone's .env must fall back. */
@@ -42,12 +42,12 @@ const DEFAULT_GOOGLE_CLIENT_ID = "849908319136-che7nc9nag6ua5gd3fipk9evme4ngjde.
  * JavaScript origins; `trip:sync`'s Desktop client has to sit in the same Cloud project.
  */
 export function googleClientId(): string {
-    return envValue(import.meta.env?.VITE_GOOGLE_CLIENT_ID) ?? DEFAULT_GOOGLE_CLIENT_ID;
+    return envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_GOOGLE_CLIENT_ID) ?? DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 const DEFAULT_HOP_BASE_URL = "https://hop.hsin19.com";
 
 /** hop's origin, without a trailing slash. Anything that reduces to nothing falls back rather than making requests same-origin. */
 export function hopBaseUrl(): string {
-    return envValue(import.meta.env?.VITE_HOP_BASE_URL)?.replace(/\/+$/, "") || DEFAULT_HOP_BASE_URL;
+    return envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_HOP_BASE_URL)?.replace(/\/+$/, "") || DEFAULT_HOP_BASE_URL;
 }

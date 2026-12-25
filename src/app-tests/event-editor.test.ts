@@ -150,7 +150,7 @@ test("時間可以在起訖時間和文字之間切換，切過去會帶入原�
     const page = await editMode();
 
     // 起訖時間排第一個：鼓勵用 App 讀得懂的寫法。
-    expect(within(within(card("午餐")).getByRole("group", { name: "時間寫法" })).getAllByRole("button").map(el => el.textContent?.trim())).toEqual(["起訖時間", "文字"]);
+    expect(within(within(card("午餐")).getByRole("group", { name: "時間寫法" })).getAllByRole("button").map(el => el.textContent.trim())).toEqual(["起訖時間", "文字"]);
     await page.user.click(within(card("午餐")).getByRole("button", { name: "起訖時間" }));
     expect(within(card("午餐")).getByLabelText<HTMLInputElement>("開始").value).toBe("12:00");
     await page.fill(within(card("午餐")).getByLabelText("結束"), "13:30");

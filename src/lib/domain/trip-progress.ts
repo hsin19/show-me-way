@@ -57,9 +57,8 @@ function carryChecklistProgress(local: TripData["todo"], incoming: TripData["tod
         queues.set(key, list);
     }
     for (const item of incoming) {
-        const list = queues.get((item.text ?? "").trim());
-        if (!list || list.length === 0) continue;
-        const checked = list.shift()!;
+        const checked = queues.get((item.text ?? "").trim())?.shift();
+        if (checked === undefined) continue;
         if (checked) item.checked = true;
         else delete item.checked;
     }

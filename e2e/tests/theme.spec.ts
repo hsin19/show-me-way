@@ -136,7 +136,7 @@ test("兩個主題的資訊性文字都要通過 WCAG AA", async ({ page }) => {
                     const n = (v.match(/[\d.]+/g) ?? []).map(Number);
                     return [n[0]!, n[1]!, n[2]!, n[3] ?? 1];
                 }
-                const w = hex.length <= 4 ? [...hex].map(c => c + c).join("") : hex;
+                const w = hex.length <= 4 ? Array.from(hex, c => c + c).join("") : hex;
                 const ch = (i: number) => parseInt(w.slice(i, i + 2) || "ff", 16);
                 const a = ch(6);
                 return [ch(0), ch(2), ch(4), (isNaN(a) ? 255 : a) / 255];

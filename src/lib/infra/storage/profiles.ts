@@ -82,7 +82,8 @@ function nameFromParsed(data: Partial<TripData> | null): string {
  */
 function startDateFromParsed(data: Partial<TripData> | null): string | null {
     if (data?.days && Array.isArray(data.days) && data.days.length > 0) {
-        const dates = data.days
+        // Raw YAML, where a bare `- ` is a null day.
+        const dates = (data.days as (Partial<TripData["days"][number]> | null)[])
             .map(day => day?.date)
             .filter((date): date is string => typeof date === "string" && !!date.trim())
             .map(date => date.trim());

@@ -93,7 +93,7 @@ function isValidGeocodeEntry(value: unknown): value is GeocodeCacheEntry {
 
 function isValidForecastCacheEntry(value: unknown): value is ForecastCacheEntry {
     if (typeof value !== "object" || value === null) return false;
-    const entry = value as Partial<ForecastCacheEntry>;
+    const entry = value as Partial<Record<keyof ForecastCacheEntry, unknown>>;
     return Number.isFinite(entry.timestamp)
         && typeof entry.byDate === "object"
         && entry.byDate !== null

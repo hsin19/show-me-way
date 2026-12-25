@@ -25,7 +25,7 @@ const THREE_TODOS_YAML = FIXTURE_YAML.replace("  - text: 測試待辦項目\n", 
 
 const seededItem = () => screen.getByRole("checkbox", { name: "測試待辦項目" });
 
-const todoOrder = () => within(checklist("待辦事項")).getAllByRole("checkbox").map(box => box.closest("label")?.textContent?.trim());
+const todoOrder = () => within(checklist("待辦事項")).getAllByRole("checkbox").map(box => box.closest("label")?.textContent.trim());
 
 test("清單項目刪除後可復原並保留原本位置", async () => {
     // 前提檢查：fixture 改了 todo 的寫法後這支測試若沒跟著改，就不再是刪中間那一筆。

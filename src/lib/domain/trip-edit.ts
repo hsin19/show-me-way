@@ -80,13 +80,14 @@ export function setStartClock(event: TimelineEvent, value: string, dayDate: stri
 
 /** On the start's date, or the next when it would come before the start, as a red-eye lands. */
 export function setEndClock(event: TimelineEvent, value: string): void {
-    const date = dateOf(event.start);
-    if (!value || !date) {
+    const { start } = event;
+    if (!value || !start) {
         delete event.end;
         return;
     }
+    const date = dateOf(start);
     const sameDay = `${date}T${value}`;
-    event.end = sameDay < event.start! ? `${addDaysIso(date, 1)}T${value}` : sameDay;
+    event.end = sameDay < start ? `${addDaysIso(date, 1)}T${value}` : sameDay;
 }
 
 /** `iso` on `date`, keeping its time of day; empty when the date is cleared. */
@@ -105,7 +106,7 @@ export function withClock(iso: string, value: string): string {
 export function eventIssue(event: TimelineEvent): string | null {
     if (!event.title.trim()) return "標題不能空白";
     if (timeModeOf(event) === "text") return event.time?.trim() ? null : "時間不能空白";
-    if (event.end !== undefined && event.end < event.start!) return "結束時間早於開始時間";
+    if (event.start !== undefined && event.end !== undefined && event.end < event.start) return "結束時間早於開始時間";
     return null;
 }
 
@@ -126,10 +127,10 @@ export function newHotel(checkIn: string): HotelInfo {
 }
 
 /** Swaps the entry at `index` with its neighbour above (-1) or below (1); nothing at either end. */
-export function moveItem<T>(list: T[], index: number, delta: -1 | 1): void {
+export function moveItem(list: unknown[], index: number, delta: -1 | 1): void {
     const to = index + delta;
     if (to < 0 || to >= list.length) return;
-    [list[index], list[to]] = [list[to]!, list[index]!];
+    [list[index], list[to]] = [list[to], list[index]];
 }
 
 /**
@@ -138,7 +139,8 @@ export function moveItem<T>(list: T[], index: number, delta: -1 | 1): void {
  * where it goes, as the author's order is the only one they have.
  */
 export function settleEvent(timeline: TimelineEvent[], index: number, dayDate: string): void {
-    const event = timeline[index]!;
+    const event = timeline[index];
+    if (!event) return;
     const minutes = eventStartMinutes(event, dayDate);
     if (minutes === null) return;
     const starts = timeline.map(other => eventStartMinutes(other, dayDate));

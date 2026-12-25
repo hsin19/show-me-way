@@ -26,34 +26,36 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
     const m = a.length;
     const n = b.length;
 
-    // dp[i][j] = length of the LCS of a[i..] and b[j..].
-    const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-    for (let i = m - 1; i >= 0; i--) {
+    // dp[i][j] = length of the LCS of a[i..] and b[j..], filled from the end.
+    const dp: number[][] = Array.from({ length: m }, () => new Array<number>(n).fill(0));
+    // Past either end there is nothing left to share.
+    const lcs = (i: number, j: number) => dp[i]?.[j] ?? 0;
+    for (const [i, row] of [...dp.entries()].reverse()) {
         for (let j = n - 1; j >= 0; j--) {
-            dp[i]![j] = a[i] === b[j] ? dp[i + 1]![j + 1]! + 1 : Math.max(dp[i + 1]![j]!, dp[i]![j + 1]!);
+            row[j] = a[i] === b[j] ? lcs(i + 1, j + 1) + 1 : Math.max(lcs(i + 1, j), lcs(i, j + 1));
         }
     }
 
     const out: DiffLine[] = [];
     let i = 0;
     let j = 0;
-    while (i < m && j < n) {
-        const ai = a[i]!;
-        const bj = b[j]!;
+    let ai = a[i];
+    let bj = b[j];
+    while (ai !== undefined && bj !== undefined) {
         if (ai === bj) {
             out.push({ type: "equal", text: ai });
-            i++;
-            j++;
-        } else if (dp[i + 1]![j]! >= dp[i]![j + 1]!) {
+            ai = a[++i];
+            bj = b[++j];
+        } else if (lcs(i + 1, j) >= lcs(i, j + 1)) {
             out.push({ type: "removed", text: ai });
-            i++;
+            ai = a[++i];
         } else {
             out.push({ type: "added", text: bj });
-            j++;
+            bj = b[++j];
         }
     }
-    while (i < m) out.push({ type: "removed", text: a[i++]! });
-    while (j < n) out.push({ type: "added", text: b[j++]! });
+    for (const text of a.slice(i)) out.push({ type: "removed", text });
+    for (const text of b.slice(j)) out.push({ type: "added", text });
     return out;
 }
 

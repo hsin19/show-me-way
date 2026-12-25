@@ -46,7 +46,7 @@ export type SealedShare = {
  * is exactly that.
  */
 export function isEncryptedShareSupported(): boolean {
-    return isShareSupported() && !!globalThis.crypto?.subtle;
+    return isShareSupported() && !!(globalThis as { crypto?: Partial<Crypto>; }).crypto?.subtle;
 }
 
 /**

@@ -40,6 +40,7 @@
     "**/pnpm-lock.yaml",
     "dist/**",
     "**/*.svg",
+    "eslint.shared.js",
     "public/itinerary.yaml",
     "public/itinerary.local.yaml"
   ],

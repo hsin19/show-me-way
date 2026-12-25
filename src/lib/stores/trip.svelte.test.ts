@@ -996,7 +996,7 @@ days:
         vi.stubGlobal(
             "fetch",
             vi.fn((url: string) => {
-                if (String(url).includes("itinerary")) return Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")));
+                if (url.includes("itinerary")) return Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")));
                 return new Promise(resolve => {
                     answer = () => resolve(new Response(JSON.stringify({ payload: sealed.payload })));
                 });
