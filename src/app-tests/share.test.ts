@@ -2,7 +2,7 @@ import { hopBaseUrl } from "$lib/config";
 import { encodeShareToken } from "$lib/domain/share";
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
 import { screen, waitFor, within } from "@testing-library/dom";
-import { expect, test } from "vite-plus/test";
+import { afterEach, expect, test } from "vite-plus/test";
 import { type AppPage, createPage, navTab, openTripManagement, status } from "./harness";
 
 // Share-link flows (src/lib/domain/share.ts + maybeImportSharedItinerary in src/lib/stores/trip.svelte.ts):
@@ -368,6 +368,61 @@ test("短連結分享：上傳的是密文，連結短到可以做成 QR code", 
     // 原本的 inline 連結是好幾千字元，做不成 QR code。正式站是
     // https://trip.hsin19.com/#h=<8 碼>.<22 碼> ≈ 58 字元。
     expect(sharedUrl.length).toBeLessThan(100);
+});
+
+/**
+ * 沒有 Clipboard API 的瀏覽器（非 HTTPS 的頁面）：只能選取文字再 `execCommand("copy")`，而 happy-dom
+ * 沒有這個指令。瀏覽器不准複製時它只回傳 `false`，不會丟錯誤。
+ */
+function copyOnlyBySelecting(allowed: boolean): { allowed: boolean; copied: string } {
+    const browser = { allowed, copied: "" };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    Object.defineProperty(document, "execCommand", {
+        configurable: true,
+        value: () => {
+            const field = document.querySelector<HTMLTextAreaElement>("body > textarea")!;
+            if (browser.allowed)
+                browser.copied = field.value.slice(field.selectionStart, field.selectionEnd);
+            return browser.allowed;
+        },
+    });
+    return browser;
+}
+
+afterEach(() => void Reflect.deleteProperty(document, "execCommand"));
+
+test("沒有 Clipboard API 時：改用選取的方式複製連結，不會說成無法產生", async () => {
+    const page = createPage();
+    const browser = copyOnlyBySelecting(true);
+    mockHop(page, { uploaded: "", puts: [], sent: [] });
+    await page.goto("/");
+    await screen.findByRole("heading", { level: 2, name: "測試行程" });
+
+    await shareTripFromMenu(page);
+    await waitFor(() => expect(status().textContent).toContain("分享連結已複製"));
+    expect(browser.copied).toContain("#h=");
+    expect(document.querySelector("body > textarea")).toBeNull();
+});
+
+// 點按過了幾秒就不算數，上傳得慢一點，瀏覽器就不准複製，要使用者再點一次。
+test("瀏覽器不准複製時：照實說，仍然告知行程已上傳，再點一次就複製到", async () => {
+    const page = createPage();
+    const browser = copyOnlyBySelecting(false);
+    mockHop(page, { uploaded: "", puts: [], sent: [] });
+    await page.goto("/");
+    await screen.findByRole("heading", { level: 2, name: "測試行程" });
+
+    await shareTripFromMenu(page);
+    await waitFor(() => {
+        expect(status().textContent).toContain("複製失敗");
+        expect(status().textContent).toContain("行程已加密上傳");
+    });
+    expect(status().textContent).not.toContain("已複製");
+
+    browser.allowed = true;
+    await page.user.click(screen.getByRole("button", { name: "再試一次" }));
+    await waitFor(() => expect(status().textContent).toContain("分享連結已複製"));
+    expect(browser.copied).toContain("#h=");
 });
 
 // 持久性分享的核心：第二次分享不是再造一條連結，而是拿 editToken 覆寫同一個 id 的密文，
