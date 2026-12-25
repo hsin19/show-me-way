@@ -7,7 +7,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 function createSentinel() {
     const sentinel = {

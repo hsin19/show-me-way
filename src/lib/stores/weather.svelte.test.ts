@@ -3,7 +3,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { WeatherStore } from "./weather.svelte";
 
 describe("WeatherStore", () => {

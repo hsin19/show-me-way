@@ -10,7 +10,7 @@ import {
 import {
     expect,
     test,
-} from "vitest";
+} from "vite-plus/test";
 import {
     firstDayChip,
     launchApp,

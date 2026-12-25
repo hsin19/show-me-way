@@ -19,7 +19,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 const { registerSWMock, updateSWMock, getRegisterOptions } = vi.hoisted(() => {
     let captured: RegisterSWOptions | undefined;

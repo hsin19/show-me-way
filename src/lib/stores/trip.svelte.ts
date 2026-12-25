@@ -921,8 +921,8 @@ export class TripStore {
         if (gdriveSync.hasUnpushedEdits(profileId, yaml)) {
             await this.syncWithCloud(profileId, yaml);
             // The pull may have landed a different trip, or the user may have switched away
-            // across the round trip.
-            if (!this.data || !isActiveProfile(profileId)) return;
+            // across the round trip. The cast: TypeScript still trusts the check above the await.
+            if (!(this.data as TripData | null) || !isActiveProfile(profileId)) return;
         }
         const current = this.storedYaml();
         if (current !== null && this.isLinkStale(profileId, current)) await this.republishShareLink(profileId);
@@ -1269,7 +1269,7 @@ export class TripStore {
             const stored = this.storedYaml();
             if (stored !== null) tripOrigins.recordTaken(outcome.profileId, stored, credentials ?? undefined);
             const currentLink = tripOrigins.linkFor(outcome.profileId);
-            if (currentLink && (previousLink?.id !== currentLink.id || previousLink?.key !== currentLink.key)) {
+            if (currentLink && (previousLink?.id !== currentLink.id || previousLink.key !== currentLink.key)) {
                 void gdriveSync.pushTripOrigin(outcome.profileId);
             }
             showToast("這趟行程已經是連結裡的版本");

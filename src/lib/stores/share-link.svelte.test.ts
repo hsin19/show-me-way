@@ -8,7 +8,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 // The store reads storage when its module is evaluated, so each test rebuilds the module
 // graph and imports a fresh instance — the pattern pwa-install.svelte.test.ts uses.

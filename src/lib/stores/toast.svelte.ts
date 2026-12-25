@@ -129,7 +129,8 @@ export function showToast(input: ToastInput): void {
     // not evict something the user still has to act on. One insert can only put
     // the stack one over, hence a single eviction.
     const expiring = items.filter(item => !item.persist);
-    if (expiring.length > MAX_VISIBLE) dismissToast(expiring[0]!.id);
+    const oldest = expiring[0];
+    if (oldest && expiring.length > MAX_VISIBLE) dismissToast(oldest.id);
 }
 
 /**
@@ -161,6 +162,7 @@ export function copyToClipboard(text: string, successMsg = "已複製"): void {
         document.body.appendChild(textarea);
         textarea.select();
         try {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to copy where the Clipboard API is missing.
             document.execCommand("copy");
             showToast(successMsg);
         } catch {
@@ -194,7 +196,7 @@ export async function shareOrCopyToClipboard(
             if (sharedMsg) showToast(sharedMsg);
             return;
         } catch (err) {
-            if ((err as DOMException)?.name === "AbortError") {
+            if ((err as DOMException | undefined)?.name === "AbortError") {
                 if (sharedMsg) showToast(sharedMsg);
                 return;
             }

@@ -103,7 +103,7 @@ function attachRuntimeIds(data: TripData): TripData {
  * wording stays this module's.
  */
 export function parseYaml(yaml: string): unknown {
-    const docs = loadYamlDocuments(yaml, null, { maxAliases: 100 });
+    const docs = loadYamlDocuments(yaml, { maxAliases: 100 });
     if (docs.length > 1) throw new Error("YAML 只能包含一份行程 (請移除多餘的 --- 文件分隔)");
     return docs[0];
 }
@@ -201,9 +201,9 @@ function sortAuthoredDays(days: readonly AuthoredDay[]): AuthoredDay[] {
         if (!isCalendarDate(day.date)) throw new Error(`days 第 ${index + 1} 項的 date 不是有效的日期 (${day.date})`);
     }
     ordered.sort((a, b) => a.day.date.localeCompare(b.day.date));
-    for (let i = 1; i < ordered.length; i++) {
-        const prev = ordered[i - 1]!;
-        const cur = ordered[i]!;
+    for (const [i, cur] of ordered.entries()) {
+        const prev = ordered[i - 1];
+        if (!prev) continue;
         if (prev.day.date === cur.day.date) {
             throw new Error(`days 第 ${prev.index + 1} 項與第 ${cur.index + 1} 項的 date 重複 (${cur.day.date})`);
         }
@@ -268,8 +268,10 @@ function normalizeTripData(raw: unknown): TripData {
 
     // `id` sits right after `name` whether authored or minted, for the same round-trip stability as `pace`.
     const { name, id, ...rest } = doc.trip;
-    const firstDay = filledDays[0]!;
-    const lastDay = filledDays[filledDays.length - 1]!;
+    const firstDay = filledDays[0];
+    const lastDay = filledDays.at(-1);
+    // The schema has already refused an empty `days`, in the same words.
+    if (!firstDay || !lastDay) throw new Error("days 至少需要一天的行程");
     const trip: TripInfo = {
         name,
         id: id?.trim() || genTripId(),
@@ -348,13 +350,13 @@ export function asSameTrip(data: TripData, id: string): TripData {
  */
 export function carryRuntimeIds(from: TripData, to: TripData): TripData {
     const sameShape = from.days.length === to.days.length
-        && from.days.every((day, d) => day.timeline.length === to.days[d]!.timeline.length)
+        && from.days.every((day, d) => day.timeline.length === to.days[d]?.timeline.length)
         && from.todo.length === to.todo.length
         && from.packing.length === to.packing.length;
     if (!sameShape) return to;
-    from.days.forEach((day, d) => day.timeline.forEach((event, e) => to.days[d]!.timeline[e]!._id = event._id));
-    from.todo.forEach((item, i) => to.todo[i]!._id = item._id);
-    from.packing.forEach((item, i) => to.packing[i]!._id = item._id);
+    to.days.forEach((day, d) => day.timeline.forEach((event, e) => event._id = from.days[d]?.timeline[e]?._id));
+    to.todo.forEach((item, i) => item._id = from.todo[i]?._id);
+    to.packing.forEach((item, i) => item._id = from.packing[i]?._id);
     return to;
 }
 

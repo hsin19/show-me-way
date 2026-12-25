@@ -12,7 +12,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 type PwaModule = typeof import("./pwa-install.svelte");
 type ToastModule = typeof import("./toast.svelte");

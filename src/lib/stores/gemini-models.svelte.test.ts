@@ -16,7 +16,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { createModelPicker } from "./gemini-models.svelte";
 
 function modelsResponse(names: string[]) {

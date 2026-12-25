@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/dom";
-import { test } from "vitest";
+import { test } from "vite-plus/test";
 import {
     launchApp,
     navTab,

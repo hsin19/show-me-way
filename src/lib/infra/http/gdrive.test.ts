@@ -8,7 +8,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import {
     clearCachedAccessToken,
     clearDeadShareLink,
@@ -266,6 +266,12 @@ describe("gdrive module", () => {
 
             expect(drive.find(c => c.url.includes("uploadType=multipart")).body).toContain('"parents":["folder-trip"]');
             expect(() => drive.find(c => c.url.endsWith("/drive/v3/files") && c.method === "POST")).toThrow("no such request");
+        });
+
+        it("refuses an upload Drive answers without a file id, which would bind the trip to nothing", async () => {
+            vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))));
+
+            await expect(uploadOrUpdateCloudTrip("token", "東京", "trip:\n  name: 東京\n", { fileId: "file-existing" })).rejects.toThrow("沒有拿到檔案 ID");
         });
 
         it("writes the startDate appProperty the trip list sorts on", async () => {

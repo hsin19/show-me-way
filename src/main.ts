@@ -6,8 +6,9 @@ import App from "./App.svelte";
 // Before mount, so no component ever renders against an unresolved theme.
 initTheme();
 
-const app = mount(App, {
-    target: document.getElementById("app")!,
-});
+const target = document.getElementById("app");
+if (!target) throw new Error("index.html has no #app to mount the app into");
+
+const app = mount(App, { target });
 
 export default app;

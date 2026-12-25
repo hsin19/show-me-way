@@ -6,7 +6,7 @@ import {
 import {
     expect,
     test,
-} from "vitest";
+} from "vite-plus/test";
 import {
     createPage,
     navTab,
@@ -63,7 +63,7 @@ document.addEventListener("submit", event => {
  * text nodes, and a diff line keeps its `+` / `-` marker in a child span.
  */
 function wholeText(text: string): Matcher {
-    return (_content, element) => element?.textContent?.replace(/\s+/g, " ").trim() === text;
+    return (_content, element) => element?.textContent.replace(/\s+/g, " ").trim() === text;
 }
 
 const composer = () => screen.getByLabelText<HTMLTextAreaElement>("輸入問題");

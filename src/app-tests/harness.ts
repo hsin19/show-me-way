@@ -10,7 +10,7 @@ import {
 import {
     afterEach,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 // The in-process counterpart of the Playwright fixtures: the whole App mounted into
 // happy-dom, driven only through the DOM, with the network and the device replaced at
@@ -202,10 +202,10 @@ export function createPage(options: PageOptions = {}): AppPage {
     const answers: boolean[] = [];
     const dialogs: string[] = [];
     vi.stubGlobal("confirm", (message?: string) => {
-        dialogs.push(String(message ?? ""));
+        dialogs.push(message ?? "");
         return answers.shift() ?? false;
     });
-    vi.stubGlobal("alert", (message?: string) => void dialogs.push(String(message ?? "")));
+    vi.stubGlobal("alert", (message?: string) => void dialogs.push(message ?? ""));
 
     // After `userEvent.setup()`, which installs a clipboard stub of its own on `navigator`.
     const user = userEvent.setup();
@@ -214,7 +214,7 @@ export function createPage(options: PageOptions = {}): AppPage {
         configurable: true,
         value: {
             writeText: (text: string) => {
-                copied = String(text);
+                copied = text;
                 return Promise.resolve();
             },
             readText: () => Promise.resolve(copied),

@@ -3,7 +3,7 @@ import {
     devices,
 } from "@playwright/test";
 
-// E2E smoke against the BUILT app: `vite build` then `vite preview` serves dist/
+// E2E smoke against the BUILT app: `vp build` then `vp preview` serves dist/
 // on the fixed preview port 8046 (vite.config.ts, strictPort). Tests are hermetic:
 // fixtures.ts blocks all external hosts and (locally) the personal
 // itinerary.local.yaml, and service workers are disabled so page.route()
@@ -39,12 +39,12 @@ export default defineConfig({
     ],
     webServer: {
         // Builds by default so `pnpm run test:e2e` is self-contained. `check` sets
-        // E2E_SKIP_BUILD because it runs `build` on the line immediately before —
+        // E2E_SKIP_BUILD because it runs `ci`, whose last step is `build`, immediately before —
         // that adjacency is the ONLY thing making a stale dist/ impossible, so do
         // not set the flag anywhere the build is not guaranteed to have just run.
         command: process.env.E2E_SKIP_BUILD
-            ? "pnpm exec vite preview"
-            : "pnpm exec vite build && pnpm exec vite preview",
+            ? "pnpm exec vp preview"
+            : "pnpm exec vp build && pnpm exec vp preview",
         url: BASE_URL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

@@ -18,7 +18,7 @@
 
 ## 技術
 
-Svelte 5（runes）、TypeScript、Vite、Tailwind CSS v4、`vite-plugin-pwa`、`js-yaml`。
+Svelte 5（runes）、TypeScript、[Vite+](https://viteplus.dev)、Tailwind CSS v4、`vite-plugin-pwa`、`js-yaml`。
 
 ## 開發
 
@@ -27,7 +27,8 @@ pnpm install
 pnpm dev       # 啟動開發伺服器
 pnpm build     # 打包到 dist/
 pnpm preview   # 預覽打包結果
-pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build、e2e，會自動修復可修復項）
+pnpm fix       # 自動修復可修復項（schema、沒用到的 export、lint、format）
+pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build、e2e），跟 CI 跑的一樣，不會改檔案
 ```
 
 ## 設定你的行程

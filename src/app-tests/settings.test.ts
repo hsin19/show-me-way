@@ -7,7 +7,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import {
     expect,
     test,
-} from "vitest";
+} from "vite-plus/test";
 import {
     type AppPage,
     launchApp,

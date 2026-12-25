@@ -11,8 +11,8 @@ import type { MetadataAction } from "valibot";
  * Writes `schema/showmeway-schema.json` from `itinerarySchema` so the editor
  * validates the same shape the app loads. It lives outside `public/` on purpose:
  * the app never reads it, and editors fetch it from GitHub raw (see `SCHEMA_LINE`
- * in `trip.ts`), so shipping it with the site would only add a dead asset. `--check` (CI, `pnpm run ci`) only
- * compares and fails when the file is stale; `pnpm run check` and the
+ * in `trip.ts`), so shipping it with the site would only add a dead asset. `--check` (`pnpm run check`, CI) only
+ * compares and fails when the file is stale; `pnpm run fix` and the
  * pre-commit hook regenerate it. It runs on plain `node` (Node strips types);
  * the `$lib` import resolves through `resolve-hooks.ts`, which the package scripts preload.
  */

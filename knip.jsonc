@@ -2,15 +2,15 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Catches what ESLint structurally cannot: `no-unused-vars` treats every
   // `export` as a public API and goes silent, so a symbol nothing imports stays
-  // invisible to it. The two chain, which is why `check` runs `knip:fix` BEFORE
+  // invisible to it. The two chain, which is why `fix` runs `knip:fix` BEFORE
   // `lint:fix` -- knip strips the dead `export` keyword, and ESLint then sees a
   // file-local symbol and reports it if it really is unused, in the same run.
   //
   // `knip:fix` is pinned to `--fix-type exports,types`: it must never edit
-  // package.json or delete a file as a side effect of running `check`.
+  // package.json or delete a file as a side effect of running `fix`.
   // To keep an export knip would strip, tag it `/** @public */`.
   //
-  // CI runs `knip:ci` instead -- no fixing (CI must not write) and no
+  // `check` and CI run `knip:ci` instead -- no fixing (a check must not write) and no
   // dependency checks, since those flip when an upstream package restructures
   // its own dependencies and must not gate a Dependabot bump.
   //

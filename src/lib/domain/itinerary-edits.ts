@@ -121,32 +121,31 @@ function findDay(doc: Doc, date: string | undefined) {
     return day;
 }
 
-function findOne(items: Mapping[], key: string, value: string, where: string): number {
+function findOne(items: Mapping[], key: string, value: string, where: string): { index: number; item: Mapping; } {
     const matching = (test: (field: string) => boolean) =>
         items.flatMap((item, index) => {
             const field = item[key];
-            return typeof field === "string" && test(field.trim()) ? [index] : [];
+            return typeof field === "string" && test(field.trim()) ? [{ index, item }] : [];
         });
     const exact = matching(field => field === value);
     if (exact.length > 1) throw new Error(`${where}有 ${exact.length} 個「${value}」，對不到是哪一個`);
-    if (exact.length === 1) return exact[0]!;
+    if (exact[0]) return exact[0];
     const opening = matching(field => field.startsWith(value));
     if (opening.length > 1) throw new Error(`${where}有 ${opening.length} 個以「${value}」開頭的，對不到是哪一個`);
-    if (opening.length === 0) throw new Error(`${where}找不到「${value}」`);
-    return opening[0]!;
+    if (!opening[0]) throw new Error(`${where}找不到「${value}」`);
+    return opening[0];
 }
 
 function findEvent(doc: Doc, edit: ItineraryEdit) {
     const day = findDay(doc, edit.date);
-    return { day, index: findOne(day.timeline, "title", required(edit.title, "title"), `${day.date} `) };
+    return { day, ...findOne(day.timeline, "title", required(edit.title, "title"), `${day.date} `) };
 }
 
-function findHotel(doc: Doc, edit: ItineraryEdit): number {
+function findHotel(doc: Doc, edit: ItineraryEdit): Mapping {
     const title = required(edit.title, "title");
     const checkIn = edit.date?.trim();
     const hotels = checkIn ? doc.trip.hotels.filter(h => typeof h.start === "string" && h.start.startsWith(checkIn)) : doc.trip.hotels;
-    const index = findOne(hotels, "title", title, checkIn ? `${checkIn} 入住的住宿裡` : "住宿裡");
-    return doc.trip.hotels.indexOf(hotels[index]!);
+    return findOne(hotels, "title", title, checkIn ? `${checkIn} 入住的住宿裡` : "住宿裡").item;
 }
 
 function checklist(doc: Doc, list: string | undefined): Mapping[] {
@@ -164,7 +163,7 @@ function startMinutes(event: Mapping): number | null {
 function insertEvent(timeline: Mapping[], event: Mapping, after: string | undefined, date: string): void {
     const neighbour = after?.trim();
     if (neighbour) {
-        timeline.splice(findOne(timeline, "title", neighbour, `${date} `) + 1, 0, event);
+        timeline.splice(findOne(timeline, "title", neighbour, `${date} `).index + 1, 0, event);
         return;
     }
     const minutes = startMinutes(event);
@@ -184,8 +183,7 @@ function shiftDates(event: Mapping, days: number): void {
 function applyOne(doc: Doc, edit: ItineraryEdit): void {
     switch (edit.op) {
         case "update_event": {
-            const { day, index } = findEvent(doc, edit);
-            merge(day.timeline[index]!, fragment(edit, "event"));
+            merge(findEvent(doc, edit).item, fragment(edit, "event"));
             return;
         }
         case "add_event": {
@@ -199,11 +197,11 @@ function applyOne(doc: Doc, edit: ItineraryEdit): void {
             return;
         }
         case "move_event": {
-            const { day, index } = findEvent(doc, edit);
+            const { day, index, item: event } = findEvent(doc, edit);
             const target = findDay(doc, edit.toDate);
-            const [event] = day.timeline.splice(index, 1);
-            shiftDates(event!, daysBetweenIso(day.date, target.date));
-            insertEvent(target.timeline, event!, edit.after, target.date);
+            day.timeline.splice(index, 1);
+            shiftDates(event, daysBetweenIso(day.date, target.date));
+            insertEvent(target.timeline, event, edit.after, target.date);
             return;
         }
         case "update_day":
@@ -221,13 +219,13 @@ function applyOne(doc: Doc, edit: ItineraryEdit): void {
             return;
         }
         case "update_hotel":
-            merge(doc.trip.hotels[findHotel(doc, edit)]!, fragment(edit, "hotel"));
+            merge(findHotel(doc, edit), fragment(edit, "hotel"));
             return;
         case "add_hotel":
             doc.trip.hotels.push(fragment(edit, "hotel"));
             return;
         case "remove_hotel":
-            doc.trip.hotels.splice(findHotel(doc, edit), 1);
+            doc.trip.hotels.splice(doc.trip.hotels.indexOf(findHotel(doc, edit)), 1);
             return;
         case "update_trip":
             // The id binds the trip to its Drive file and links; hotels have edits of their own.
@@ -238,12 +236,12 @@ function applyOne(doc: Doc, edit: ItineraryEdit): void {
             return;
         case "update_item": {
             const items = checklist(doc, edit.list);
-            merge(items[findOne(items, "text", required(edit.text, "text"), "清單裡")]!, fragment(edit, "item"));
+            merge(findOne(items, "text", required(edit.text, "text"), "清單裡").item, fragment(edit, "item"));
             return;
         }
         case "remove_item": {
             const items = checklist(doc, edit.list);
-            items.splice(findOne(items, "text", required(edit.text, "text"), "清單裡"), 1);
+            items.splice(findOne(items, "text", required(edit.text, "text"), "清單裡").index, 1);
             return;
         }
         default:

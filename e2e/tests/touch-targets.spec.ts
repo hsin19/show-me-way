@@ -71,7 +71,7 @@ function measureTargets(page: Page, min: number): Promise<{ checked: number; sma
             if (width === 0 || height === 0) continue;
             checked++;
             if (Math.min(width, height) < limit) {
-                const name = target.getAttribute("aria-label") ?? target.getAttribute("placeholder") ?? target.textContent ?? "";
+                const name = target.getAttribute("aria-label") ?? target.getAttribute("placeholder") ?? target.textContent;
                 small.push(`${target.tagName.toLowerCase()} "${name.trim().replace(/\s+/g, " ").slice(0, 24)}" ${Math.round(width)}×${Math.round(height)}`);
             }
         }

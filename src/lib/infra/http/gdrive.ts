@@ -345,13 +345,14 @@ export async function requestGoogleAccessToken(
     }).google;
 
     // Not loaded here: from this point to the popup has to stay inside the caller's tap.
-    if (!google?.accounts?.oauth2) {
+    const oauth2 = google?.accounts?.oauth2;
+    if (!oauth2) {
         throw new Error("Google 登入模組尚未載入");
     }
 
     return new Promise((resolve, reject) => {
         try {
-            const client = google.accounts!.oauth2!.initTokenClient({
+            const client = oauth2.initTokenClient({
                 client_id: clientId,
                 scope: GDRIVE_OAUTH_SCOPES,
                 prompt,
@@ -708,8 +709,9 @@ export async function uploadOrUpdateCloudTrip(
     assertDriveOk(res, errorMessage);
 
     const data = await res.json() as RawDriveFile;
+    if (!data.id) throw new Error(`${errorMessage}：沒有拿到檔案 ID`);
     return {
-        id: data.id!,
+        id: data.id,
         name: (data.name || fileName).replace(/\.ya?ml$/i, ""),
         modifiedTime: data.modifiedTime || new Date().toISOString(),
         tripId: options.tripId,

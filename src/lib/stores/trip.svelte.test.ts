@@ -28,7 +28,7 @@ import {
     it,
     onTestFinished,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { gdriveSync } from "./gdrive.svelte";
 import { settingsDraft } from "./settings-draft.svelte";
 import { shareLinks } from "./share-link.svelte";
@@ -996,7 +996,7 @@ days:
         vi.stubGlobal(
             "fetch",
             vi.fn((url: string) => {
-                if (String(url).includes("itinerary")) return Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")));
+                if (url.includes("itinerary")) return Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")));
                 return new Promise(resolve => {
                     answer = () => resolve(new Response(JSON.stringify({ payload: sealed.payload })));
                 });

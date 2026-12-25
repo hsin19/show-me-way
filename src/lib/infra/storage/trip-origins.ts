@@ -108,9 +108,10 @@ export function encodeTripOriginProperties(origin: TripOrigin): { originLink: st
         if (!fitsDriveProperty(ORIGIN_STATE_PROPERTY, originState)) return null;
         return { originLink: UNTRACKED_MARKER, originState };
     }
-    const hasShort = !!(origin.id && origin.key);
-    if (hasShort && (origin.id!.includes(".") || origin.key!.includes("."))) return null;
-    const originLink = hasShort ? `${origin.id}.${origin.key}` : INLINE_MARKER;
+    const { id, key } = origin;
+    const hasShort = !!(id && key);
+    if (hasShort && (id.includes(".") || key.includes("."))) return null;
+    const originLink = hasShort ? `${id}.${key}` : INLINE_MARKER;
     const takenHash = origin.takenHash && !origin.takenHash.includes(".") ? origin.takenHash : "";
     const originState = `${toEpoch36(origin.receivedAt)}.${toEpoch36(origin.updatedAt ?? origin.receivedAt)}.${takenHash}`;
     if (!fitsDriveProperty(ORIGIN_LINK_PROPERTY, originLink) || !fitsDriveProperty(ORIGIN_STATE_PROPERTY, originState)) return null;

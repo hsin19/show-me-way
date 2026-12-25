@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { execSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
 import path from "node:path";
 import {
     fileURLToPath,
@@ -10,14 +11,14 @@ import {
 } from "node:url";
 import type { Component } from "svelte";
 import type { render as renderToString } from "svelte/server";
+import { VitePWA } from "vite-plugin-pwa";
 import {
     createServer,
     defineConfig,
     type Plugin,
     type ResolvedConfig,
     type ViteDevServer,
-} from "vite";
-import { VitePWA } from "vite-plugin-pwa";
+} from "vite-plus";
 
 const basePath = process.env.BASE_PATH?.replace(/^\/+|\/+$/g, "");
 const base = basePath ? `/${basePath}/` : "/";
@@ -120,16 +121,15 @@ function renderPrivacyPage(): Plugin {
             server.watcher.on("change", file => {
                 if (file === component) server.ws.send({ type: "full-reload" });
             });
-            server.middlewares.use(async (req, res, next) => {
-                if (req.url?.split("?")[0] !== address) return next();
-                try {
-                    const source = await readFile(path.join(server.config.root, "index.html"), "utf8");
-                    const shell = await server.transformIndexHtml(req.url, replaceOnce(source, '"/src/main.ts"', '"/src/styles.ts"'));
-                    res.setHeader("Content-Type", "text/html");
-                    res.end(await privacyPage(server, shell));
-                } catch (error) {
-                    next(error);
-                }
+            const respond = async (url: string, res: ServerResponse) => {
+                const source = await readFile(path.join(server.config.root, "index.html"), "utf8");
+                const shell = await server.transformIndexHtml(url, replaceOnce(source, '"/src/main.ts"', '"/src/styles.ts"'));
+                res.setHeader("Content-Type", "text/html");
+                res.end(await privacyPage(server, shell));
+            };
+            server.middlewares.use((req, res, next) => {
+                if (req.url?.split("?")[0] === address) respond(req.url, res).catch(next);
+                else next();
             });
         },
         async generateBundle(_options, bundle) {
@@ -276,4 +276,14 @@ export default defineConfig({
             },
         }),
     ],
+    // ESLint lints, because Oxlint cannot read a component's template, and dprint formats: a stray
+    // `vp check --fix` must do neither.
+    check: { fmt: false, lint: false },
+    // The pre-commit hook (.vite-hooks/pre-commit). Every file matches one of the last two globs, never
+    // both: globs run side by side, and two commands writing one file at once lose each other's changes.
+    staged: {
+        "src/lib/domain/trip-schema.ts": ["pnpm run schema:gen", "git add schema/showmeway-schema.json"],
+        "*.{js,ts,svelte}": ["eslint --fix", "dprint fmt --allow-no-files"],
+        "!(*.{js,ts,svelte})": "dprint fmt --allow-no-files",
+    },
 });

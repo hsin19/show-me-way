@@ -24,7 +24,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 type GdriveModule = typeof import("$lib/infra/http/gdrive");
 type SyncModule = typeof import("./gdrive.svelte");

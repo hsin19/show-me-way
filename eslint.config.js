@@ -1,11 +1,8 @@
-import js from "@eslint/js";
-import svelte from "eslint-plugin-svelte";
 import {
     defineConfig,
     globalIgnores,
 } from "eslint/config";
-import globals from "globals";
-import ts from "typescript-eslint";
+import { shared } from "./eslint.shared.js";
 import svelteConfig from "./svelte.config.js";
 
 const LUCIDE_BARREL = { name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." };
@@ -14,57 +11,16 @@ const NO_PARENT_PATHS = { group: ["../*"], message: "Use '$lib/...' instead of c
 
 export default defineConfig(
     globalIgnores(["dist/", "dev-dist/", "node_modules/", ".svelte-check/"]),
-    js.configs.recommended,
-    ts.configs.recommended,
-    svelte.configs.recommended,
+    shared({
+        tsconfigRootDir: import.meta.dirname,
+        // ESLint must serialize its config, and svelte.config.js decides `runes` with a
+        // function; everything ESLint parses is the app's own code, so it is plainly true.
+        svelteConfig: { ...svelteConfig, compilerOptions: { ...svelteConfig.compilerOptions, runes: true } },
+    }),
     {
-        // An exception that no longer excuses anything has to go, or it hides the next violation.
-        linterOptions: { reportUnusedDisableDirectives: "error" },
-        languageOptions: {
-            globals: { ...globals.browser, ...globals.node },
-        },
-    },
-    {
-        // Type-aware rules scoped to src; config .js files stay untyped.
-        files: ["src/**/*.ts"],
-        extends: [ts.configs.recommendedTypeChecked],
-        languageOptions: {
-            parserOptions: {
-                projectService: true,
-                tsconfigRootDir: import.meta.dirname,
-            },
-        },
-    },
-    {
-        files: ["**/*.svelte", "**/*.svelte.ts", "**/*.svelte.js"],
-        languageOptions: {
-            parserOptions: {
-                parser: ts.parser,
-                extraFileExtensions: [".svelte"],
-                // ESLint must serialize its config, and svelte.config.js decides `runes` with a
-                // function; everything ESLint parses is the app's own code, so it is plainly true.
-                svelteConfig: { ...svelteConfig, compilerOptions: { ...svelteConfig.compilerOptions, runes: true } },
-            },
-        },
-    },
-    {
-        // Only the promise rules, not the full recommendedTypeChecked set: the
-        // `no-unsafe-*` rules fire on the `any`s svelte2tsx emits for template
-        // bindings, not on real code. `no-misused-promises` cannot check
-        // template attributes (it only knows JSX), so `onclick={asyncFn}` still
-        // passes; these three cover the `<script>` block.
-        files: ["src/**/*.svelte"],
-        languageOptions: {
-            parserOptions: {
-                projectService: true,
-                tsconfigRootDir: import.meta.dirname,
-            },
-        },
-        rules: {
-            "@typescript-eslint/await-thenable": "error",
-            "@typescript-eslint/no-floating-promises": "error",
-            "@typescript-eslint/no-misused-promises": "error",
-        },
+        // Test code by location rather than by name, so `shared` does not know it as such.
+        files: ["src/app-tests/**/*.ts", "src/lib/testing/**/*.ts"],
+        rules: { "@typescript-eslint/no-non-null-assertion": "off" },
     },
     {
         files: ["src/**/*.{ts,js,svelte}", "e2e/**/*.ts"],

@@ -1,8 +1,9 @@
 import { load } from "js-yaml";
+import vitePlus from "vite-plus/package.json";
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 // eslint-disable-next-line no-restricted-imports -- repo files sit outside src/lib
 import nodeVersion from "../.node-version?raw";
 
@@ -16,24 +17,42 @@ interface DependabotGroup {
 }
 
 const pkg = Object.values(import.meta.glob<{ scripts: Record<string, string>; devDependencies: Record<string, string>; }>("/package.json", { import: "default", eager: true }))[0];
+const workspace = load(Object.values(import.meta.glob<string>("/pnpm-workspace.yaml", { query: "?raw", import: "default", eager: true }))[0]!) as { catalog: Record<string, string>; };
 const github = import.meta.glob<string>("/.github/**/*.yml", { query: "?raw", import: "default", eager: true, exhaustive: true });
 const workflow = (name: string) => Object.values((load(github[`/.github/workflows/${name}.yml`]!) as Workflow).jobs);
 const actionsIn = (name: string) => workflow(name).flatMap(job => [job, ...job.steps ?? []]).flatMap(({ uses }) => uses && !uses.startsWith("./") ? [uses.replace(/@.*/, "")] : []);
-const steps = (script = "") => script.split("&&").map(step => step.trim().replace(/^.*pnpm run /, ""));
+const steps = (script: string) => (pkg?.scripts[script] ?? "").split("&&").map(step => step.trim().replace(/^.*pnpm run /, ""));
+/** `test:ci` counts as `test` only while it is `pnpm run test` with more flags. */
+const withoutCiFlags = (step: string) => {
+    const base = step.replace(/:.*/, "");
+    return pkg?.scripts[step]?.startsWith(`pnpm run ${base} `) ? base : step;
+};
 
-// `ci` has no caller in this repo: the Cloudflare Pages build outside it runs `pnpm run ci`.
-// It is `check` without e2e and without repairs, so each repairing step has a read-only twin.
-it("pnpm run ci 是 check 的唯讀版，缺了或少一步都算錯", () => {
-    const readOnly: Record<string, string> = { "schema:gen": "schema:check", "format": "format:check", "knip:fix": "knip:ci", "lint:fix": "lint" };
-    const expected = steps(pkg?.scripts.check).filter(step => step !== "test:e2e").map(step => readOnly[step] ?? step);
-    expect(new Set(steps(pkg?.scripts.ci)), "package.json 的 ci 要涵蓋 check 的每一步（唯讀版），Cloudflare Pages 靠它").toEqual(new Set(expected));
+// `ci` has no other caller in this repo: the Cloudflare Pages build outside it runs `pnpm run ci`.
+it("check 就是 ci 加上 e2e，其他檢查和 build 都在 ci 裡", () => {
+    expect(steps("check"), "repo 外的 Cloudflare Pages 建置跑的是 `pnpm run ci`：名字不能改，e2e 以外的步驟都要放進 ci").toEqual(["ci", "test:e2e"]);
 });
 
 // check.yml spells the steps out one by one, so that a red step names what failed.
-it("check.yml 跑的就是 pnpm run ci 的每一步，加上 e2e", () => {
-    const ran = workflow("check").flatMap(job => job.steps ?? []).flatMap(step => /^pnpm run (\S+)/.exec(step.run ?? "")?.[1] ?? []);
-    const expected = [...steps(pkg?.scripts.ci).map(step => step === "test" ? "test:ci" : step), "test:e2e"];
-    expect(ran.sort(), "check.yml 要和 package.json 的 ci 一致，不然本機過的 PR 上不會過，或反過來").toEqual(expected.sort());
+it("check.yml 跑的就是 pnpm run check 的每一步", () => {
+    const ran = workflow("check").flatMap(job => job.steps ?? []).flatMap(step => /^pnpm run (\S+)/.exec(step.run ?? "")?.[1] ?? []).map(withoutCiFlags);
+    const expected = steps("check").flatMap(step => step === "ci" ? steps("ci") : step);
+    expect(ran.sort(), "check.yml 要和 package.json 的 check 一致，不然本機過的 PR 上不會過，或反過來。CI 專用的寫法（例如 test:ci）要是 `pnpm run test <參數>`").toEqual(expected.sort());
+});
+
+it("fix 修的每一樣，ci 都有一步只檢查、不改檔案", () => {
+    const readOnly: Record<string, string> = { "schema:gen": "schema:check", "knip:fix": "knip:ci", "lint:fix": "lint", "format": "format:check" };
+    const repairs = steps("fix");
+    expect(steps("ci").filter(step => repairs.includes(step)), "check 和 CI 不能改檔案，會改檔案的步驟只放 fix").toEqual([]);
+    expect(steps("ci"), "fix 會修、ci 卻不檢查的東西，CI 永遠抓不到。替它加一個只檢查的步驟，並補進上面的對照表").toEqual(expect.arrayContaining(repairs.map(step => readOnly[step] ?? step)));
+});
+
+it("catalog 裡的 vite 和 vitest 是這版 Vite+ 綁定的版本", () => {
+    const { vite, vitest } = vitePlus.dependencies;
+    expect(
+        workspace.catalog,
+        "升 Vite+ 時手動改 pnpm-workspace.yaml 的 catalog，四個版本一起換，對照 `npm view vite-plus@<新版本> dependencies`。不要用 `vp migrate`：它會拿 Oxlint 換掉 ESLint，.svelte 裡的錯就抓不到了",
+    ).toMatchObject({ vite, vitest, "@vitest/coverage-v8": vitest });
 });
 
 it("@types/node 的 major 跟著 .node-version", () => {
