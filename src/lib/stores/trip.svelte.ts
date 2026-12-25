@@ -1002,7 +1002,7 @@ export class TripStore {
                 showToast({
                     message: "原本的分享連結已失效，已建立新的連結",
                     actionLabel: "複製",
-                    onAction: () => copyToClipboard(outcome.url),
+                    onAction: () => void copyToClipboard(outcome.url),
                     persist: true,
                 });
             } else {

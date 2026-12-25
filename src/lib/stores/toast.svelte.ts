@@ -155,29 +155,45 @@ export function runToastAction(id: number): void {
     onAction?.();
 }
 
-/** Copy text and report the outcome as a toast. Never throws. */
-export function copyToClipboard(text: string, successMsg = "已複製"): void {
-    navigator.clipboard
-        .writeText(text)
-        .then(() => {
-            showToast(successMsg);
-        })
-        .catch(() => {
-            // The Clipboard API is missing on older WebKit and in insecure contexts.
-            const textarea = document.createElement("textarea");
-            textarea.value = text;
-            textarea.style.position = "fixed";
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to copy where the Clipboard API is missing.
-                document.execCommand("copy");
-                showToast(successMsg);
-            } catch {
-                showErrorToast("複製失敗，請手動複製");
-            }
-            document.body.removeChild(textarea);
-        });
+/** Copy by selecting the text in a field of its own, and say whether that worked. */
+function copyBySelecting(text: string): boolean {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+        // A refusal is `false`, not an exception.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to copy where the Clipboard API is missing.
+        return document.execCommand("copy");
+    } catch {
+        return false;
+    } finally {
+        textarea.remove();
+    }
+}
+
+/** Copy text, report the outcome as a toast, and resolve to whether it was copied. Never throws. */
+export async function copyToClipboard(text: string, successMsg = "已複製"): Promise<boolean> {
+    try {
+        // Inside the `try` rather than followed by `.catch()`: older WebKit and insecure
+        // contexts have no `navigator.clipboard`, so this line itself throws.
+        await navigator.clipboard.writeText(text);
+    } catch {
+        if (!copyBySelecting(text)) {
+            // Browsers refuse once the tap is a few seconds old, as after a slow upload:
+            // ask for a new one.
+            showToast({
+                message: "複製失敗，請手動複製",
+                kind: "error",
+                actionLabel: "再試一次",
+                onAction: () => void copyToClipboard(text, successMsg),
+            });
+            return false;
+        }
+    }
+    showToast(successMsg);
+    return true;
 }
 
 /**
@@ -189,8 +205,8 @@ export function copyToClipboard(text: string, successMsg = "已複製"): void {
  * `sharedMsg` is for something that already happened before the sheet opened (an
  * upload, say) and so must be said whether the user shares or cancels. It is shown
  * once the sheet closes, because a toast raised while the sheet is up sits behind
- * it and expires unseen. The clipboard path never shows it: `copyMsg` is the whole
- * message there, so fold the same note into that string.
+ * it and expires unseen. The clipboard path shows it only when the copy fails: otherwise
+ * `copyMsg` is the whole message, so fold the same note into that string.
  */
 export async function shareOrCopyToClipboard(
     data: { url?: string; text?: string; title?: string },
@@ -210,5 +226,5 @@ export async function shareOrCopyToClipboard(
             }
         }
     }
-    copyToClipboard(copyText, copyMsg);
+    if (!(await copyToClipboard(copyText, copyMsg)) && sharedMsg) showToast(sharedMsg);
 }

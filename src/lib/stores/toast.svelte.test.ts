@@ -304,9 +304,6 @@ describe("shareOrCopyToClipboard", () => {
             "https://example.com",
             "已複製連結",
         );
-        // `copyToClipboard` reports success via a `.then()` on this same promise,
-        // registered before this await — awaiting it lets that microtask run first.
-        await writeText.mock.results[0]?.value;
 
         expect(writeText).toHaveBeenCalledWith("https://example.com");
         expect(toast.items.map((item) => item.message)).toEqual(["已複製連結"]);
@@ -317,7 +314,6 @@ describe("shareOrCopyToClipboard", () => {
         vi.stubGlobal("navigator", { clipboard: { writeText } });
 
         await shareOrCopyToClipboard({ text: "今日行程" }, "今日行程", "已複製今日行程");
-        await writeText.mock.results[0]?.value;
 
         expect(writeText).toHaveBeenCalledWith("今日行程");
         expect(toast.items.map((item) => item.message)).toEqual(["已複製今日行程"]);
