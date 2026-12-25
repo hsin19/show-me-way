@@ -791,7 +791,6 @@ export class TripStore {
         const outcome = await this.landYaml(update.profileId, this.mergedSharedYaml(update));
         if (outcome.kind !== "landed") return outcome;
         tripOrigins.recordTakenHash(update.profileId, update.sharedHash);
-        this.clearSharedUpdate();
         return outcome;
     }
 
@@ -1132,6 +1131,8 @@ export class TripStore {
         if (!this.guardActive(profileId)) return { kind: "aborted" };
         const written = this.replaceActiveTrip(parsed);
         if (!written) return { kind: "aborted" };
+        // Measured against the version just replaced: 更新 would overwrite this one unasked.
+        this.clearSharedUpdate();
         // A version received from elsewhere, not an edit made here.
         this.linkCarriesStored(profileId);
         await this.load();

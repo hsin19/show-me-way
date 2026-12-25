@@ -1115,6 +1115,20 @@ days:
         expect(store.sharedUpdate).toBeNull();
     });
 
+    it("drops the offer when a cloud copy lands, so 更新 cannot overwrite what was just pulled", async () => {
+        await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+        tripOrigins.markShared(profileId, LINK, received);
+        await store.checkSharedTripForUpdates(() => {});
+        expect(store.sharedUpdate?.localChanged).toBe(false);
+        vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: received.replace("抵達機場", "另一台裝置改的"), commit: vi.fn() });
+
+        await store.syncWithCloud(profileId, received);
+
+        expect(store.sharedUpdate).toBeNull();
+        expect(await store.takeSharedUpdate()).toBeNull();
+        expect(appStorage.get(USER_YAML_KEY)).toContain("另一台裝置改的");
+    });
+
     it("drops the offer to publish when 兩份都留 parks the trip it was about", async () => {
         const PUBLISH_OFFER = "行程有改動，分享連結還是舊版本";
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
