@@ -48,12 +48,14 @@ const withoutCiFlags = (step: string) => {
     return pkg?.scripts[step]?.startsWith(`pnpm run ${base} `) ? base : step;
 };
 
+const checks = steps("check").flatMap((step) => (step === "ci" ? steps("ci") : step));
+
 // `ci` has no other caller in this repo: the Cloudflare Pages build outside it runs `pnpm run ci`.
-it("check 就是 ci 加上 e2e，其他檢查和 build 都在 ci 裡", () => {
+it("check 就是 ci 加上 lint:repo 和 e2e，其他檢查和 build 都在 ci 裡", () => {
     expect(
         steps("check"),
-        "repo 外的 Cloudflare Pages 建置跑的是 `pnpm run ci`：名字不能改，e2e 以外的步驟都要放進 ci",
-    ).toEqual(["ci", "test:e2e"]);
+        "repo 外的 Cloudflare Pages 建置跑的是 `pnpm run ci`：名字不能改。那裡沒有 uv 和瀏覽器，所以 lint:repo 和 e2e 放在 check，其他步驟都要放進 ci",
+    ).toEqual(["ci", "lint:repo", "test:e2e"]);
 });
 
 // check.yml spells the steps out one by one, so that a red step names what failed.
@@ -62,28 +64,28 @@ it("check.yml 跑的就是 pnpm run check 的每一步", () => {
         .flatMap((job) => job.steps ?? [])
         .flatMap((step) => /^pnpm run (\S+)/.exec(step.run ?? "")?.[1] ?? [])
         .map(withoutCiFlags);
-    const expected = steps("check").flatMap((step) => (step === "ci" ? steps("ci") : step));
     expect(
         ran.sort(),
         "check.yml 要和 package.json 的 check 一致，不然本機過的 PR 上不會過，或反過來。CI 專用的寫法（例如 test:ci）要是 `pnpm run test <參數>`",
-    ).toEqual(expected.sort());
+    ).toEqual(checks.toSorted());
 });
 
-it("fix 修的每一樣，ci 都有一步只檢查、不改檔案", () => {
+it("fix 修的每一樣，check 都有一步只檢查、不改檔案", () => {
     const readOnly: Record<string, string> = {
         "schema:gen": "schema:check",
         "knip:fix": "knip:ci",
         "lint:fix": "lint",
         format: "format:check",
+        "lint:repo --fix": "lint:repo",
     };
     const repairs = steps("fix");
     expect(
-        steps("ci").filter((step) => repairs.includes(step)),
+        checks.filter((step) => repairs.includes(step)),
         "check 和 CI 不能改檔案，會改檔案的步驟只放 fix",
     ).toEqual([]);
     expect(
-        steps("ci"),
-        "fix 會修、ci 卻不檢查的東西，CI 永遠抓不到。替它加一個只檢查的步驟，並補進上面的對照表",
+        checks,
+        "fix 會修、check 卻不檢查的東西，CI 永遠抓不到。替它加一個只檢查的步驟，並補進上面的對照表",
     ).toEqual(expect.arrayContaining(repairs.map((step) => readOnly[step] ?? step)));
 });
 

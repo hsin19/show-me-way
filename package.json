@@ -11,6 +11,7 @@
     "format:check": "vp fmt --check",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "lint:repo": "uvx --quiet --from git+https://github.com/hsin19/actions@9958a7e0bc0fdb651f24c72d1802c6df66f02a5c lint-repo",
     "schema:gen": "node --import ./scripts/resolve-hooks.ts scripts/gen-schema.ts",
     "schema:check": "node --import ./scripts/resolve-hooks.ts scripts/gen-schema.ts --check",
     "trip:sync": "node --import ./scripts/resolve-hooks.ts scripts/trip-sync.ts",
@@ -24,8 +25,8 @@
     "knip": "knip",
     "knip:fix": "knip --fix --fix-type exports,types",
     "knip:ci": "knip --exclude dependencies,devDependencies --no-config-hints",
-    "fix": "pnpm run schema:gen && pnpm run knip:fix && pnpm run lint:fix && pnpm run format",
-    "check": "pnpm run ci && E2E_SKIP_BUILD=1 pnpm run test:e2e",
+    "fix": "pnpm run schema:gen && pnpm run knip:fix && pnpm run lint:fix && pnpm run format && pnpm run lint:repo --fix",
+    "check": "pnpm run ci && pnpm run lint:repo && E2E_SKIP_BUILD=1 pnpm run test:e2e",
     "ci": "pnpm run schema:check && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run knip:ci && pnpm run test && pnpm run build",
     "prepare": "vp config --no-agent"
   },

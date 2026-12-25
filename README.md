@@ -27,9 +27,11 @@ pnpm install
 pnpm dev       # 啟動開發伺服器
 pnpm build     # 打包到 dist/
 pnpm preview   # 預覽打包結果
-pnpm fix       # 自動修復可修復項（schema、沒用到的 export、lint、format）
-pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build、e2e），跟 CI 跑的一樣，不會改檔案
+pnpm fix       # 自動修復可修復項（schema、沒用到的 export、lint、format、共用檢查）
+pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build、共用檢查、e2e），跟 CI 跑的一樣，不會改檔案
 ```
+
+`vite.shared.ts`（排版）和 `eslint.shared.js`（Svelte 專案的 lint 規則）在我的每個 TypeScript 專案都一樣，正本在 [hsin19/actions](https://github.com/hsin19/actions)。那裡的 `lint-repo` 會比對這裡的複本，也檢查 workflow；`pnpm run lint:repo` 就是跑它，要先裝 [uv](https://docs.astral.sh/uv/)。
 
 ## 設定你的行程
 
