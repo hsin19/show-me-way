@@ -84,25 +84,29 @@ function cityKey(city: string): string {
 function isValidGeocodeEntry(value: unknown): value is GeocodeCacheEntry {
     if (typeof value !== "object" || value === null) return false;
     const entry = value as Partial<GeocodeCacheEntry>;
-    return Number.isFinite(entry.lat)
-        && Number.isFinite(entry.lon)
-        && typeof entry.name === "string"
-        && typeof entry.country_code === "string"
-        && Number.isFinite(entry.cachedAt);
+    return (
+        Number.isFinite(entry.lat) &&
+        Number.isFinite(entry.lon) &&
+        typeof entry.name === "string" &&
+        typeof entry.country_code === "string" &&
+        Number.isFinite(entry.cachedAt)
+    );
 }
 
 function isValidForecastCacheEntry(value: unknown): value is ForecastCacheEntry {
     if (typeof value !== "object" || value === null) return false;
     const entry = value as Partial<Record<keyof ForecastCacheEntry, unknown>>;
-    return Number.isFinite(entry.timestamp)
-        && typeof entry.byDate === "object"
-        && entry.byDate !== null
-        && !Array.isArray(entry.byDate);
+    return (
+        Number.isFinite(entry.timestamp) &&
+        typeof entry.byDate === "object" &&
+        entry.byDate !== null &&
+        !Array.isArray(entry.byDate)
+    );
 }
 
 // A ", XX" ISO country suffix ("Springfield, US") disambiguates common names
 // via the API's countryCode filter — exact-match heuristics proved unreliable.
-function parseCityQuery(city: string): { name: string; countryCode: string | null; } {
+function parseCityQuery(city: string): { name: string; countryCode: string | null } {
     const [, name, code] = city.trim().match(/^(.*\S)\s*,\s*([A-Za-z]{2})$/) ?? [];
     if (name && code) return { name, countryCode: code.toUpperCase() };
     return { name: city.trim(), countryCode: null };
@@ -126,14 +130,20 @@ async function geocodeCity(city: string): Promise<GeoPoint | null> {
     try {
         const { name, countryCode } = parseCityQuery(city);
         // language=zh lets CJK names like 東京/京都 match (zero results without it).
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh`
-            + (countryCode ? `&countryCode=${countryCode}` : "");
+        const url =
+            `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh` +
+            (countryCode ? `&countryCode=${countryCode}` : "");
         const res = await fetch(url);
         if (!res.ok) {
             throw new Error(`Failed to geocode city: ${res.status} ${res.statusText}`);
         }
-        const data = await res.json() as {
-            results?: { latitude: number; longitude: number; name?: string; country_code?: string; }[];
+        const data = (await res.json()) as {
+            results?: {
+                latitude: number;
+                longitude: number;
+                name?: string;
+                country_code?: string;
+            }[];
         };
         const top = data.results?.[0];
         if (!top) {
@@ -176,14 +186,15 @@ async function fetchForecast(city: string): Promise<DailyWeatherByDate | null> {
         // how this app treats YYYY-MM-DD dates. 16 days is the API maximum;
         // trip dates beyond that horizon simply get no entry. past_days keeps
         // badges on the last two days after a mid-trip date rollover.
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lon}`
-            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            + "&timezone=auto&forecast_days=16&past_days=2";
+        const url =
+            `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lon}` +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+            "&timezone=auto&forecast_days=16&past_days=2";
         const res = await fetch(url);
         if (!res.ok) {
             throw new Error(`Failed to fetch forecast: ${res.status} ${res.statusText}`);
         }
-        const data = await res.json() as ForecastResponse;
+        const data = (await res.json()) as ForecastResponse;
         const daily = data.daily;
         if (!daily) return null;
 
@@ -205,10 +216,10 @@ async function fetchForecast(city: string): Promise<DailyWeatherByDate | null> {
         // don't clobber the offline-fallback cache or the displayed forecast.
         if (Object.keys(byDate).length === 0) return null;
 
-        writeCachedJson(
-            `${FORECAST_CACHE_KEY}_${cityKey(city)}`,
-            { timestamp: Date.now(), byDate } satisfies ForecastCacheEntry,
-        );
+        writeCachedJson(`${FORECAST_CACHE_KEY}_${cityKey(city)}`, {
+            timestamp: Date.now(),
+            byDate,
+        } satisfies ForecastCacheEntry);
         return byDate;
     } catch (error) {
         console.error("Error fetching weather forecast:", error);
@@ -240,7 +251,7 @@ export function loadDailyWeather(
         pending = fetchForecast(city).finally(() => inFlightForecasts.delete(key));
         inFlightForecasts.set(key, pending);
     }
-    void pending.then(byDate => {
+    void pending.then((byDate) => {
         if (byDate) onUpdate(byDate, Date.now());
     });
 }

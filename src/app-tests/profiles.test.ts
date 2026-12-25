@@ -1,16 +1,6 @@
-import {
-    screen,
-    waitFor,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    launchApp,
-    navTab,
-    status,
-} from "./harness";
+import { screen, waitFor } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
+import { launchApp, navTab, status } from "./harness";
 
 // 行程設定檔（trip profiles）生命週期：建立 → 切換 → 刪除（先取消再確認）。
 // 建立與切換各觸發一次 load（isLoading 會暫時卸載總覽面板，切換器

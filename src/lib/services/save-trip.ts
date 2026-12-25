@@ -5,20 +5,14 @@
 // than its sync record hashed, reads as a local edit, and the upload prompt that follows
 // is what brings the file back to canonical.
 
-import {
-    serializeToYaml,
-    type TripData,
-} from "$lib/domain/trip";
+import { serializeToYaml, type TripData } from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import {
     // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this is the module the rule sends everyone to
     createProfile,
     ensureActiveProfileId,
 } from "$lib/infra/storage/profiles";
-import {
-    backupCurrentYaml,
-    USER_YAML_KEY,
-} from "$lib/infra/storage/yaml-storage";
+import { backupCurrentYaml, USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
 
 /** What a write left in storage: the slot and the exact bytes it now holds. */
 export interface Written {
@@ -31,7 +25,7 @@ export interface Written {
  * backup ring first — for a whole-document replacement, not a per-field edit, which would
  * push a real backup out of a ring every trip shares. Throws when storage refuses.
  */
-export function writeActiveTrip(data: TripData, { backup }: { backup: boolean; }): Written {
+export function writeActiveTrip(data: TripData, { backup }: { backup: boolean }): Written {
     const yaml = serializeToYaml(data);
     if (backup) backupCurrentYaml();
     // eslint-disable-next-line no-restricted-syntax -- this is the module the rule sends everyone to

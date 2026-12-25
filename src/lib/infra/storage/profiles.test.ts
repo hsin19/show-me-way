@@ -1,16 +1,6 @@
-import {
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
+import { serializeToYaml, validateYaml } from "$lib/domain/trip";
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { appStorage } from "./app-storage";
 import {
     createProfile,
@@ -159,7 +149,8 @@ describe("trip profiles", () => {
 
             const realSetItem = storage.setItem.bind(storage);
             vi.spyOn(storage, "setItem").mockImplementation((key: string, value: string) => {
-                if (key === "showmeway_user_yaml") throw new DOMException("quota", "QuotaExceededError");
+                if (key === "showmeway_user_yaml")
+                    throw new DOMException("quota", "QuotaExceededError");
                 realSetItem(key, value);
             });
             expect(() => switchToProfile(idA)).toThrow();
@@ -167,7 +158,7 @@ describe("trip profiles", () => {
             // B is still active, and A — the one we were switching to — is still parked somewhere.
             expect(getActiveProfileId()).toBe(idB);
             expect(appStorage.get(USER_YAML_KEY)).toBe(yamlNamed("行程B"));
-            expect(listProfiles().some(p => p.id === idA && p.name === "行程A")).toBe(true);
+            expect(listProfiles().some((p) => p.id === idA && p.name === "行程A")).toBe(true);
         });
 
         it("throws on an unknown profile id and leaves storage untouched", () => {

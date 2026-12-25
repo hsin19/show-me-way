@@ -42,11 +42,16 @@ export type ShareLinkMap = Record<string, ShareLinkRecord>;
 function isRecord(value: unknown): value is ShareLinkRecord {
     if (!value || typeof value !== "object") return false;
     const r = value as ShareLinkRecord;
-    return typeof r.id === "string" && typeof r.key === "string" && typeof r.editToken === "string"
-        && typeof r.createdAt === "string" && typeof r.updatedAt === "string"
-        && (r.expiresAt === null || typeof r.expiresAt === "string")
-        && (r.publishedHash === undefined || typeof r.publishedHash === "string")
-        && (r.localBasisHash === undefined || typeof r.localBasisHash === "string");
+    return (
+        typeof r.id === "string" &&
+        typeof r.key === "string" &&
+        typeof r.editToken === "string" &&
+        typeof r.createdAt === "string" &&
+        typeof r.updatedAt === "string" &&
+        (r.expiresAt === null || typeof r.expiresAt === "string") &&
+        (r.publishedHash === undefined || typeof r.publishedHash === "string") &&
+        (r.localBasisHash === undefined || typeof r.localBasisHash === "string")
+    );
 }
 
 /** Unreadable or malformed storage yields {}; a malformed entry is dropped, not the map. */
@@ -111,17 +116,28 @@ function fromEpoch36(value: string | undefined): string | null {
  * `editToken` longer than this encoding can carry costs the trip its cross-device link,
  * never its upload.
  */
-export function encodeShareLinkProperties(record: ShareLinkRecord): { shareLink: string; shareLinkAt: string; } | null {
-    if ([record.id, record.key, record.editToken].some(part => !part || part.includes("."))) return null;
-    const hash = record.publishedHash && !record.publishedHash.includes(".") ? record.publishedHash : "";
+export function encodeShareLinkProperties(
+    record: ShareLinkRecord,
+): { shareLink: string; shareLinkAt: string } | null {
+    if ([record.id, record.key, record.editToken].some((part) => !part || part.includes(".")))
+        return null;
+    const hash =
+        record.publishedHash && !record.publishedHash.includes(".") ? record.publishedHash : "";
     const shareLink = `${record.id}.${record.key}.${record.editToken}`;
     const shareLinkAt = `${toEpoch36(record.createdAt)}.${toEpoch36(record.updatedAt)}.${record.expiresAt ? toEpoch36(record.expiresAt) : ""}${hash ? `.${hash}` : ""}`;
-    if (!fitsDriveProperty(SHARE_LINK_PROPERTY, shareLink) || !fitsDriveProperty(SHARE_LINK_TIMES_PROPERTY, shareLinkAt)) return null;
+    if (
+        !fitsDriveProperty(SHARE_LINK_PROPERTY, shareLink) ||
+        !fitsDriveProperty(SHARE_LINK_TIMES_PROPERTY, shareLinkAt)
+    )
+        return null;
     return { shareLink, shareLinkAt };
 }
 
 /** Null unless all three secrets are present — a half-written pair is not a link this device can use. */
-export function decodeShareLinkProperties(shareLink?: string, shareLinkAt?: string): ShareLinkRecord | null {
+export function decodeShareLinkProperties(
+    shareLink?: string,
+    shareLinkAt?: string,
+): ShareLinkRecord | null {
     const [id, key, editToken] = (shareLink ?? "").split(".");
     if (!id || !key || !editToken) return null;
     const [created, updated, expires, publishedHash] = (shareLinkAt ?? "").split(".");

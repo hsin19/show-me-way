@@ -1,6 +1,6 @@
-import { mount } from "svelte";
-import "./styles";
 import { initTheme } from "$lib/stores/theme.svelte";
+import "./styles";
+import { mount } from "svelte";
 import App from "./App.svelte";
 
 // Before mount, so no component ever renders against an unresolved theme.

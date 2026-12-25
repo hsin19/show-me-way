@@ -22,8 +22,8 @@ export const SHARE_HASH_PARAM = "s";
 export const SHORT_HASH_PARAM = "h";
 
 export type ShareLink =
-    | { kind: "inline"; token: string; }
-    | { kind: "short"; id: string; key: string; };
+    | { kind: "inline"; token: string }
+    | { kind: "short"; id: string; key: string };
 
 /**
  * A share link the user can be told about: `message` is finished zh-TW copy, safe
@@ -35,7 +35,7 @@ export type ShareLink =
 export class ShareLinkError extends Error {
     readonly retryable: boolean;
 
-    constructor(message: string, options: { retryable?: boolean; cause?: unknown; } = {}) {
+    constructor(message: string, options: { retryable?: boolean; cause?: unknown } = {}) {
         super(message, options.cause === undefined ? undefined : { cause: options.cause });
         this.name = "ShareLinkError";
         this.retryable = options.retryable ?? false;
@@ -44,13 +44,14 @@ export class ShareLinkError extends Error {
 
 /** Wrap whatever the browser threw at a decode step so the caller never shows a raw DOMException. */
 export function asShareLinkError(err: unknown): ShareLinkError {
-    return err instanceof ShareLinkError ? err : new ShareLinkError("分享連結內容無效", { cause: err });
+    return err instanceof ShareLinkError
+        ? err
+        : new ShareLinkError("分享連結內容無效", { cause: err });
 }
 
 /** Gate every share entry point on this: Compression Streams needs Safari 16.4+. */
 export function isShareSupported(): boolean {
-    return typeof CompressionStream !== "undefined"
-        && typeof DecompressionStream !== "undefined";
+    return typeof CompressionStream !== "undefined" && typeof DecompressionStream !== "undefined";
 }
 
 // A real trip compresses to a few KB. The caps below exist because decoding is
@@ -101,10 +102,7 @@ export function bytesToBase64url(bytes: Uint8Array): string {
     for (let i = 0; i < bytes.length; i += CHUNK) {
         binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
     }
-    return btoa(binary)
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/, "");
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export function base64urlToBytes(token: string): Uint8Array {
@@ -123,7 +121,11 @@ export async function compressText(text: string): Promise<Uint8Array> {
 
 /** Rejects past the decompressed-size cap: decoding is zero-click, so a crafted payload must not OOM the tab. */
 export async function decompressText(bytes: Uint8Array): Promise<string> {
-    const decompressed = await pipeThrough(bytes, new DecompressionStream("deflate-raw"), MAX_DECOMPRESSED_BYTES);
+    const decompressed = await pipeThrough(
+        bytes,
+        new DecompressionStream("deflate-raw"),
+        MAX_DECOMPRESSED_BYTES,
+    );
     return new TextDecoder().decode(decompressed);
 }
 

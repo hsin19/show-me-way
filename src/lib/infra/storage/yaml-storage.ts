@@ -28,10 +28,14 @@ export function readJsonArray<T>(key: string, isValid: (value: unknown) => value
 
 /** Newest first. Unreadable or malformed storage yields []. */
 export function listYamlBackups(): YamlBackup[] {
-    return readJsonArray(YAML_BACKUPS_KEY, (entry): entry is YamlBackup =>
-        !!entry && typeof entry === "object"
-        && typeof (entry as YamlBackup).savedAt === "string"
-        && typeof (entry as YamlBackup).yaml === "string");
+    return readJsonArray(
+        YAML_BACKUPS_KEY,
+        (entry): entry is YamlBackup =>
+            !!entry &&
+            typeof entry === "object" &&
+            typeof (entry as YamlBackup).savedAt === "string" &&
+            typeof (entry as YamlBackup).yaml === "string",
+    );
 }
 
 /** The names the backup ring occupies in appStorage, for the storage accounting in App 設定. */
@@ -50,7 +54,7 @@ export function clearYamlBackups(): boolean {
 }
 
 export function getYamlBackup(savedAt: string): string | null {
-    return listYamlBackups().find(b => b.savedAt === savedAt)?.yaml ?? null;
+    return listYamlBackups().find((b) => b.savedAt === savedAt)?.yaml ?? null;
 }
 
 /**

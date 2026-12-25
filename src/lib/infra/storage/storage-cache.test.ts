@@ -1,19 +1,7 @@
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { appStorage } from "./app-storage";
-import {
-    clearStorageCacheMemory,
-    isFresh,
-    readCachedJson,
-    writeCachedJson,
-} from "./storage-cache";
+import { clearStorageCacheMemory, isFresh, readCachedJson, writeCachedJson } from "./storage-cache";
 
 interface Entry {
     n: number;

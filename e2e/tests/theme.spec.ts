@@ -1,8 +1,4 @@
-import {
-    expect,
-    seedItinerary,
-    test,
-} from "./fixtures";
+import { expect, seedItinerary, test } from "./fixtures";
 
 // Light/dark theme mechanism. `data-theme` on <html> is the single switch: the
 // inline boot script in index.html sets it before first paint, and app.css
@@ -30,11 +26,16 @@ const LIGHT_ACCENT = "#9a3412";
 // argument — closing over the module constant would throw a ReferenceError
 // there, silently leaving the preference unset.
 async function seedTheme(page: import("@playwright/test").Page, pref: string): Promise<void> {
-    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [THEME_KEY, pref] as const);
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+        THEME_KEY,
+        pref,
+    ] as const);
 }
 
 function accent(page: import("@playwright/test").Page): Promise<string> {
-    return page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim());
+    return page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--color-accent").trim(),
+    );
 }
 
 test("明確選淺色：即使系統偏好深色也翻轉 data-theme、accent 與 theme-color", async ({ page }) => {
@@ -50,10 +51,12 @@ test("明確選淺色：即使系統偏好深色也翻轉 data-theme、accent �
     // manifest.theme_color. Both must end up on the light value, and that value
     // is read out of --color-bg-main rather than duplicated in JS — so assert
     // they agree with the stylesheet instead of hardcoding the color here.
-    const bgMain = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-bg-main").trim());
-    const contents = await page.locator('meta[name="theme-color"]').evaluateAll(
-        metas => metas.map(m => m.getAttribute("content")),
+    const bgMain = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--color-bg-main").trim(),
     );
+    const contents = await page
+        .locator('meta[name="theme-color"]')
+        .evaluateAll((metas) => metas.map((m) => m.getAttribute("content")));
     expect(contents.length).toBeGreaterThan(1);
     expect(new Set(contents)).toEqual(new Set([bgMain]));
     // Sanity-check that the light page really is the paper tone, not the dark one.
@@ -91,7 +94,7 @@ test("未設定偏好時預設為跟隨系統，且不寫入 localStorage", asyn
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     // Nothing is persisted until the user actually picks a theme.
-    expect(await page.evaluate(key => localStorage.getItem(key), THEME_KEY)).toBeNull();
+    expect(await page.evaluate((key) => localStorage.getItem(key), THEME_KEY)).toBeNull();
 });
 
 test("設定頁：切換主題並在重新載入後保留", async ({ page }) => {
@@ -106,7 +109,10 @@ test("設定頁：切換主題並在重新載入後保留", async ({ page }) => 
 
     // 跟隨系統 is the default, so it starts selected even with nothing stored.
     const group = page.getByRole("radiogroup", { name: "外觀主題" });
-    await expect(group.getByRole("radio", { name: "跟隨系統" })).toHaveAttribute("aria-checked", "true");
+    await expect(group.getByRole("radio", { name: "跟隨系統" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+    );
 
     await group.getByRole("radio", { name: "淺色" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -136,15 +142,20 @@ test("兩個主題的資訊性文字都要通過 WCAG AA", async ({ page }) => {
                     const n = (v.match(/[\d.]+/g) ?? []).map(Number);
                     return [n[0]!, n[1]!, n[2]!, n[3] ?? 1];
                 }
-                const w = hex.length <= 4 ? Array.from(hex, c => c + c).join("") : hex;
+                const w = hex.length <= 4 ? Array.from(hex, (c) => c + c).join("") : hex;
                 const ch = (i: number) => parseInt(w.slice(i, i + 2) || "ff", 16);
                 const a = ch(6);
                 return [ch(0), ch(2), ch(4), (isNaN(a) ? 255 : a) / 255];
             };
             const tok = (n: string) => rgba(cs.getPropertyValue(n).trim());
-            const over = ([r, g, b, a]: RGBA, [br, bg, bb]: RGB): RGB => [r * a + br * (1 - a), g * a + bg * (1 - a), b * a + bb * (1 - a)];
+            const over = ([r, g, b, a]: RGBA, [br, bg, bb]: RGB): RGB => [
+                r * a + br * (1 - a),
+                g * a + bg * (1 - a),
+                b * a + bb * (1 - a),
+            ];
             const lum = ([r, g, b]: RGB) => {
-                const f = (v: number) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+                const f = (v: number) =>
+                    (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
                 return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
             };
             const ratio = (a: RGB, b: RGB) => {
@@ -187,6 +198,8 @@ test("放大卡的全黑遮罩不隨主題改變（給司機看的最高對比�
     await seedTheme(page, "light");
     await page.goto("/");
 
-    const scrim = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-scrim").trim());
+    const scrim = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--color-scrim").trim(),
+    );
     expect(scrim).toBe("#000000f2");
 });

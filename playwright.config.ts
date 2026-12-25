@@ -1,7 +1,4 @@
-import {
-    defineConfig,
-    devices,
-} from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 // E2E smoke against the BUILT app: `vp build` then `vp preview` serves dist/
 // on the fixed preview port 8046 (vite.config.ts, strictPort). Tests are hermetic:

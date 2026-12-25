@@ -1,32 +1,31 @@
 <script lang="ts">
-import Check from "@lucide/svelte/icons/check";
-import Plus from "@lucide/svelte/icons/plus";
-import Trash2 from "@lucide/svelte/icons/trash-2";
-import type { Component } from "svelte";
+    import type { ChecklistItem } from "$lib/domain/trip";
+    import RichText from "$lib/ui/shared/RichText.svelte";
+    import Check from "@lucide/svelte/icons/check";
+    import Plus from "@lucide/svelte/icons/plus";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
+    import type { Component } from "svelte";
 
-import type { ChecklistItem } from "$lib/domain/trip";
-import RichText from "$lib/ui/shared/RichText.svelte";
+    interface Props {
+        title: string;
+        icon?: Component;
+        items: ChecklistItem[];
+        onToggle: (id: string) => void;
+        onAdd: (text: string) => void;
+        onDelete: (id: string) => void;
+    }
 
-interface Props {
-    title: string;
-    icon?: Component;
-    items: ChecklistItem[];
-    onToggle: (id: string) => void;
-    onAdd: (text: string) => void;
-    onDelete: (id: string) => void;
-}
+    let { title, icon: TitleIcon, items, onToggle, onAdd, onDelete }: Props = $props();
 
-let { title, icon: TitleIcon, items, onToggle, onAdd, onDelete }: Props = $props();
+    let newText = $state("");
 
-let newText = $state("");
-
-function submitNew(e: SubmitEvent) {
-    e.preventDefault();
-    const text = newText.trim();
-    if (!text) return;
-    onAdd(text);
-    newText = "";
-}
+    function submitNew(e: SubmitEvent) {
+        e.preventDefault();
+        const text = newText.trim();
+        if (!text) return;
+        onAdd(text);
+        newText = "";
+    }
 </script>
 
 <div class="panel rounded-2xl p-5 mb-5">
@@ -54,23 +53,31 @@ function submitNew(e: SubmitEvent) {
                         <input
                             type="checkbox"
                             checked={item.checked}
-                            onchange={e => {
+                            onchange={(e) => {
                                 e.currentTarget.checked = item.checked ?? false;
                                 onToggle(item._id!);
                             }}
                             class="
                                 appearance-none w-5 h-5 rounded-md border-2 border-text-muted bg-tint-1 cursor-pointer transition-colors duration-200
-                                {item.checked ? 'border-positive bg-positive/15' : 'group-hover:border-accent'}
+                                {item.checked
+                                ? 'border-positive bg-positive/15'
+                                : 'group-hover:border-accent'}
                             "
                         />
                         {#if item.checked}
-                            <Check size={12} class="stroke-positive stroke-[4] absolute inset-0 m-auto pointer-events-none" aria-hidden="true" />
+                            <Check
+                                size={12}
+                                class="stroke-positive stroke-[4] absolute inset-0 m-auto pointer-events-none"
+                                aria-hidden="true"
+                            />
                         {/if}
                     </span>
                     <span
                         class="
                             text-sm transition-colors duration-200 break-words
-                            {item.checked ? 'text-text-muted line-through' : 'text-text-primary group-hover:text-accent'}
+                            {item.checked
+                            ? 'text-text-muted line-through'
+                            : 'text-text-primary group-hover:text-accent'}
                         "
                     >
                         <RichText text={item.text} />

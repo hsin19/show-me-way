@@ -1,42 +1,16 @@
 import { encodeShareToken } from "$lib/domain/share";
 import { sealShareToken } from "$lib/domain/share-crypto";
-import {
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
+import { serializeToYaml, validateYaml } from "$lib/domain/trip";
 import { yamlFingerprint } from "$lib/domain/utils";
 import { appStorage } from "$lib/infra/storage/app-storage";
-import {
-    ensureActiveProfileId,
-    listProfiles,
-    PROFILES_KEY,
-} from "$lib/infra/storage/profiles";
-import {
-    backupCurrentYaml,
-    listYamlBackups,
-    USER_YAML_KEY,
-} from "$lib/infra/storage/yaml-storage";
-import {
-    createLocalStorageStub,
-    stubWindowTimers,
-} from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    onTestFinished,
-    vi,
-} from "vite-plus/test";
+import { ensureActiveProfileId, listProfiles, PROFILES_KEY } from "$lib/infra/storage/profiles";
+import { backupCurrentYaml, listYamlBackups, USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
+import { createLocalStorageStub, stubWindowTimers } from "$lib/testing/stubs";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { gdriveSync } from "./gdrive.svelte";
 import { settingsDraft } from "./settings-draft.svelte";
 import { shareLinks } from "./share-link.svelte";
-import {
-    clearToastByKey,
-    runToastAction,
-    toast,
-} from "./toast.svelte";
+import { clearToastByKey, runToastAction, toast } from "./toast.svelte";
 import { tripOrigins } from "./trip-origin.svelte";
 import { TripStore } from "./trip.svelte";
 
@@ -149,7 +123,7 @@ describe("TripStore", () => {
                         status,
                         text: () => Promise.resolve(text),
                         json: () => Promise.resolve(body),
-                    })
+                    }),
                 ),
             );
         }
@@ -162,7 +136,10 @@ describe("TripStore", () => {
 
         it("keeps the hash when the blob cannot be fetched — the key lives only there", async () => {
             stubHash(`#h=abcd1234.${"A".repeat(22)}`);
-            vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+            );
 
             await store.maybeImportSharedItinerary();
             expect(replaceState).not.toHaveBeenCalled();
@@ -234,7 +211,8 @@ describe("TripStore", () => {
             const storage = globalThis.localStorage;
             const setItem = storage.setItem.bind(storage);
             vi.spyOn(storage, "setItem").mockImplementation((key, value) => {
-                if (key === "showmeway_user_yaml") throw new DOMException("full", "QuotaExceededError");
+                if (key === "showmeway_user_yaml")
+                    throw new DOMException("full", "QuotaExceededError");
                 setItem(key, value);
             });
 
@@ -266,7 +244,7 @@ describe("TripStore", () => {
 
     describe("share link building", () => {
         let writeText: ReturnType<typeof vi.fn>;
-        let calls: { method: string; url: string; auth: string | null; }[];
+        let calls: { method: string; url: string; auth: string | null }[];
 
         beforeEach(() => {
             writeText = vi.fn(() => Promise.resolve());
@@ -274,11 +252,21 @@ describe("TripStore", () => {
             // No `share` on this navigator, so the clipboard path is taken and the link
             // can be read back from writeText.
             vi.stubGlobal("navigator", { clipboard: { writeText } });
-            vi.stubGlobal("location", { origin: "https://trip.hsin19.com", pathname: "/", search: "", hash: "" });
+            vi.stubGlobal("location", {
+                origin: "https://trip.hsin19.com",
+                pathname: "/",
+                search: "",
+                hash: "",
+            });
         });
 
         function json(body: unknown, status = 200) {
-            return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body), text: () => Promise.resolve(JSON.stringify(body)) };
+            return {
+                ok: status >= 200 && status < 300,
+                status,
+                json: () => Promise.resolve(body),
+                text: () => Promise.resolve(JSON.stringify(body)),
+            };
         }
 
         /** hop that mints `id` on POST and answers PUT with `putStatus`. Records every call. */
@@ -287,9 +275,18 @@ describe("TripStore", () => {
                 "fetch",
                 vi.fn((url: string, init?: RequestInit) => {
                     const headers = (init?.headers ?? {}) as Record<string, string>;
-                    calls.push({ method: init?.method ?? "GET", url, auth: headers["Authorization"] ?? null });
-                    if (init?.method === "POST") return Promise.resolve(json({ id, editToken: `tok-${id}`, expiresAt: 1 }, 201));
-                    return Promise.resolve(json(putStatus === 200 ? { expiresAt: 2 } : { error: "x" }, putStatus));
+                    calls.push({
+                        method: init?.method ?? "GET",
+                        url,
+                        auth: headers["Authorization"] ?? null,
+                    });
+                    if (init?.method === "POST")
+                        return Promise.resolve(
+                            json({ id, editToken: `tok-${id}`, expiresAt: 1 }, 201),
+                        );
+                    return Promise.resolve(
+                        json(putStatus === 200 ? { expiresAt: 2 } : { error: "x" }, putStatus),
+                    );
                 }),
             );
         }
@@ -300,7 +297,9 @@ describe("TripStore", () => {
             stubHop("abcd1234");
             await store.shareCurrentTrip();
             expect(writeText).toHaveBeenCalledTimes(1);
-            expect(writeText.mock.calls[0]?.[0]).toMatch(/^https:\/\/trip\.hsin19\.com\/#h=abcd1234\.[A-Za-z0-9_-]{22}$/);
+            expect(writeText.mock.calls[0]?.[0]).toMatch(
+                /^https:\/\/trip\.hsin19\.com\/#h=abcd1234\.[A-Za-z0-9_-]{22}$/,
+            );
             // A persistent link asks for hop's maximum lifetime, not its 90-day default.
             expect(calls[0]?.url).toBe("https://hop.hsin19.com/api/v1/blobs?ttl=31536000");
         });
@@ -324,7 +323,7 @@ describe("TripStore", () => {
             await store.shareCurrentTrip();
 
             expect(writeText.mock.calls[1]?.[0]).toBe(first);
-            expect(calls.map(c => c.method)).toEqual(["POST", "PUT"]);
+            expect(calls.map((c) => c.method)).toEqual(["POST", "PUT"]);
             expect(calls[1]?.url).toBe("https://hop.hsin19.com/api/v1/blobs/abcd1234?ttl=31536000");
             expect(calls[1]?.auth).toBe("Bearer tok-abcd1234");
             // The key rides in the fragment only — never in the update request either.
@@ -343,39 +342,80 @@ describe("TripStore", () => {
             const second = writeText.mock.calls[1]?.[0] as string;
             expect(second).toMatch(/#h=efgh5678\./);
             expect(second).not.toBe(first);
-            expect(calls.map(c => c.method)).toEqual(["PUT", "POST"]);
+            expect(calls.map((c) => c.method)).toEqual(["PUT", "POST"]);
         });
 
         // The owner's other devices find a link on the trip's Drive file, so only hop's own
         // answer that it is dead may take it off there — never a failure to reach hop.
         it.each([
-            { hop: "404 and no replacement", put: () => json({ error: "x" }, 404), post: () => Promise.reject(new TypeError("Failed to fetch")), drop: true, push: false },
-            { hop: "401 and no replacement", put: () => json({ error: "x" }, 401), post: () => Promise.reject(new TypeError("Failed to fetch")), drop: true, push: false },
-            { hop: "404 and a replacement", put: () => json({ error: "x" }, 404), post: () => json({ id: "efgh5678", editToken: "tok-efgh5678", expiresAt: 1 }, 201), drop: false, push: true },
-            { hop: "503", put: () => json({ error: "x" }, 503), post: () => Promise.reject(new TypeError("unused")), drop: false, push: false },
-            { hop: "unreachable", put: () => Promise.reject(new TypeError("Failed to fetch")), post: () => Promise.reject(new TypeError("unused")), drop: false, push: false },
-        ])("on an existing link hop answers $hop: drops it from Drive $drop, pushes a new one $push", async ({ put, post, drop, push }) => {
-            stubHop("abcd1234");
-            await store.shareCurrentTrip();
-            const pushSpy = vi.spyOn(gdriveSync, "pushShareLink").mockResolvedValue();
-            const dropSpy = vi.spyOn(gdriveSync, "dropDeadShareLink").mockResolvedValue();
-            onTestFinished(() => {
-                vi.restoreAllMocks();
-            });
-            vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => Promise.resolve(init?.method === "PUT" ? put() : post())));
+            {
+                hop: "404 and no replacement",
+                put: () => json({ error: "x" }, 404),
+                post: () => Promise.reject(new TypeError("Failed to fetch")),
+                drop: true,
+                push: false,
+            },
+            {
+                hop: "401 and no replacement",
+                put: () => json({ error: "x" }, 401),
+                post: () => Promise.reject(new TypeError("Failed to fetch")),
+                drop: true,
+                push: false,
+            },
+            {
+                hop: "404 and a replacement",
+                put: () => json({ error: "x" }, 404),
+                post: () => json({ id: "efgh5678", editToken: "tok-efgh5678", expiresAt: 1 }, 201),
+                drop: false,
+                push: true,
+            },
+            {
+                hop: "503",
+                put: () => json({ error: "x" }, 503),
+                post: () => Promise.reject(new TypeError("unused")),
+                drop: false,
+                push: false,
+            },
+            {
+                hop: "unreachable",
+                put: () => Promise.reject(new TypeError("Failed to fetch")),
+                post: () => Promise.reject(new TypeError("unused")),
+                drop: false,
+                push: false,
+            },
+        ])(
+            "on an existing link hop answers $hop: drops it from Drive $drop, pushes a new one $push",
+            async ({ put, post, drop, push }) => {
+                stubHop("abcd1234");
+                await store.shareCurrentTrip();
+                const pushSpy = vi.spyOn(gdriveSync, "pushShareLink").mockResolvedValue();
+                const dropSpy = vi.spyOn(gdriveSync, "dropDeadShareLink").mockResolvedValue();
+                onTestFinished(() => {
+                    vi.restoreAllMocks();
+                });
+                vi.stubGlobal(
+                    "fetch",
+                    vi.fn((_url: string, init?: RequestInit) =>
+                        Promise.resolve(init?.method === "PUT" ? put() : post()),
+                    ),
+                );
 
-            await store.shareCurrentTrip();
+                await store.shareCurrentTrip();
 
-            expect(dropSpy.mock.calls).toEqual(drop ? [[expect.any(String), "abcd1234"]] : []);
-            expect(pushSpy).toHaveBeenCalledTimes(push ? 1 : 0);
-        });
+                expect(dropSpy.mock.calls).toEqual(drop ? [[expect.any(String), "abcd1234"]] : []);
+                expect(pushSpy).toHaveBeenCalledTimes(push ? 1 : 0);
+            },
+        );
 
         // Minting a fresh link here would split the audience across two ids, and the
         // inline fallback would hand over a URL different from the one already sent around.
         it("hands out nothing when an existing link cannot be updated because hop is unreachable", async () => {
             stubHop("abcd1234");
             await store.shareCurrentTrip();
-            vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+            );
             await store.shareCurrentTrip();
 
             expect(writeText).toHaveBeenCalledTimes(1);
@@ -391,10 +431,16 @@ describe("TripStore", () => {
         // upload a second blob or race the clipboard.
         it("ignores a second tap while a link is still being built", async () => {
             let release: () => void = () => {};
-            const gate = new Promise<void>(resolve => (release = resolve));
+            const gate = new Promise<void>((resolve) => (release = resolve));
             vi.stubGlobal(
                 "fetch",
-                vi.fn(() => gate.then(() => ({ ok: true, status: 201, json: () => Promise.resolve({ id: "abcd1234" }) }))),
+                vi.fn(() =>
+                    gate.then(() => ({
+                        ok: true,
+                        status: 201,
+                        json: () => Promise.resolve({ id: "abcd1234" }),
+                    })),
+                ),
             );
 
             const first = store.shareCurrentTrip();
@@ -414,7 +460,8 @@ describe("TripStore whole-document writes", () => {
     const originalLocalStorage = globalThis.localStorage;
     // No `city`: `load()` would otherwise kick off a weather fetch these tests have no answer for.
     // Canonical, because storage holds nothing else: these stand for what the app wrote.
-    const LOCAL_YAML = serializeToYaml(validateYaml(`trip:
+    const LOCAL_YAML = serializeToYaml(
+        validateYaml(`trip:
   name: 本機行程
   id: t-local
   hotels: []
@@ -428,7 +475,8 @@ days:
 todo:
   - text: 買網卡
     checked: false
-`));
+`),
+    );
     const CLOUD_YAML = LOCAL_YAML.replace("本機行程", "雲端行程").replace("t-local", "t-cloud");
     const BROKEN_YAML = "trip:\n  name: '壞掉的'\n";
     let store: TripStore;
@@ -437,7 +485,10 @@ todo:
     beforeEach(() => {
         globalThis.localStorage = createLocalStorageStub();
         stubWindowTimers();
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new Error("offline"))),
+        );
         vi.stubGlobal("confirm", () => true);
         settingsDraft.yaml = null;
         appStorage.set(USER_YAML_KEY, LOCAL_YAML);
@@ -493,7 +544,11 @@ todo:
         it("lands a pulled copy and only then records it", async () => {
             const commit = vi.fn();
             const pulled = LOCAL_YAML.replace("本機行程", "雲端改過的本機行程");
-            vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: pulled, commit });
+            vi.spyOn(gdriveSync, "sync").mockResolvedValue({
+                action: "pulled",
+                yaml: pulled,
+                commit,
+            });
             const outcome = await store.syncWithCloud(profileId, LOCAL_YAML);
             expect(outcome?.kind).toBe("landed");
             expect(appStorage.get(USER_YAML_KEY)).toBe(pulled);
@@ -502,7 +557,11 @@ todo:
 
         it("never records a pull that failed validation, and leaves it in the editor draft instead", async () => {
             const commit = vi.fn();
-            vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: BROKEN_YAML, commit });
+            vi.spyOn(gdriveSync, "sync").mockResolvedValue({
+                action: "pulled",
+                yaml: BROKEN_YAML,
+                commit,
+            });
             const outcome = await store.syncWithCloud(profileId, LOCAL_YAML);
             expect(outcome?.kind).toBe("invalid");
             expect(commit).not.toHaveBeenCalled();
@@ -519,18 +578,26 @@ todo:
 
     describe("keepBothVersions", () => {
         it("parks the cloud copy under this trip's id and branches the local one into a trip of its own", async () => {
-            vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: CLOUD_YAML, commit: vi.fn() });
+            vi.spyOn(gdriveSync, "sync").mockResolvedValue({
+                action: "pulled",
+                yaml: CLOUD_YAML,
+                commit: vi.fn(),
+            });
             const outcome = await store.keepBothVersions(profileId, LOCAL_YAML);
             expect(outcome?.kind).toBe("landed");
             const active = appStorage.get(USER_YAML_KEY) ?? "";
             expect(active).toContain("本機行程（本機版）");
             expect(active).not.toContain("t-local");
-            const parked = listProfiles().map(p => p.name);
+            const parked = listProfiles().map((p) => p.name);
             expect(parked).toEqual(["雲端行程"]);
         });
 
         it("forks nothing when the cloud copy could not land", async () => {
-            vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: BROKEN_YAML, commit: vi.fn() });
+            vi.spyOn(gdriveSync, "sync").mockResolvedValue({
+                action: "pulled",
+                yaml: BROKEN_YAML,
+                commit: vi.fn(),
+            });
             const outcome = await store.keepBothVersions(profileId, LOCAL_YAML);
             expect(outcome?.kind).toBe("invalid");
             expect(listProfiles()).toEqual([]);
@@ -544,7 +611,10 @@ todo:
         });
 
         it("adds the file's trip as one of its own, bound to that file, and parks the current one", async () => {
-            vi.spyOn(gdriveSync, "loadTripYaml").mockResolvedValue({ yaml: CLOUD_YAML, md5: "md5-cloud" });
+            vi.spyOn(gdriveSync, "loadTripYaml").mockResolvedValue({
+                yaml: CLOUD_YAML,
+                md5: "md5-cloud",
+            });
 
             const outcome = await store.loadCloudTrip("file-cloud", "雲端行程");
 
@@ -553,12 +623,15 @@ todo:
             expect(appStorage.get(USER_YAML_KEY)).toBe(CLOUD_YAML);
             expect(gdriveSync.cloudFileId(ensureActiveProfileId())).toBe("file-cloud");
             expect(gdriveSync.hasUnpushedEdits(ensureActiveProfileId(), CLOUD_YAML)).toBe(false);
-            expect(listProfiles().map(p => p.name)).toEqual(["本機行程"]);
+            expect(listProfiles().map((p) => p.name)).toEqual(["本機行程"]);
         });
 
         // Reachable when Drive holds a duplicate of a trip this device has bound elsewhere.
         it("keeps a copy of a trip this device holds unbound, so it cannot claim the duplicate file", async () => {
-            vi.spyOn(gdriveSync, "loadTripYaml").mockResolvedValue({ yaml: LOCAL_YAML.replace("本機行程", "本機行程重複檔"), md5: "md5-dup" });
+            vi.spyOn(gdriveSync, "loadTripYaml").mockResolvedValue({
+                yaml: LOCAL_YAML.replace("本機行程", "本機行程重複檔"),
+                md5: "md5-dup",
+            });
             vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValue(true));
 
             const outcome = await store.loadCloudTrip("file-dup", "本機行程重複檔");
@@ -576,7 +649,7 @@ todo:
             await store.loadCloudTrip("file-cloud", "雲端行程");
 
             expect(listProfiles()).toHaveLength(1);
-            const parked = JSON.parse(appStorage.get(PROFILES_KEY) ?? "[]") as { yaml: string; }[];
+            const parked = JSON.parse(appStorage.get(PROFILES_KEY) ?? "[]") as { yaml: string }[];
             expect(parked[0]?.yaml).toContain("checked: true");
         });
 
@@ -594,7 +667,10 @@ todo:
         it("saves an edit of this trip in place, in canonical form, without asking", async () => {
             const ask = vi.fn(() => true);
             vi.stubGlobal("confirm", ask);
-            const edited = LOCAL_YAML.replace("本機行程", "本機行程改").replace("  hotels: []\n", "  hotels: []\n  departure: '2020-01-01T00:00:00'\n");
+            const edited = LOCAL_YAML.replace("本機行程", "本機行程改").replace(
+                "  hotels: []\n",
+                "  hotels: []\n  departure: '2020-01-01T00:00:00'\n",
+            );
 
             const outcome = await store.saveFromEditor(profileId, edited);
 
@@ -619,7 +695,7 @@ todo:
             expect(outcome.kind).toBe("landed");
             expect(ensureActiveProfileId()).not.toBe(profileId);
             expect(store.data?.trip.name).toBe("雲端行程");
-            expect(listProfiles().map(p => p.name)).toEqual(["本機行程"]);
+            expect(listProfiles().map((p) => p.name)).toEqual(["本機行程"]);
             expect(gdriveSync.cloudFileId(profileId)).toBe("file-local");
             expect(gdriveSync.cloudFileId(ensureActiveProfileId())).toBeNull();
         });
@@ -627,7 +703,14 @@ todo:
         // A share tapped on the template of an empty slot mints a link for that slot.
         it("lets a trip taking an empty slot start without the link shared from the template", async () => {
             appStorage.remove(USER_YAML_KEY);
-            shareLinks.adopt(profileId, { id: "tmpl0001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+            shareLinks.adopt(profileId, {
+                id: "tmpl0001",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+                expiresAt: null,
+            });
 
             const outcome = await store.saveFromEditor(profileId, CLOUD_YAML);
 
@@ -641,7 +724,14 @@ todo:
             onTestFinished(() => {
                 vi.useRealTimers();
             });
-            shareLinks.adopt(profileId, { id: "own00001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+            shareLinks.adopt(profileId, {
+                id: "own00001",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+                expiresAt: null,
+            });
             await store.load();
             store.addChecklistItem("todo", "帶雨傘");
 
@@ -674,7 +764,9 @@ todo:
             vi.advanceTimersByTime(12_000);
 
             expect(store.isLinkStale(profileId, appStorage.get(USER_YAML_KEY)!)).toBe(false);
-            expect(toast.items.map(item => item.message)).not.toContain("行程有改動，分享連結還是舊版本");
+            expect(toast.items.map((item) => item.message)).not.toContain(
+                "行程有改動，分享連結還是舊版本",
+            );
             shareLinks.forget(profileId);
         });
 
@@ -682,14 +774,27 @@ todo:
             const v1Hash = yamlFingerprint(LOCAL_YAML);
             shareLinks.adopt(
                 profileId,
-                { id: "own00004", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null, publishedHash: v1Hash },
+                {
+                    id: "own00004",
+                    key: "k".repeat(22),
+                    editToken: "tok",
+                    createdAt: "2026-01-01T00:00:00Z",
+                    updatedAt: "2026-01-01T00:00:00Z",
+                    expiresAt: null,
+                    publishedHash: v1Hash,
+                },
                 v1Hash,
             );
             // Another device updated the share link to v2 and wrote publishedHash to Drive, while this device still holds v1.
-            shareLinks.adopt(
-                profileId,
-                { id: "own00004", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-02T00:00:00Z", expiresAt: null, publishedHash: "hash-v2" },
-            );
+            shareLinks.adopt(profileId, {
+                id: "own00004",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-02T00:00:00Z",
+                expiresAt: null,
+                publishedHash: "hash-v2",
+            });
 
             expect(store.isLinkStale(profileId, LOCAL_YAML)).toBe(false);
             shareLinks.forget(profileId);
@@ -701,7 +806,14 @@ todo:
             onTestFinished(() => {
                 vi.useRealTimers();
             });
-            shareLinks.adopt(profileId, { id: "own00002", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+            shareLinks.adopt(profileId, {
+                id: "own00002",
+                key: "k".repeat(22),
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+                expiresAt: null,
+            });
             await store.load();
             // Toasts are module state; an earlier test may have left this very prompt up.
             clearToastByKey("publish-pending");
@@ -711,7 +823,9 @@ todo:
 
             vi.advanceTimersByTime(12_000);
 
-            expect(toast.items.map(item => item.message)).not.toContain("行程有改動，分享連結還是舊版本");
+            expect(toast.items.map((item) => item.message)).not.toContain(
+                "行程有改動，分享連結還是舊版本",
+            );
             shareLinks.forget(profileId);
         });
 
@@ -720,7 +834,10 @@ todo:
             const ask = vi.fn(() => false);
             vi.stubGlobal("confirm", ask);
 
-            const outcome = await store.saveFromEditor(profileId, LOCAL_YAML.replace("  id: t-local\n", ""));
+            const outcome = await store.saveFromEditor(
+                profileId,
+                LOCAL_YAML.replace("  id: t-local\n", ""),
+            );
 
             expect(outcome.kind).toBe("aborted");
             expect(ask).toHaveBeenCalledTimes(1);
@@ -736,27 +853,47 @@ todo:
         });
 
         it("treats a pasted share link as a trip of its own and parks the current one", async () => {
-            vi.stubGlobal("location", { origin: "https://trip.hsin19.com", pathname: "/", search: "", hash: "" });
+            vi.stubGlobal("location", {
+                origin: "https://trip.hsin19.com",
+                pathname: "/",
+                search: "",
+                hash: "",
+            });
             const link = `https://trip.hsin19.com/#s=${await encodeShareToken(CLOUD_YAML)}`;
             const outcome = await store.saveFromEditor(profileId, link);
             expect(outcome.kind).toBe("landed");
             expect(appStorage.get(USER_YAML_KEY)).toContain("雲端行程");
-            expect(listProfiles().map(p => p.name)).toEqual(["本機行程"]);
+            expect(listProfiles().map((p) => p.name)).toEqual(["本機行程"]);
             expect(store.data?.trip.name).toBe("雲端行程");
         });
     });
 
     // Saving a draft written against what was replaced would quietly undo the change.
     describe("the YAML editor's draft", () => {
-        const undo = () => runToastAction([...toast.items].reverse().find(item => item.action?.label === "復原")!.id);
+        const undo = () =>
+            runToastAction(
+                [...toast.items].reverse().find((item) => item.action?.label === "復原")!.id,
+            );
         const renamed = LOCAL_YAML.replace("本機行程", "改過名的行程");
 
         it.each<[string, () => unknown]>([
             ["載入行程", () => store.load()],
-            ["切換行程", () => {
-                appStorage.set(PROFILES_KEY, JSON.stringify([{ id: "p-other", yaml: CLOUD_YAML, savedAt: "2026-01-01T00:00:00.000Z" }]));
-                return store.switchProfile("p-other");
-            }],
+            [
+                "切換行程",
+                () => {
+                    appStorage.set(
+                        PROFILES_KEY,
+                        JSON.stringify([
+                            {
+                                id: "p-other",
+                                yaml: CLOUD_YAML,
+                                savedAt: "2026-01-01T00:00:00.000Z",
+                            },
+                        ]),
+                    );
+                    return store.switchProfile("p-other");
+                },
+            ],
             ["編輯模式存檔", () => store.saveEditedTrip(validateYaml(renamed))],
             ["套用 AI 修改", () => store.applyAiEdit(renamed)],
         ])("%s 會丟掉草稿", async (_, change) => {
@@ -778,14 +915,17 @@ todo:
     });
 
     describe("applyAiEdit", () => {
-        const proposal = LOCAL_YAML.replace("本機行程", "AI 改過的行程").replace("  id: t-local\n", "");
+        const proposal = LOCAL_YAML.replace("本機行程", "AI 改過的行程").replace(
+            "  id: t-local\n",
+            "",
+        );
 
         it("keeps the trip's id, and 復原 puts back exactly the bytes it replaced", () => {
             expect(store.applyAiEdit(proposal)).toBe(true);
             expect(appStorage.get(USER_YAML_KEY)).toContain("id: t-local");
             expect(store.data?.trip.name).toBe("AI 改過的行程");
 
-            const undo = [...toast.items].reverse().find(item => item.action?.label === "復原");
+            const undo = [...toast.items].reverse().find((item) => item.action?.label === "復原");
             runToastAction(undo!.id);
 
             expect(appStorage.get(USER_YAML_KEY)).toBe(LOCAL_YAML);
@@ -796,7 +936,8 @@ todo:
             const storage = globalThis.localStorage;
             const setItem = storage.setItem.bind(storage);
             vi.spyOn(storage, "setItem").mockImplementation((key, value) => {
-                if (key === "showmeway_user_yaml") throw new DOMException("full", "QuotaExceededError");
+                if (key === "showmeway_user_yaml")
+                    throw new DOMException("full", "QuotaExceededError");
                 setItem(key, value);
             });
 
@@ -811,13 +952,16 @@ todo:
         // itinerary.local.yaml can be a trip:sync working copy of a trip already on this device.
         it("gives the new trip an identity of its own, whatever id the template carries", async () => {
             const template = LOCAL_YAML.replace("本機行程", "範本");
-            vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(template))));
+            vi.stubGlobal(
+                "fetch",
+                vi.fn(() => Promise.resolve(new Response(template))),
+            );
 
             await store.createProfile();
 
             expect(store.data?.trip.name).toBe("範本");
             expect(store.data?.trip.id).not.toBe("t-local");
-            expect(listProfiles().map(p => p.name)).toEqual(["本機行程"]);
+            expect(listProfiles().map((p) => p.name)).toEqual(["本機行程"]);
         });
     });
 
@@ -825,15 +969,23 @@ todo:
         // A write marks the trip's share link stale, so one on the way out would offer a link
         // update for a change nobody made.
         it("parks the outgoing trip as stored, without writing it again, when nothing on screen is unsaved", async () => {
-            appStorage.set(PROFILES_KEY, JSON.stringify([{ id: "p-other", yaml: CLOUD_YAML, savedAt: "2026-01-01T00:00:00.000Z" }]));
+            appStorage.set(
+                PROFILES_KEY,
+                JSON.stringify([
+                    { id: "p-other", yaml: CLOUD_YAML, savedAt: "2026-01-01T00:00:00.000Z" },
+                ]),
+            );
             const persist = vi.spyOn(store, "persist");
 
             await store.switchProfile("p-other");
 
             expect(persist).not.toHaveBeenCalled();
 
-            const parked = JSON.parse(appStorage.get(PROFILES_KEY) ?? "[]") as { id: string; yaml: string; }[];
-            expect(parked.find(p => p.id === profileId)?.yaml).toBe(LOCAL_YAML);
+            const parked = JSON.parse(appStorage.get(PROFILES_KEY) ?? "[]") as {
+                id: string;
+                yaml: string;
+            }[];
+            expect(parked.find((p) => p.id === profileId)?.yaml).toBe(LOCAL_YAML);
         });
     });
 
@@ -867,7 +1019,7 @@ todo:
             expect(outcome?.kind).toBe("landed");
             expect(ensureActiveProfileId()).not.toBe(profileId);
             expect(appStorage.get(USER_YAML_KEY)).toBe(LOCAL_YAML);
-            expect(listProfiles().map(p => p.name)).toEqual(["雲端行程"]);
+            expect(listProfiles().map((p) => p.name)).toEqual(["雲端行程"]);
             expect(gdriveSync.cloudFileId(profileId)).toBe("file-cloud");
             expect(gdriveSync.cloudFileId(ensureActiveProfileId())).toBeNull();
         });
@@ -894,7 +1046,13 @@ todo:
         // bundled template to the old trip's recipients, or compare it against the sender's.
         it("forgets the slot's share link and origin along with the trip", async () => {
             const link = { id: "abcd1234", key: "a".repeat(22) };
-            shareLinks.adopt(profileId, { ...link, editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+            shareLinks.adopt(profileId, {
+                ...link,
+                editToken: "tok",
+                createdAt: "2026-01-01T00:00:00Z",
+                updatedAt: "2026-01-01T00:00:00Z",
+                expiresAt: null,
+            });
             tripOrigins.markShared(profileId, link, LOCAL_YAML);
 
             expect(await store.resetToDefault(profileId)).toBe(true);
@@ -946,7 +1104,7 @@ days:
                     status: 200,
                     text: () => Promise.resolve(JSON.stringify({ payload: sealed.payload })),
                     json: () => Promise.resolve({ payload: sealed.payload }),
-                })
+                }),
             ),
         );
     }
@@ -996,9 +1154,13 @@ days:
         vi.stubGlobal(
             "fetch",
             vi.fn((url: string) => {
-                if (url.includes("itinerary")) return Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")));
-                return new Promise(resolve => {
-                    answer = () => resolve(new Response(JSON.stringify({ payload: sealed.payload })));
+                if (url.includes("itinerary"))
+                    return Promise.resolve(
+                        new Response(RECEIVED_YAML.replace("t-shared", "t-template")),
+                    );
+                return new Promise((resolve) => {
+                    answer = () =>
+                        resolve(new Response(JSON.stringify({ payload: sealed.payload })));
                 });
             }),
         );
@@ -1039,7 +1201,8 @@ days:
 
     describe("更新 on a notice raised before this device changed anything", () => {
         const openTripManagement = vi.fn();
-        const tapUpdate = () => runToastAction(toast.items.find(item => item.action?.label === "更新")!.id);
+        const tapUpdate = () =>
+            runToastAction(toast.items.find((item) => item.action?.label === "更新")!.id);
 
         beforeEach(async () => {
             openTripManagement.mockClear();
@@ -1060,7 +1223,10 @@ days:
         it.each<[string, () => unknown]>([
             ["an edit in the app", () => store.addChecklistItem("todo", "本機改的")],
             ["an AI edit", () => store.applyAiEdit(received.replace("抵達機場", "本機改的"))],
-            ["a save from the YAML editor", () => store.saveFromEditor(profileId, received.replace("抵達機場", "本機改的"))],
+            [
+                "a save from the YAML editor",
+                () => store.saveFromEditor(profileId, received.replace("抵達機場", "本機改的")),
+            ],
         ])("asks which copy to keep after %s", async (_, edit) => {
             await edit();
 
@@ -1113,7 +1279,9 @@ days:
 
         expect(outcome?.kind).toBe("landed");
         expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站");
-        expect(tripOrigins.takenHash(profileId)).toBe(yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))));
+        expect(tripOrigins.takenHash(profileId)).toBe(
+            yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))),
+        );
         expect(store.sharedUpdate).toBeNull();
         expect(listYamlBackups().length).toBe(1);
     });
@@ -1129,7 +1297,9 @@ days:
 
         expect(outcome.kind).toBe("landed");
         expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站");
-        expect(tripOrigins.takenHash(profileId)).toBe(yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))));
+        expect(tripOrigins.takenHash(profileId)).toBe(
+            yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))),
+        );
         expect(tripOrigins.linkFor(profileId)).toEqual({ id: "wxyz9876", key: LINK.key });
 
         await store.checkSharedTripForUpdates(() => {});
@@ -1142,7 +1312,10 @@ days:
         await store.checkSharedTripForUpdates(() => {});
         vi.stubGlobal("confirm", () => true);
 
-        await store.saveFromEditor(profileId, `#s=${await encodeShareToken(RECEIVED_YAML.replace("t-shared", "t-other"))}`);
+        await store.saveFromEditor(
+            profileId,
+            `#s=${await encodeShareToken(RECEIVED_YAML.replace("t-shared", "t-other"))}`,
+        );
 
         expect(store.sharedUpdate).toBeNull();
     });
@@ -1152,7 +1325,12 @@ days:
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
         expect(store.sharedUpdate).not.toBeNull();
-        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template")))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() =>
+                Promise.resolve(new Response(RECEIVED_YAML.replace("t-shared", "t-template"))),
+            ),
+        );
 
         await store.createProfile();
 
@@ -1164,7 +1342,16 @@ days:
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
         expect(store.sharedUpdate).not.toBeNull();
-        appStorage.set(PROFILES_KEY, JSON.stringify([{ id: "p-other", yaml: received.replace("t-shared", "t-other"), savedAt: "2026-01-01T00:00:00.000Z" }]));
+        appStorage.set(
+            PROFILES_KEY,
+            JSON.stringify([
+                {
+                    id: "p-other",
+                    yaml: received.replace("t-shared", "t-other"),
+                    savedAt: "2026-01-01T00:00:00.000Z",
+                },
+            ]),
+        );
 
         await store.switchProfile("p-other");
 
@@ -1176,7 +1363,11 @@ days:
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
         expect(store.sharedUpdateConflicts).toBe(false);
-        vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: received.replace("抵達機場", "另一台裝置改的"), commit: vi.fn() });
+        vi.spyOn(gdriveSync, "sync").mockResolvedValue({
+            action: "pulled",
+            yaml: received.replace("抵達機場", "另一台裝置改的"),
+            commit: vi.fn(),
+        });
 
         await store.syncWithCloud(profileId, received);
 
@@ -1189,7 +1380,14 @@ days:
         const PUBLISH_OFFER = "行程有改動，分享連結還是舊版本";
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
         tripOrigins.markShared(profileId, LINK, received);
-        shareLinks.adopt(profileId, { id: "own00001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+        shareLinks.adopt(profileId, {
+            id: "own00001",
+            key: "k".repeat(22),
+            editToken: "tok",
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+            expiresAt: null,
+        });
         onTestFinished(() => {
             vi.useRealTimers();
         });
@@ -1198,12 +1396,12 @@ days:
         vi.useFakeTimers();
         store.addChecklistItem("todo", "帶雨傘");
         vi.advanceTimersByTime(12_000);
-        expect(toast.items.map(item => item.message)).toContain(PUBLISH_OFFER);
+        expect(toast.items.map((item) => item.message)).toContain(PUBLISH_OFFER);
 
         await store.keepBothOverSharedUpdate();
 
         expect(store.data?.trip.name).toBe("朋友的行程（本機版）");
-        expect(toast.items.map(item => item.message)).not.toContain(PUBLISH_OFFER);
+        expect(toast.items.map((item) => item.message)).not.toContain(PUBLISH_OFFER);
         shareLinks.forget(profileId);
     });
 
@@ -1228,7 +1426,7 @@ days:
         const outcome = await store.keepBothOverSharedUpdate();
 
         expect(outcome?.kind).toBe("landed");
-        expect(listProfiles().map(p => p.name)).toEqual(["朋友的行程"]);
+        expect(listProfiles().map((p) => p.name)).toEqual(["朋友的行程"]);
         expect(appStorage.get(USER_YAML_KEY)).toContain("先去吃飯");
     });
 
@@ -1257,11 +1455,15 @@ days:
         expect(store.sharedUpdate).toBeNull();
         // Settled rather than suppressed: the sender's copy counts as taken, so a later
         // check of that same version finds nothing and only their next change asks again.
-        expect(tripOrigins.takenHash(profileId)).toBe(yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))));
+        expect(tripOrigins.takenHash(profileId)).toBe(
+            yamlFingerprint(serializeToYaml(validateYaml(sendersEdit))),
+        );
     });
 
     it("preserves local checklist ticks and event check-ins when taking an upstream update, without raising a conflict", async () => {
-        const withChecklist = serializeToYaml(validateYaml(`${RECEIVED_YAML}todo:\n  - text: 買網卡\npacking:\n  - text: 護照\n`));
+        const withChecklist = serializeToYaml(
+            validateYaml(`${RECEIVED_YAML}todo:\n  - text: 買網卡\npacking:\n  - text: 護照\n`),
+        );
         const sendersUpdate = withChecklist.replace("朋友的行程", "朋友的行程二版");
         await stubLinkPayload(sendersUpdate);
         appStorage.set(USER_YAML_KEY, withChecklist);
@@ -1303,7 +1505,14 @@ days:
 
     it("ignores and clears a self-referential origin matching this slot's own share link", async () => {
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
-        shareLinks.adopt(profileId, { id: LINK.id, key: LINK.key, editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+        shareLinks.adopt(profileId, {
+            id: LINK.id,
+            key: LINK.key,
+            editToken: "tok",
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+            expiresAt: null,
+        });
         tripOrigins.markShared(profileId, LINK, received);
 
         await store.checkSharedTripForUpdates(() => {});

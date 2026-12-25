@@ -13,7 +13,9 @@ export interface SchemaNode {
 export function findUnexpectedKeys(value: unknown, schema: SchemaNode, path = ""): string[] {
     const { items } = schema;
     if (Array.isArray(value)) {
-        return items ? value.flatMap((item, index) => findUnexpectedKeys(item, items, `${path}[${index}]`)) : [];
+        return items
+            ? value.flatMap((item, index) => findUnexpectedKeys(item, items, `${path}[${index}]`))
+            : [];
     }
     if (typeof value !== "object" || value === null) return [];
     const known = schema.properties ?? {};

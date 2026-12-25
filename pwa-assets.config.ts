@@ -17,14 +17,18 @@ export default defineConfig({
     // assets-generator 1.0.2 的檔名產生傳 dark: undefined、head link 卻把 dark
     // 正規化成 boolean，預設命名因此分歧（light- 前綴）造成 link 404；
     // 自訂 name 統一正規化成 boolean，讓檔名與 href 一致。
-    preset: combinePresetAndAppleSplashScreens({
-        transparent: { ...preset.transparent, ...fullBleed },
-        maskable: { ...preset.maskable, ...fullBleed },
-        apple: { ...preset.apple, ...fullBleed },
-    }, {
-        name: (landscape, size, dark) => defaultSplashScreenName(landscape, size, dark === true),
-        // 與 icon 底色相同，方形邊緣才會融進啟動畫面，只露出中間的路標。
-        resizeOptions: { background: "#0f172a" },
-    }),
+    preset: combinePresetAndAppleSplashScreens(
+        {
+            transparent: { ...preset.transparent, ...fullBleed },
+            maskable: { ...preset.maskable, ...fullBleed },
+            apple: { ...preset.apple, ...fullBleed },
+        },
+        {
+            name: (landscape, size, dark) =>
+                defaultSplashScreenName(landscape, size, dark === true),
+            // 與 icon 底色相同，方形邊緣才會融進啟動畫面，只露出中間的路標。
+            resizeOptions: { background: "#0f172a" },
+        },
+    ),
     images: ["public/icon.svg"],
 });

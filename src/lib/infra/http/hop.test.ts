@@ -1,16 +1,5 @@
-import {
-    afterEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
-import {
-    createHopBlob,
-    deleteHopBlob,
-    fetchHopBlob,
-    updateHopBlob,
-} from "./hop";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createHopBlob, deleteHopBlob, fetchHopBlob, updateHopBlob } from "./hop";
 
 function stubFetch(impl: (url: string, init?: RequestInit) => unknown) {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => Promise.resolve(impl(url, init)));
@@ -20,7 +9,12 @@ function stubFetch(impl: (url: string, init?: RequestInit) => unknown) {
 
 function jsonResponse(body: unknown, status = 200) {
     const text = JSON.stringify(body);
-    return { ok: status >= 200 && status < 300, status, text: () => Promise.resolve(text), json: () => Promise.resolve(body) };
+    return {
+        ok: status >= 200 && status < 300,
+        status,
+        text: () => Promise.resolve(text),
+        json: () => Promise.resolve(body),
+    };
 }
 
 afterEach(() => {
@@ -62,9 +56,16 @@ describe("createHopBlob", () => {
 
     it("passes a requested ttl through, and asks for none by default", async () => {
         vi.stubEnv("VITE_HOP_BASE_URL", "");
-        const fetchMock = stubFetch(() => jsonResponse({ id: "abcd1234", editToken: "tok", expiresAt: 123 }, 201));
-        expect(await createHopBlob("CIPHERTEXT", 31_536_000)).toMatchObject({ ok: true, expiresAt: 123 });
-        expect(fetchMock.mock.calls[0]![0]).toBe("https://hop.hsin19.com/api/v1/blobs?ttl=31536000");
+        const fetchMock = stubFetch(() =>
+            jsonResponse({ id: "abcd1234", editToken: "tok", expiresAt: 123 }, 201),
+        );
+        expect(await createHopBlob("CIPHERTEXT", 31_536_000)).toMatchObject({
+            ok: true,
+            expiresAt: 123,
+        });
+        expect(fetchMock.mock.calls[0]![0]).toBe(
+            "https://hop.hsin19.com/api/v1/blobs?ttl=31536000",
+        );
     });
 
     it("refuses an oversized payload locally instead of waiting for a 413", async () => {
@@ -87,7 +88,10 @@ describe("createHopBlob", () => {
         stubFetch(() => jsonResponse({ notAnId: true }, 201));
         expect(await createHopBlob("CIPHERTEXT")).toEqual({ ok: false });
 
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+        );
         expect(await createHopBlob("CIPHERTEXT")).toEqual({ ok: false });
     });
 });
@@ -128,10 +132,16 @@ describe("fetchHopBlob", () => {
     });
 
     it("calls an offline or aborted request retryable", async () => {
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+        );
         expect(await fetchHopBlob("abcd1234")).toEqual({ ok: false, reason: "network" });
 
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new DOMException("Aborted", "TimeoutError"))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new DOMException("Aborted", "TimeoutError"))),
+        );
         expect(await fetchHopBlob("abcd1234")).toEqual({ ok: false, reason: "network" });
     });
 
@@ -147,7 +157,11 @@ describe("fetchHopBlob", () => {
     // A misrouted deploy serving an HTML page with permissive CORS looks exactly like
     // this, and a refresh later may well work — so it must not cost the user the link.
     it("treats a malformed or payload-less body as retryable", async () => {
-        stubFetch(() => ({ ok: true, status: 200, text: () => Promise.resolve("<!doctype html>") }));
+        stubFetch(() => ({
+            ok: true,
+            status: 200,
+            text: () => Promise.resolve("<!doctype html>"),
+        }));
         expect(await fetchHopBlob("abcd1234")).toEqual({ ok: false, reason: "network" });
 
         stubFetch(() => jsonResponse({ id: "abcd1234" }));
@@ -160,7 +174,10 @@ describe("updateHopBlob", () => {
         vi.stubEnv("VITE_HOP_BASE_URL", "");
         const fetchMock = stubFetch(() => jsonResponse({ id: "abcd1234", expiresAt: 456 }));
 
-        expect(await updateHopBlob("abcd1234", "tok", "CIPHERTEXT2", 31_536_000)).toEqual({ ok: true, expiresAt: 456 });
+        expect(await updateHopBlob("abcd1234", "tok", "CIPHERTEXT2", 31_536_000)).toEqual({
+            ok: true,
+            expiresAt: 456,
+        });
 
         const [url, init] = fetchMock.mock.calls[0]!;
         expect(url).toBe("https://hop.hsin19.com/api/v1/blobs/abcd1234?ttl=31536000");
@@ -180,19 +197,34 @@ describe("updateHopBlob", () => {
         stubFetch(() => jsonResponse({ error: "x" }, 410));
         expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({ ok: false, reason: "gone" });
         stubFetch(() => jsonResponse({ error: "x" }, 401));
-        expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({ ok: false, reason: "unauthorized" });
+        expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({
+            ok: false,
+            reason: "unauthorized",
+        });
         for (const status of [403, 429, 500, 503]) {
             stubFetch(() => jsonResponse({ error: "x" }, status));
-            expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({ ok: false, reason: "network" });
+            expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({
+                ok: false,
+                reason: "network",
+            });
         }
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
-        expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({ ok: false, reason: "network" });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+        );
+        expect(await updateHopBlob("abcd1234", "tok", "C")).toEqual({
+            ok: false,
+            reason: "network",
+        });
     });
 
     it("refuses locally without a token or with an oversized payload", async () => {
         const fetchMock = stubFetch(() => jsonResponse({}));
         expect(await updateHopBlob("abcd1234", "", "C")).toEqual({ ok: false, reason: "network" });
-        expect(await updateHopBlob("abcd1234", "tok", "A".repeat(100_001))).toEqual({ ok: false, reason: "network" });
+        expect(await updateHopBlob("abcd1234", "tok", "A".repeat(100_001))).toEqual({
+            ok: false,
+            reason: "network",
+        });
         expect(fetchMock).not.toHaveBeenCalled();
     });
 });
@@ -214,7 +246,10 @@ describe("deleteHopBlob", () => {
         stubFetch(() => jsonResponse({ error: "x" }, 404));
         expect(await deleteHopBlob("abcd1234", "tok")).toEqual({ ok: false, reason: "gone" });
         stubFetch(() => jsonResponse({ error: "x" }, 401));
-        expect(await deleteHopBlob("abcd1234", "tok")).toEqual({ ok: false, reason: "unauthorized" });
+        expect(await deleteHopBlob("abcd1234", "tok")).toEqual({
+            ok: false,
+            reason: "unauthorized",
+        });
         stubFetch(() => jsonResponse({ error: "x" }, 500));
         expect(await deleteHopBlob("abcd1234", "tok")).toEqual({ ok: false, reason: "network" });
         expect(await deleteHopBlob("abcd1234", "")).toEqual({ ok: false, reason: "unauthorized" });

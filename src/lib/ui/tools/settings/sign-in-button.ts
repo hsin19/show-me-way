@@ -5,7 +5,11 @@ import { gdriveSync } from "$lib/stores/gdrive.svelte";
  * Shared so every way into sign-in says the same thing about why it cannot right now.
  * A failed load stays tappable: the tap is its retry.
  */
-export function signInButton(readyLabel: string): { label: string; disabled: boolean; busy: boolean; } {
+export function signInButton(readyLabel: string): {
+    label: string;
+    disabled: boolean;
+    busy: boolean;
+} {
     if (gdriveSync.isConnecting) return { label: "連線中…", disabled: true, busy: true };
     switch (gdriveSync.signInReadiness) {
         case "loading":

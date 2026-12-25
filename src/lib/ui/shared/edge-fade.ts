@@ -12,7 +12,7 @@ const FADE_PX = 40;
  * bookkeeping with no reactive inputs and every scrolling row should behave
  * identically.
  */
-export const edgeFade: Attachment<HTMLElement> = node => {
+export const edgeFade: Attachment<HTMLElement> = (node) => {
     const update = () => {
         // 1px slack: fractional scroll offsets never land exactly on the bounds.
         const max = node.scrollWidth - node.clientWidth;

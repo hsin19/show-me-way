@@ -4,13 +4,7 @@
 // report field), unlike the calendar math utils.ts keeps, which changes only
 // when a date bug is fixed.
 
-import {
-    daysBetweenIso,
-    formatDayDate,
-    parseLocalDate,
-    toLocalIsoDate,
-    tripDayOf,
-} from "./utils";
+import { daysBetweenIso, formatDayDate, parseLocalDate, toLocalIsoDate, tripDayOf } from "./utils";
 
 /**
  * What a timeline item says about when: `time` is free text written for people, and
@@ -95,7 +89,11 @@ export function formatEventTime(event: Timed, dayDate?: string): string {
         const mmdd = `${date.slice(5, 7)}/${date.slice(8, 10)}`;
         return clock ? `${mmdd} ${clock}` : mmdd;
     };
-    return [event.start, event.end].filter(value => value !== undefined).map(part).filter(Boolean).join(" – ");
+    return [event.start, event.end]
+        .filter((value) => value !== undefined)
+        .map(part)
+        .filter(Boolean)
+        .join(" – ");
 }
 
 /**
@@ -103,7 +101,11 @@ export function formatEventTime(event: Timed, dayDate?: string): string {
  * 01:40 the morning after reads 1540, as late as a "25:40" event.
  */
 function minutesIntoDay(dayDate: string, now: Date): number {
-    return daysBetweenIso(dayDate, toLocalIsoDate(now)) * 24 * 60 + now.getHours() * 60 + now.getMinutes();
+    return (
+        daysBetweenIso(dayDate, toLocalIsoDate(now)) * 24 * 60 +
+        now.getHours() * 60 +
+        now.getMinutes()
+    );
 }
 
 /**
@@ -178,7 +180,7 @@ export function formatEventMinutes(minutes: number): string {
  * not today or the day has nothing to announce.
  */
 export function getNextEventInfo(
-    events: ReadonlyArray<Timed & { title: string; status?: "done" | "skipped"; }>,
+    events: ReadonlyArray<Timed & { title: string; status?: "done" | "skipped" }>,
     dayDate: string,
     now: Date = new Date(),
 ): NextEventInfo | null {
@@ -216,9 +218,7 @@ function startClock(event: Timed, minutes: number): string {
 }
 
 export function formatNextEventLabel(info: NextEventInfo): string {
-    return info.kind === "upcoming"
-        ? `接下來 ${info.time} ${info.title}`
-        : `進行中：${info.title}`;
+    return info.kind === "upcoming" ? `接下來 ${info.time} ${info.title}` : `進行中：${info.title}`;
 }
 
 /**
@@ -229,7 +229,7 @@ export function formatNextEventLabel(info: NextEventInfo): string {
  * yet, or every event from the current one onward is resolved.
  */
 export function findScrollTargetEventIndex(
-    events: ReadonlyArray<Timed & { status?: "done" | "skipped"; }>,
+    events: ReadonlyArray<Timed & { status?: "done" | "skipped" }>,
     dayDate: string,
     now: Date = new Date(),
 ): number | null {
@@ -247,15 +247,12 @@ export function findScrollTargetEventIndex(
  * is what stops both from highlighting. Every 今晚住宿 answer in the app comes
  * from here so they cannot disagree.
  */
-export function isOvernightStay(
-    hotel: { start: string; end: string; },
-    date: string,
-): boolean {
+export function isOvernightStay(hotel: { start: string; end: string }, date: string): boolean {
     return date >= hotel.start.slice(0, 10) && date < hotel.end.slice(0, 10);
 }
 
 /** Is `date` this hotel's checkout day? Drives the auto-inserted 退房 node. */
-export function isCheckoutDay(hotel: { end: string; }, date: string): boolean {
+export function isCheckoutDay(hotel: { end: string }, date: string): boolean {
     return date === hotel.end.slice(0, 10);
 }
 
@@ -265,13 +262,15 @@ export function buildDayReport(
         day: number;
         date: string;
         title: string;
-        timeline: ReadonlyArray<Timed & { title: string; status?: "done" | "skipped"; }>;
+        timeline: ReadonlyArray<Timed & { title: string; status?: "done" | "skipped" }>;
     },
-    hotels: ReadonlyArray<{ title: string; address?: string; start: string; end: string; }>,
+    hotels: ReadonlyArray<{ title: string; address?: string; start: string; end: string }>,
     tripName: string,
 ): string {
-    const lines = [`【${tripName}】Day ${dayData.day}｜${formatDayDate(dayData.date)}｜${dayData.title}`];
-    const hotel = hotels.find(h => isOvernightStay(h, dayData.date));
+    const lines = [
+        `【${tripName}】Day ${dayData.day}｜${formatDayDate(dayData.date)}｜${dayData.title}`,
+    ];
+    const hotel = hotels.find((h) => isOvernightStay(h, dayData.date));
     if (hotel) {
         lines.push(`今晚住宿：${hotel.title}`);
         if (hotel.address) lines.push(`地址：${hotel.address}`);
@@ -286,7 +285,13 @@ export function buildDayReport(
             const line = `・${[formatEventTime(event, dayData.date), event.title].filter(Boolean).join(" ")}`;
             // Check-in marks are included: the point of the report is real progress,
             // not the plan.
-            lines.push(event.status === "done" ? `${line} ✓` : event.status === "skipped" ? `${line}（略過）` : line);
+            lines.push(
+                event.status === "done"
+                    ? `${line} ✓`
+                    : event.status === "skipped"
+                      ? `${line}（略過）`
+                      : line,
+            );
         }
     }
     return lines.join("\n");

@@ -5,11 +5,7 @@
 // own checklist or checking off stops does not diverge from the sender's link or lose
 // those ticks when taking an update.
 
-import {
-    serializeToYaml,
-    type TripData,
-    validateYaml,
-} from "./trip";
+import { serializeToYaml, type TripData, validateYaml } from "./trip";
 import { yamlFingerprint } from "./utils";
 
 /**
@@ -66,7 +62,10 @@ function carryChecklistProgress(local: TripData["todo"], incoming: TripData["tod
 
 type EventStatus = TripData["trip"]["hotels"][number]["status"];
 
-function carryEventStatus(local: { title: string; status?: EventStatus; }[], incoming: { title: string; status?: EventStatus; }[]): void {
+function carryEventStatus(
+    local: { title: string; status?: EventStatus }[],
+    incoming: { title: string; status?: EventStatus }[],
+): void {
     const queues = new Map<string, EventStatus[]>();
     for (const event of local) {
         const key = event.title.trim();
@@ -94,7 +93,7 @@ export function carryPersonalProgress(local: TripData, incoming: TripData): Trip
     carryChecklistProgress(local.todo, merged.todo);
     carryChecklistProgress(local.packing, merged.packing);
 
-    const localDays = new Map(local.days.map(day => [day.date, day]));
+    const localDays = new Map(local.days.map((day) => [day.date, day]));
     for (const day of merged.days) {
         const localDay = localDays.get(day.date);
         if (localDay) carryEventStatus(localDay.timeline, day.timeline);

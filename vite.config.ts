@@ -1,14 +1,11 @@
-import { svelte } from "@sveltejs/vite-plugin-svelte";
-import tailwindcss from "@tailwindcss/vite";
 import { execSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import path from "node:path";
-import {
-    fileURLToPath,
-    URL,
-} from "node:url";
+import { fileURLToPath, URL } from "node:url";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import tailwindcss from "@tailwindcss/vite";
 import type { Component } from "svelte";
 import type { render as renderToString } from "svelte/server";
 import { VitePWA } from "vite-plugin-pwa";
@@ -61,7 +58,8 @@ function reloadOnItineraryEdit(): Plugin {
                 } catch {
                     target = null;
                 }
-                if (file === localLink || file === bundled || file === target) server.ws.send({ type: "full-reload" });
+                if (file === localLink || file === bundled || file === target)
+                    server.ws.send({ type: "full-reload" });
             });
         },
     };
@@ -85,7 +83,8 @@ function renderPrivacyPage(): Plugin {
 
     function replaceOnce(html: string, from: RegExp | string, to: string): string {
         const next = html.replace(from, () => to);
-        if (next === html) throw new Error(`privacy-page: replacing ${String(from)} changed nothing`);
+        if (next === html)
+            throw new Error(`privacy-page: replacing ${String(from)} changed nothing`);
         return next;
     }
 
@@ -95,15 +94,21 @@ function renderPrivacyPage(): Plugin {
     async function privacyPage(server: ViteDevServer, shell: string): Promise<string> {
         // svelte/server through the same loader: a second copy of svelte's internals fails
         // on a context it never received.
-        const { default: Policy } = await server.ssrLoadModule(policyModule) as { default: Component; };
-        const { render } = await server.ssrLoadModule("svelte/server") as { render: typeof renderToString; };
+        const { default: Policy } = (await server.ssrLoadModule(policyModule)) as {
+            default: Component;
+        };
+        const { render } = (await server.ssrLoadModule("svelte/server")) as {
+            render: typeof renderToString;
+        };
         const { head, body } = render(Policy);
         const steps: [RegExp | string, string][] = [
             [/<title>[^<]*<\/title>/, ""],
             ["</head>", `${head}</head>`],
             ['<div id="app"></div>', `<div id="app">${body}</div>`],
         ];
-        return steps.reduce((page, [from, to]) => replaceOnce(page, from, to), shell).replace(/<meta name="theme-color"[^>]*>/g, "");
+        return steps
+            .reduce((page, [from, to]) => replaceOnce(page, from, to), shell)
+            .replace(/<meta name="theme-color"[^>]*>/g, "");
     }
 
     let resolved: ResolvedConfig;
@@ -119,12 +124,15 @@ function renderPrivacyPage(): Plugin {
             const component = path.join(server.config.root, policyModule);
             // The component lives only in the server's module graph, so HMR never tells the
             // page that the policy changed.
-            server.watcher.on("change", file => {
+            server.watcher.on("change", (file) => {
                 if (file === component) server.ws.send({ type: "full-reload" });
             });
             const respond = async (url: string, res: ServerResponse) => {
                 const source = await readFile(path.join(server.config.root, "index.html"), "utf8");
-                const shell = await server.transformIndexHtml(url, replaceOnce(source, '"/src/main.ts"', '"/src/styles.ts"'));
+                const shell = await server.transformIndexHtml(
+                    url,
+                    replaceOnce(source, '"/src/main.ts"', '"/src/styles.ts"'),
+                );
                 res.setHeader("Content-Type", "text/html");
                 res.end(await privacyPage(server, shell));
             };
@@ -135,7 +143,8 @@ function renderPrivacyPage(): Plugin {
         },
         async generateBundle(_options, bundle) {
             const shell = bundle["index.html"];
-            if (shell?.type !== "asset") throw new Error("privacy-page: index.html is not in the bundle");
+            if (shell?.type !== "asset")
+                throw new Error("privacy-page: index.html is not in the bundle");
             const server = await createServer({
                 root: resolved.root,
                 configFile: resolved.configFile,
@@ -149,8 +158,14 @@ function renderPrivacyPage(): Plugin {
                 logLevel: "silent",
             });
             try {
-                const source = typeof shell.source === "string" ? shell.source : new TextDecoder().decode(shell.source);
-                const html = await privacyPage(server, replaceOnce(source, /<script type="module"[^>]*><\/script>/, ""));
+                const source =
+                    typeof shell.source === "string"
+                        ? shell.source
+                        : new TextDecoder().decode(shell.source);
+                const html = await privacyPage(
+                    server,
+                    replaceOnce(source, /<script type="module"[^>]*><\/script>/, ""),
+                );
                 this.emitFile({ type: "asset", fileName: `${page}.html`, source: html });
             } finally {
                 await server.close();
@@ -245,7 +260,8 @@ export default defineConfig({
                     {
                         // Catches itinerary.local.yaml (excluded from precache
                         // above); precached YAML is served before this route.
-                        urlPattern: ({ sameOrigin, url }) => sameOrigin && /\.ya?ml$/i.test(url.pathname),
+                        urlPattern: ({ sameOrigin, url }) =>
+                            sameOrigin && /\.ya?ml$/i.test(url.pathname),
                         handler: "NetworkFirst",
                         options: {
                             cacheName: "itinerary-yaml",
@@ -259,7 +275,8 @@ export default defineConfig({
                         // precache (size) and get cached as they are used. Hashed
                         // filenames make CacheFirst safe; no maxEntries, because
                         // eviction would punch holes in offline rendering.
-                        urlPattern: ({ sameOrigin, url }) => sameOrigin && /\.woff2?$/i.test(url.pathname),
+                        urlPattern: ({ sameOrigin, url }) =>
+                            sameOrigin && /\.woff2?$/i.test(url.pathname),
                         handler: "CacheFirst",
                         options: {
                             cacheName: "app-fonts",
@@ -279,13 +296,20 @@ export default defineConfig({
     ],
     // Both have a writer of their own: `schema:check` compares the schema with what the generator
     // writes, and a trip keeps the form a save gives it.
-    fmt: { ...fmt, svelte: true, ignorePatterns: ["schema/showmeway-schema.json", "public/itinerary*.yaml"] },
+    fmt: {
+        ...fmt,
+        svelte: true,
+        ignorePatterns: ["schema/showmeway-schema.json", "public/itinerary*.yaml"],
+    },
     // ESLint lints, because Oxlint cannot read a component's template.
     check: { lint: false },
     // The pre-commit hook (.vite-hooks/pre-commit). Every file matches one of the last two globs, never
     // both: globs run side by side, and two commands writing one file at once lose each other's changes.
     staged: {
-        "src/lib/domain/trip-schema.ts": ["pnpm run schema:gen", "git add schema/showmeway-schema.json"],
+        "src/lib/domain/trip-schema.ts": [
+            "pnpm run schema:gen",
+            "git add schema/showmeway-schema.json",
+        ],
         "*.{js,ts,svelte}": ["eslint --fix", "vp fmt"],
         "!(*.{js,ts,svelte})": "vp fmt --no-error-on-unmatched-pattern",
     },

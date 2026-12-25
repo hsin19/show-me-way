@@ -1,18 +1,6 @@
-import {
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
-import {
-    expect,
-    onTestFinished,
-    test,
-    vi,
-} from "vite-plus/test";
-import {
-    type AppPage,
-    createPage,
-} from "./harness";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
+import { type AppPage, createPage } from "./harness";
 
 // 住宿和事件是同一種卡：住宿要排進總覽的住宿清單，也要變成每晚的「回飯店休息」與退房日的
 // 「退房」；只寫 start / end 的事件要自己組出時間。住宿刻意用舊欄位名 (name / checkIn /
@@ -93,7 +81,9 @@ test("只寫 start / end 的事件自己組時間；放大卡只有帶地址時�
     // 跨到隔天的結束時間像機票一樣標 +1。
     expect(within(cardOf("紅眼班機")).getByText("23:30 – 06:10 +1")).toBeTruthy();
 
-    await user.click(within(cardOf("回飯店休息")).getByRole("button", { name: "放大顯示地址給司機看" }));
+    await user.click(
+        within(cardOf("回飯店休息")).getByRole("button", { name: "放大顯示地址給司機看" }),
+    );
     const driverCard = await screen.findByRole("dialog");
     within(driverCard).getByText(/運転手さん、ここまでお願いします/);
     within(driverCard).getByText("東京都新宿區西新宿 1-1-1");

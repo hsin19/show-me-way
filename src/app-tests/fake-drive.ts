@@ -47,7 +47,7 @@ export interface FakeDrive {
     read: (id: string) => string | undefined;
     list: () => FakeFile[];
     /** 每個端點被打了幾次：上傳、下載用來驗「按下去之前什麼都沒送」，清單用來確定開啟時那一輪已經問過 */
-    counts: () => { uploads: number; downloads: number; listings: number; };
+    counts: () => { uploads: number; downloads: number; listings: number };
     /** 檔案上被寫進去的 appProperties —— 分享連結是 metadata，不在內容裡 */
     props: (id: string) => Record<string, string>;
     /** ShowMeWay 底下的行程資料夾，包括替預先放好的檔案建的 */
@@ -67,24 +67,34 @@ export function md5Of(content: string): string {
 }
 
 function json(body: unknown, status = 200): Response {
-    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
 }
 
 /** 在 `page` 上接手 googleapis.com。要在 `goto` 之前裝：app 一開啟就會列清單。 */
 export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeDrive {
     const folders = new Map<string, FakeFolder>();
     // app 只讀行程資料夾裡的 YAML，所以預先放好的檔案也要在一個裡面，跟真的 Drive 一樣。
-    const files = new Map(initial.map(f => {
-        if (f.parents) return [f.id, { ...f }];
-        const folder = { id: `folder-of-${f.id}`, name: f.name.replace(/\.yaml$/, ""), parents: [FAKE_FOLDER_ID], tripId: f.tripId };
-        folders.set(folder.id, folder);
-        return [f.id, { ...f, parents: [folder.id] }];
-    }));
+    const files = new Map(
+        initial.map((f) => {
+            if (f.parents) return [f.id, { ...f }];
+            const folder = {
+                id: `folder-of-${f.id}`,
+                name: f.name.replace(/\.yaml$/, ""),
+                parents: [FAKE_FOLDER_ID],
+                tripId: f.tripId,
+            };
+            folders.set(folder.id, folder);
+            return [f.id, { ...f, parents: [folder.id] }];
+        }),
+    );
     let nextId = 1;
     let uploads = 0;
     const attachments: FakeAttachment[] = [];
     // 分段上傳：POST 開一個工作拿到上傳位址，再 PUT 內容到那個位址
-    const sessions = new Map<string, { name: string; parents: string[]; }>();
+    const sessions = new Map<string, { name: string; parents: string[] }>();
     let downloads = 0;
     let listings = 0;
 
@@ -119,13 +129,22 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
     const parseMultipart = (body: string, boundary: string) => {
         const parts = body.split(`--${boundary}`);
         const head = parts[1]!;
-        const metadata = JSON.parse(head.slice(head.indexOf("{"), head.lastIndexOf("}") + 1)) as { name?: string; parents?: string[]; appProperties?: Record<string, string | null>; };
+        const metadata = JSON.parse(head.slice(head.indexOf("{"), head.lastIndexOf("}") + 1)) as {
+            name?: string;
+            parents?: string[];
+            appProperties?: Record<string, string | null>;
+        };
         const media = parts[2]!;
         const content = media.slice(media.indexOf("\r\n\r\n") + 4).replace(/\r\n$/, "");
-        return { name: metadata.name ?? "未命名行程.yaml", parents: metadata.parents, content, appProperties: metadata.appProperties };
+        return {
+            name: metadata.name ?? "未命名行程.yaml",
+            parents: metadata.parents,
+            content,
+            appProperties: metadata.appProperties,
+        };
     };
 
-    page.route("https://www.googleapis.com/", async request => {
+    page.route("https://www.googleapis.com/", async (request) => {
         const url = new URL(request.url);
         const method = request.method;
 
@@ -133,15 +152,27 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
             return json({ email: "tester@example.com", name: "測試者" });
         }
 
-        if (url.pathname.startsWith("/upload/drive/v3/files") && url.searchParams.get("uploadType") === "resumable") {
-            const body = JSON.parse(await request.text()) as { name: string; parents?: string[]; };
+        if (
+            url.pathname.startsWith("/upload/drive/v3/files") &&
+            url.searchParams.get("uploadType") === "resumable"
+        ) {
+            const body = JSON.parse(await request.text()) as { name: string; parents?: string[] };
             const session = `session-${nextId++}`;
             sessions.set(session, { name: body.name, parents: body.parents ?? [] });
-            return new Response(null, { status: 200, headers: { Location: `https://www.googleapis.com/upload/drive/v3/files?upload_id=${session}` } });
+            return new Response(null, {
+                status: 200,
+                headers: {
+                    Location: `https://www.googleapis.com/upload/drive/v3/files?upload_id=${session}`,
+                },
+            });
         }
         const session = sessions.get(url.searchParams.get("upload_id") ?? "");
         if (session && method === "PUT") {
-            const attachment = { id: `attachment-${nextId++}`, ...session, size: (await request.arrayBuffer()).byteLength };
+            const attachment = {
+                id: `attachment-${nextId++}`,
+                ...session,
+                size: (await request.arrayBuffer()).byteLength,
+            };
             attachments.push(attachment);
             return json({ id: attachment.id });
         }
@@ -149,7 +180,10 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
         if (url.pathname.startsWith("/upload/drive/v3/files")) {
             uploads++;
             const boundary = (request.headers.get("content-type") ?? "").split("boundary=")[1]!;
-            const { name, parents, content, appProperties } = parseMultipart(await request.text(), boundary);
+            const { name, parents, content, appProperties } = parseMultipart(
+                await request.text(),
+                boundary,
+            );
             const id = method === "PATCH" ? url.pathname.split("/").pop()! : `file-new-${nextId++}`;
             files.set(id, { ...files.get(id), id, name, content, ...(parents ? { parents } : {}) });
             mergeProps(files.get(id)!, appProperties);
@@ -159,34 +193,60 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
         // 行程 YAML、ShowMeWay 底下的資料夾、某趟行程的資料夾、ShowMeWay 本身，四種搜尋共用 files?q=。
         if (url.pathname === "/drive/v3/files" && url.searchParams.has("q")) {
             const q = url.searchParams.get("q")!;
-            const parents = [...q.matchAll(/'([^']+)' in parents/g)].map(m => m[1]!);
+            const parents = [...q.matchAll(/'([^']+)' in parents/g)].map((m) => m[1]!);
             if (q.includes("mimeType = 'text/yaml'")) {
                 listings++;
-                const mimeTypes = [...q.matchAll(/mimeType = '([^']+)'/g)].map(m => m[1]!);
-                return json({ files: [...files.values()].filter(f => !f.trashed && f.parents?.some(p => parents.includes(p)) && mimeTypes.includes(f.mimeType ?? "text/yaml")).map(meta) });
+                const mimeTypes = [...q.matchAll(/mimeType = '([^']+)'/g)].map((m) => m[1]!);
+                return json({
+                    files: [...files.values()]
+                        .filter(
+                            (f) =>
+                                !f.trashed &&
+                                f.parents?.some((p) => parents.includes(p)) &&
+                                mimeTypes.includes(f.mimeType ?? "text/yaml"),
+                        )
+                        .map(meta),
+                });
             }
             if (parents.length > 0) {
-                return json({ files: [...folders.values()].filter(f => f.parents.some(p => parents.includes(p))).map(f => ({ id: f.id })) });
+                return json({
+                    files: [...folders.values()]
+                        .filter((f) => f.parents.some((p) => parents.includes(p)))
+                        .map((f) => ({ id: f.id })),
+                });
             }
             const tripId = /key='showmewayTripId' and value='([^']*)'/.exec(q)?.[1];
             if (tripId !== undefined) {
-                return json({ files: [...folders.values()].filter(f => f.tripId === tripId).map(f => ({ id: f.id })) });
+                return json({
+                    files: [...folders.values()]
+                        .filter((f) => f.tripId === tripId)
+                        .map((f) => ({ id: f.id })),
+                });
             }
             return json({ files: [{ id: FAKE_FOLDER_ID, name: "ShowMeWay" }] });
         }
 
         if (url.pathname === "/drive/v3/files" && method === "POST") {
-            const body = JSON.parse(await request.text()) as { name: string; parents?: string[]; appProperties?: { showmewayTripId?: string; }; };
+            const body = JSON.parse(await request.text()) as {
+                name: string;
+                parents?: string[];
+                appProperties?: { showmewayTripId?: string };
+            };
             if (!body.appProperties?.showmewayTripId) return json({ id: FAKE_FOLDER_ID });
-            const folder = { id: `folder-trip-${nextId++}`, name: body.name, parents: body.parents ?? [], tripId: body.appProperties.showmewayTripId };
+            const folder = {
+                id: `folder-trip-${nextId++}`,
+                name: body.name,
+                parents: body.parents ?? [],
+                tripId: body.appProperties.showmewayTripId,
+            };
             folders.set(folder.id, folder);
             return json({ id: folder.id });
         }
 
         const fileId = url.pathname.replace("/drive/v3/files/", "");
-        const attachment = attachments.find(a => a.id === fileId);
+        const attachment = attachments.find((a) => a.id === fileId);
         if (attachment && method === "PATCH") {
-            const body = JSON.parse((await request.text()) || "{}") as { trashed?: boolean; };
+            const body = JSON.parse((await request.text()) || "{}") as { trashed?: boolean };
             if (body.trashed) attachment.trashed = true;
             return json({ id: attachment.id });
         }
@@ -198,7 +258,10 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
         }
         // metadata-only PATCH：分享連結的寫入、丟進垃圾桶，都不該動到內容，也不該重算 contentHash
         if (method === "PATCH") {
-            const body = JSON.parse((await request.text()) || "{}") as { appProperties?: Record<string, string | null>; trashed?: boolean; };
+            const body = JSON.parse((await request.text()) || "{}") as {
+                appProperties?: Record<string, string | null>;
+                trashed?: boolean;
+            };
             mergeProps(file, body.appProperties);
             if (body.trashed) file.trashed = true;
         }
@@ -210,10 +273,10 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
             const f = files.get(id);
             if (f) f.content = content;
         },
-        read: id => files.get(id)?.content,
+        read: (id) => files.get(id)?.content,
         list: () => [...files.values()],
         counts: () => ({ uploads, downloads, listings }),
-        props: id => files.get(id)?.props ?? {},
+        props: (id) => files.get(id)?.props ?? {},
         folders: () => [...folders.values()],
         attachments: () => [...attachments],
     };

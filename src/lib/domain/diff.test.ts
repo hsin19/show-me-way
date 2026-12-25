@@ -1,12 +1,5 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    diffLines,
-    diffStats,
-} from "./diff";
+import { describe, expect, it } from "vite-plus/test";
+import { diffLines, diffStats } from "./diff";
 
 describe("diffLines", () => {
     it("marks every line equal for identical text", () => {

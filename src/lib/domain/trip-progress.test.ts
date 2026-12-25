@@ -1,12 +1,5 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    serializeToYaml,
-    validateYaml,
-} from "./trip";
+import { describe, expect, it } from "vite-plus/test";
+import { serializeToYaml, validateYaml } from "./trip";
 import {
     carryPersonalProgress,
     serializeSharedYaml,

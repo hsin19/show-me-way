@@ -41,13 +41,13 @@ export function createModelPicker(getKey: () => string | null) {
         error = null;
         let cancelled = false;
         listGeminiModels(key)
-            .then(models => {
+            .then((models) => {
                 if (cancelled) return;
                 list = models;
                 // Re-pick when the user has no stored preference, or when the
                 // stored one is not among the models this key can actually use.
                 const hasStoredPreference = loadGeminiModel() !== null;
-                if (!hasStoredPreference || !models.some(m => m.id === selected)) {
+                if (!hasStoredPreference || !models.some((m) => m.id === selected)) {
                     const fallback = pickDefaultModel(models);
                     if (fallback) {
                         selected = fallback;

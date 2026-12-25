@@ -3,10 +3,7 @@ import {
     describeEdits,
     type ItineraryEdit,
 } from "$lib/domain/itinerary-edits";
-import {
-    type ChatMessage,
-    sendChatMessage,
-} from "$lib/infra/http/gemini";
+import { type ChatMessage, sendChatMessage } from "$lib/infra/http/gemini";
 
 // The AI tab's conversation. A module singleton rather than the panel's own state, so
 // leaving the tab and coming back finds the thread as it was — a reply that landed in
@@ -48,10 +45,13 @@ function replayed(message: UiMessage): ChatMessage {
         note = message.editApplied
             ? `${proposed}使用者已套用，目前的行程資料已包含這些變更。`
             : message.applyError
-            ? `${proposed}使用者要套用時失敗：${message.applyError}`
-            : `${proposed}使用者還沒有套用，目前的行程資料沒有這些變更。`;
+              ? `${proposed}使用者要套用時失敗：${message.applyError}`
+              : `${proposed}使用者還沒有套用，目前的行程資料沒有這些變更。`;
     }
-    return { role: message.role, content: note ? `${message.content}\n\n（App 紀錄：${note}）` : message.content };
+    return {
+        role: message.role,
+        content: note ? `${message.content}\n\n（App 紀錄：${note}）` : message.content,
+    };
 }
 
 class AiChat {
@@ -111,12 +111,20 @@ class AiChat {
         this.inFlight = controller;
 
         try {
-            const turn = await sendChatMessage(apiKey, model, history.map(replayed), prompt, baseYaml, {
-                signal: controller.signal,
-                onBusyRetry: (attempt, of) => {
-                    if (generation === this.generation) this.status = `模型忙碌中，正在重試（${attempt}/${of}）`;
+            const turn = await sendChatMessage(
+                apiKey,
+                model,
+                history.map(replayed),
+                prompt,
+                baseYaml,
+                {
+                    signal: controller.signal,
+                    onBusyRetry: (attempt, of) => {
+                        if (generation === this.generation)
+                            this.status = `模型忙碌中，正在重試（${attempt}/${of}）`;
+                    },
                 },
-            });
+            );
             if (generation !== this.generation) return;
             const next: UiMessage = { role: "model", content: turn.text };
             if (turn.edits) {
@@ -140,7 +148,11 @@ class AiChat {
             this.messages = history;
             this.input = prompt;
             // A stop the user asked for is not an error to show them.
-            this.errorText = controller.signal.aborted ? null : err instanceof Error ? err.message : "發生未知錯誤，請再試一次。";
+            this.errorText = controller.signal.aborted
+                ? null
+                : err instanceof Error
+                  ? err.message
+                  : "發生未知錯誤，請再試一次。";
         } finally {
             if (generation === this.generation) {
                 this.isSending = false;

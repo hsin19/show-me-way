@@ -1,30 +1,11 @@
 import { yamlFingerprint } from "$lib/domain/utils";
 import type { TripSyncRecord } from "$lib/infra/http/gdrive";
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
+import { screen, waitFor, within } from "@testing-library/dom";
 import type { UserEvent } from "@testing-library/user-event";
-import {
-    expect,
-    onTestFinished,
-    test,
-    vi,
-} from "vite-plus/test";
-import {
-    type FakeFile,
-    installFakeDrive,
-    md5Of,
-} from "./fake-drive";
-import {
-    type AppPage,
-    createPage,
-    firstDayChip,
-    navTab,
-    openTripManagement,
-} from "./harness";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
+import { type FakeFile, installFakeDrive, md5Of } from "./fake-drive";
+import { type AppPage, createPage, firstDayChip, navTab, openTripManagement } from "./harness";
 
 // Google Drive 同步。所有 googleapis.com 端點都由 ./fake-drive.ts 的有狀態假 Drive 接手，
 // 所以 push → pull → conflict 是真的往返一輪，而不是每個呼叫各回一份罐頭。
@@ -45,9 +26,18 @@ function yamlNamed(name: string): string {
 }
 
 /** 這趟行程在雲端的那一份，跟本機一字不差。 */
-const CLOUD_COPY: FakeFile = { id: CLOUD_FILE_ID, name: "測試行程.yaml", content: FIXTURE_YAML, tripId: "t-fixture" };
+const CLOUD_COPY: FakeFile = {
+    id: CLOUD_FILE_ID,
+    name: "測試行程.yaml",
+    content: FIXTURE_YAML,
+    tripId: "t-fixture",
+};
 /** 上次同步時雙方一致（`localHash` 用真的指紋，才算「本機沒變」）。 */
-const IN_SYNC: TripSyncRecord = { fileId: CLOUD_FILE_ID, remoteMd5: md5Of(FIXTURE_YAML), localHash: yamlFingerprint(FIXTURE_YAML) };
+const IN_SYNC: TripSyncRecord = {
+    fileId: CLOUD_FILE_ID,
+    remoteMd5: md5Of(FIXTURE_YAML),
+    localHash: yamlFingerprint(FIXTURE_YAML),
+};
 /** localHash 是舊的 → 本機也算動過，按鈕一開始就是「上傳」而不是「同步」。 */
 const LOCALLY_EDITED: TripSyncRecord = { ...IN_SYNC, localHash: "stale-fingerprint" };
 
@@ -55,11 +45,21 @@ const LOCALLY_EDITED: TripSyncRecord = { ...IN_SYNC, localHash: "stale-fingerpri
  * 以「已連線」狀態開場，在 `createPage` 之後、`goto` 之前呼叫。塞的是 token 快取而不是假的
  * window.google，所以 GIS 完全不介入；有 `record` 時代表這個行程已經綁好雲端檔。
  */
-function seedConnected(options: { expiredToken?: boolean; record?: TripSyncRecord; } = {}): void {
+function seedConnected(options: { expiredToken?: boolean; record?: TripSyncRecord } = {}): void {
     const storage = window.localStorage;
-    storage.setItem("showmeway_gdrive_user", JSON.stringify({ email: "tester@example.com", name: "測試者" }));
-    storage.setItem("showmeway_gdrive_token", JSON.stringify({ token: "app-test-token", expiresAt: Date.now() + (options.expiredToken ? -3600_000 : 3600_000) }));
-    if (options.record) storage.setItem("showmeway_gdrive_trips", JSON.stringify({ [PROFILE_ID]: options.record }));
+    storage.setItem(
+        "showmeway_gdrive_user",
+        JSON.stringify({ email: "tester@example.com", name: "測試者" }),
+    );
+    storage.setItem(
+        "showmeway_gdrive_token",
+        JSON.stringify({
+            token: "app-test-token",
+            expiresAt: Date.now() + (options.expiredToken ? -3600_000 : 3600_000),
+        }),
+    );
+    if (options.record)
+        storage.setItem("showmeway_gdrive_trips", JSON.stringify({ [PROFILE_ID]: options.record }));
     storage.setItem("showmeway_active_profile", PROFILE_ID);
 }
 
@@ -76,13 +76,19 @@ const GIS_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
  * `popupClosed` 重現 GIS 的 `popup_closed`：`before-token` 是 iOS 上看到的競態，視窗先被
  * 判定關閉、token 稍後照樣送到；`instead-of-token` 是使用者真的把視窗關掉。
  */
-function installGisStub(options: { popupClosed?: "before-token" | "instead-of-token"; } = {}): { popups: () => number; sdkRequested: () => boolean; } {
+function installGisStub(options: { popupClosed?: "before-token" | "instead-of-token" } = {}): {
+    popups: () => number;
+    sdkRequested: () => boolean;
+} {
     let popups = 0;
     let sdkRequested = false;
     const google = {
         accounts: {
             oauth2: {
-                initTokenClient: (config: { callback: (resp: object) => void; error_callback?: (err: unknown) => void; }) => ({
+                initTokenClient: (config: {
+                    callback: (resp: object) => void;
+                    error_callback?: (err: unknown) => void;
+                }) => ({
                     requestAccessToken: () => {
                         popups++;
                         const grant = () =>
@@ -95,7 +101,11 @@ function installGisStub(options: { popupClosed?: "before-token" | "instead-of-to
                             grant();
                             return;
                         }
-                        config.error_callback?.(Object.assign(new Error("Popup window closed"), { type: "popup_closed" }));
+                        config.error_callback?.(
+                            Object.assign(new Error("Popup window closed"), {
+                                type: "popup_closed",
+                            }),
+                        );
                         if (options.popupClosed === "before-token") setTimeout(grant, 50);
                     },
                 }),
@@ -104,16 +114,19 @@ function installGisStub(options: { popupClosed?: "before-token" | "instead-of-to
     };
     const head = document.head;
     const append = head.appendChild.bind(head);
-    const served = vi.spyOn(head, "appendChild").mockImplementation(<T extends Node>(node: T): T => {
-        if (!(node instanceof HTMLScriptElement) || node.src !== GIS_SCRIPT_SRC) return append(node);
-        sdkRequested = true;
-        // A download takes a moment, and the button says 準備 Google 登入… for that long.
-        setTimeout(() => {
-            Object.defineProperty(window, "google", { configurable: true, value: google });
-            node.dispatchEvent(new Event("load"));
-        }, 50);
-        return node;
-    });
+    const served = vi
+        .spyOn(head, "appendChild")
+        .mockImplementation(<T extends Node>(node: T): T => {
+            if (!(node instanceof HTMLScriptElement) || node.src !== GIS_SCRIPT_SRC)
+                return append(node);
+            sdkRequested = true;
+            // A download takes a moment, and the button says 準備 Google 登入… for that long.
+            setTimeout(() => {
+                Object.defineProperty(window, "google", { configurable: true, value: google });
+                node.dispatchEvent(new Event("load"));
+            }, 50);
+            return node;
+        });
     // 同一個檔案的測試共用一個 window：不收掉的話，下一條還沒按就已經有 GIS。
     onTestFinished(() => {
         served.mockRestore();
@@ -139,7 +152,7 @@ async function setChecked(user: UserEvent, box: HTMLInputElement, checked: boole
  * await 才決定的，錨點一出現就查會搶在它前面而白白通過。
  */
 function settle(): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, 0));
+    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const expander = () => screen.getByRole("button", { name: /目前行程/ });
@@ -166,7 +179,9 @@ test("連線 Google：走完 GIS 流程並把行程建立成雲端檔", async ()
     screen.getByText("測試者 (tester@example.com)");
 
     await openTripManagement(user);
-    await user.click(await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }));
+    await user.click(
+        await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }),
+    );
     await screen.findByText(/已建立雲端備份/);
 
     expect(drive.list()).toHaveLength(1);
@@ -174,7 +189,11 @@ test("連線 Google：走完 GIS 流程並把行程建立成雲端檔", async ()
     // 放在這趟行程自己的資料夾裡，資料夾用出發年月開頭，靠 trip.id 認。
     expect(drive.folders()).toHaveLength(1);
     const [folder] = drive.folders();
-    expect(folder).toMatchObject({ name: "209901 測試行程", parents: ["folder-showmeway"], tripId: "t-fixture" });
+    expect(folder).toMatchObject({
+        name: "209901 測試行程",
+        parents: ["folder-showmeway"],
+        tripId: "t-fixture",
+    });
     expect(drive.list()[0]?.parents).toEqual([folder?.id]);
     // 只有連線那一下彈過視窗：上傳用的是連線時拿到、存起來的 token。
     expect(gis.popups()).toBe(1);
@@ -195,7 +214,9 @@ test("空的行程上傳：先存成這趟行程再傳，雲端檔帶著 trip.id
     await openTripManagement(user);
     // 範本是非同步抓進編輯器的；還沒抓到之前，編輯器裡沒有東西可以存。
     await waitFor(() => expect(yamlEditor().value).toMatch(/trip:/));
-    await user.click(await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }));
+    await user.click(
+        await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }),
+    );
     await screen.findByText(/已建立雲端備份/);
 
     expect(drive.list()).toHaveLength(1);
@@ -231,7 +252,9 @@ test("按一下同步：雲端較新時先給下載按鈕，再按一次才真�
     const { user } = page;
 
     await openTripManagement(user);
-    const syncButton = await screen.findByRole("button", { name: "同步行程 (比對本地與雲端內容差異)" });
+    const syncButton = await screen.findByRole("button", {
+        name: "同步行程 (比對本地與雲端內容差異)",
+    });
     // 行程管理打開、清單也抓過之後雲端才動：按鈕還不知道，只能靠這一下去問。
     drive.write(CLOUD_FILE_ID, cloudYaml);
     await user.click(syncButton);
@@ -295,7 +318,9 @@ test("按一下上傳：本機與雲端都改過時停下來問，且兩側都�
     const { user } = page;
 
     await openTripManagement(user);
-    const uploadButton = await screen.findByRole("button", { name: "上傳本機異動到 Google Drive (覆蓋雲端版本)" });
+    const uploadButton = await screen.findByRole("button", {
+        name: "上傳本機異動到 Google Drive (覆蓋雲端版本)",
+    });
     // 清單抓過之後雲端才動，所以按鈕還是上傳；按下去才發現兩邊都改過。
     drive.write(CLOUD_FILE_ID, yamlNamed("雲端版行程"));
     await user.click(uploadButton);
@@ -323,7 +348,9 @@ test("衝突時選擇保留本機：雲端內容被本機取代", async () => {
     // 背景清單已經看出兩邊都改過：行程管理一打開就是衝突，不會先給一個按了才說衝突的上傳鈕。
     await openTripManagement(user);
     await screen.findByRole("alertdialog", { name: /都改過/ });
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "請先在上方解決雲端衝突" }).disabled).toBe(true);
+    expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "請先在上方解決雲端衝突" }).disabled,
+    ).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "保留本機版本" }));
     await user.click(screen.getByRole("button", { name: "覆蓋雲端" }));
@@ -357,17 +384,25 @@ test("衝突時兩份都留：雲端版成為這趟行程，本機版另存成�
 
     // 兩趟行程的身分必須分開，否則會搶同一個雲端檔案。
     const idOf = (yaml: string | null) => yaml?.match(/^\s+id:\s*(\S+)/m)?.[1] ?? null;
-    const parked = JSON.parse(window.localStorage.getItem("showmeway_profiles") ?? "[]") as { yaml: string; }[];
+    const parked = JSON.parse(window.localStorage.getItem("showmeway_profiles") ?? "[]") as {
+        yaml: string;
+    }[];
     const active = idOf(window.localStorage.getItem("showmeway_user_yaml"));
     // 綁定留在原本那個 slot，所以雲端版保住 t-fixture；本機版是新的一趟。
-    expect(parked.map(p => idOf(p.yaml))).toEqual(["t-fixture"]);
+    expect(parked.map((p) => idOf(p.yaml))).toEqual(["t-fixture"]);
     expect(active).toBeTruthy();
     expect(active).not.toBe("t-fixture");
 });
 
 test("雲端行程清單：載入為新行程，原行程仍可切回；刪除後該列消失", async () => {
     const page = createPage();
-    installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行").replace("id: t-fixture", "id: t-other") }]);
+    installFakeDrive(page, [
+        {
+            id: CLOUD_FILE_ID,
+            name: "另一趟旅行",
+            content: yamlNamed("另一趟旅行").replace("id: t-fixture", "id: t-other"),
+        },
+    ]);
     seedConnected();
     await gotoLoaded(page);
     const { user } = page;
@@ -393,7 +428,14 @@ test("雲端行程清單：載入為新行程，原行程仍可切回；刪除�
 
 test("雲端行程清單：別的工具寫過、標成 text/x-yaml 的行程照樣列出來", async () => {
     const page = createPage();
-    installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行").replace("id: t-fixture", "id: t-other"), mimeType: "text/x-yaml" }]);
+    installFakeDrive(page, [
+        {
+            id: CLOUD_FILE_ID,
+            name: "另一趟旅行",
+            content: yamlNamed("另一趟旅行").replace("id: t-fixture", "id: t-other"),
+            mimeType: "text/x-yaml",
+        },
+    ]);
     seedConnected();
     await gotoLoaded(page);
     const { user } = page;
@@ -415,13 +457,24 @@ test("分享連結上傳：進 appProperties 而不是行程內容", async () =>
     const [id, key, editToken] = SHARE_PROPERTY.split(".");
     window.localStorage.setItem(
         "showmeway_share_links",
-        JSON.stringify({ [PROFILE_ID]: { id, key, editToken, createdAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", expiresAt: null } }),
+        JSON.stringify({
+            [PROFILE_ID]: {
+                id,
+                key,
+                editToken,
+                createdAt: "2026-09-04T00:00:00.000Z",
+                updatedAt: "2026-09-04T00:00:00.000Z",
+                expiresAt: null,
+            },
+        }),
     );
     await gotoLoaded(page);
     const { user } = page;
 
     await openTripManagement(user);
-    await user.click(await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }));
+    await user.click(
+        await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }),
+    );
     await screen.findByText(/已建立雲端備份/);
 
     const fileId = drive.list()[0]!.id;
@@ -433,7 +486,9 @@ test("分享連結上傳：進 appProperties 而不是行程內容", async () =>
 
 test("分享連結下載：另一台裝置從雲端認回同一條連結", async () => {
     const page = createPage();
-    installFakeDrive(page, [{ ...CLOUD_COPY, name: "測試行程", props: { shareLink: SHARE_PROPERTY, shareLinkAt: "" } }]);
+    installFakeDrive(page, [
+        { ...CLOUD_COPY, name: "測試行程", props: { shareLink: SHARE_PROPERTY, shareLinkAt: "" } },
+    ]);
     // 綁好雲端檔、但本機沒有任何分享連結紀錄 —— 這台裝置沒按過分享。
     seedConnected({ record: IN_SYNC });
     await gotoLoaded(page);
@@ -450,7 +505,9 @@ test("分享連結下載：另一台裝置從雲端認回同一條連結", async
 
 test("刪除雲端行程：確認後該列從清單消失", async () => {
     const page = createPage();
-    const drive = installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "待刪行程", content: yamlNamed("待刪行程") }]);
+    const drive = installFakeDrive(page, [
+        { id: CLOUD_FILE_ID, name: "待刪行程", content: yamlNamed("待刪行程") },
+    ]);
     seedConnected();
     await gotoLoaded(page);
     const { user } = page;
@@ -644,7 +701,9 @@ test("切換行程抽屜：未登入時給的是登入入口", async () => {
 
 test("切換行程抽屜：token 過期時顯示重新連線，連上後雲端行程才出現", async () => {
     const page = createPage();
-    installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行") }]);
+    installFakeDrive(page, [
+        { id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行") },
+    ]);
     seedConnected({ expiredToken: true });
     // GIS 從一開始就在、一問就給：停在重新連線列只能是因為背景沒去問，不是問不到。
     const gis = installGisStub();
@@ -668,7 +727,9 @@ test("切換行程抽屜：token 過期時顯示重新連線，連上後雲端�
 
 test("重新連線：GIS 先報視窗關閉、token 隨後才到，仍算連上", async () => {
     const page = createPage();
-    installFakeDrive(page, [{ id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行") }]);
+    installFakeDrive(page, [
+        { id: CLOUD_FILE_ID, name: "另一趟旅行", content: yamlNamed("另一趟旅行") },
+    ]);
     seedConnected({ expiredToken: true });
     installGisStub({ popupClosed: "before-token" });
     await gotoLoaded(page);
@@ -708,7 +769,9 @@ test("登入：離線時按鈕直接說無法登入、不給按，恢復連線�
     await user.click(screen.getByRole("button", { name: "App 設定" }));
     page.setOnline(false);
 
-    const offline = await screen.findByRole<HTMLButtonElement>("button", { name: "離線中，無法登入" });
+    const offline = await screen.findByRole<HTMLButtonElement>("button", {
+        name: "離線中，無法登入",
+    });
     expect(offline.disabled).toBe(true);
 
     page.setOnline(true);
@@ -738,8 +801,18 @@ test("登入：載不到 Google 登入模組時說明原因，按一下重試", 
 test("切換行程抽屜：一個月前的雲端行程摺起來，載入後再開又摺回去", async () => {
     const page = createPage();
     installFakeDrive(page, [
-        { id: "file-soon", name: "即將出發", content: yamlNamed("即將出發"), startDate: "2099-01-01" },
-        { id: "file-old", name: "去年那趟", content: yamlNamed("去年那趟"), startDate: "2020-01-01" },
+        {
+            id: "file-soon",
+            name: "即將出發",
+            content: yamlNamed("即將出發"),
+            startDate: "2099-01-01",
+        },
+        {
+            id: "file-old",
+            name: "去年那趟",
+            content: yamlNamed("去年那趟"),
+            startDate: "2020-01-01",
+        },
     ]);
     seedConnected();
     await gotoLoaded(page);
@@ -788,7 +861,9 @@ test("收件端把分享行程備份到自己的 Drive 後，另一台裝置載�
     await openTripManagement(user);
     // 行程管理的「同步與分享」卡片顯示收件端的「分享來源」與檢查更新／停止追蹤。
     screen.getByText("分享來源");
-    await user.click(await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }));
+    await user.click(
+        await screen.findByRole("button", { name: "上傳此行程至 Google Drive (建立新檔案)" }),
+    );
     await screen.findByText(/已建立雲端備份/);
 
     const fileId = drive.list()[0]!.id;
@@ -801,7 +876,15 @@ test("收件端把分享行程備份到自己的 Drive 後，另一台裝置載�
     const savedContent = drive.read(fileId)!;
     window.localStorage.clear();
     window.localStorage.setItem("showmeway_pwa_install_dismissed", String(Date.now()));
-    installFakeDrive(page, [{ id: fileId, name: "測試行程.yaml", content: savedContent, tripId: "t-fixture", props: savedProps }]);
+    installFakeDrive(page, [
+        {
+            id: fileId,
+            name: "測試行程.yaml",
+            content: savedContent,
+            tripId: "t-fixture",
+            props: savedProps,
+        },
+    ]);
     seedConnected();
     await page.goto("/");
     await waitFor(firstDayChip);
@@ -824,7 +907,7 @@ test("同步與分享卡片：Drive 與分享連結都落後時，一鍵「全�
     seedConnected({ record: IN_SYNC });
     let hopUploaded = "";
     const hopBase = "https://hop.hsin19.com";
-    page.route(`${hopBase}/`, async request => {
+    page.route(`${hopBase}/`, async (request) => {
         const body = await request.text();
         if (request.method === "PUT") {
             hopUploaded = body;

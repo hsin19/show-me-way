@@ -59,7 +59,7 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
     return out;
 }
 
-export function diffStats(lines: DiffLine[]): { added: number; removed: number; } {
+export function diffStats(lines: DiffLine[]): { added: number; removed: number } {
     let added = 0;
     let removed = 0;
     for (const line of lines) {

@@ -45,24 +45,24 @@ pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build
 
 ```yaml
 trip:
-  name: '我的探索之旅'
+  name: "我的探索之旅"
   hotels:
-    - title: '極簡設計精選飯店'
-      address: '東京都新宿區西新宿 1-1-1' # 外文地址，供司機觀看
-      start: '2026-10-01' # 入住
-      end: '2026-10-03' # 退房
+    - title: "極簡設計精選飯店"
+      address: "東京都新宿區西新宿 1-1-1" # 外文地址，供司機觀看
+      start: "2026-10-01" # 入住
+      end: "2026-10-03" # 退房
 
 days:
-  - date: '2026-10-01' # YYYY-MM-DD
-    title: '經典商圈漫步'
-    pace: '輕鬆漫遊'
+  - date: "2026-10-01" # YYYY-MM-DD
+    title: "經典商圈漫步"
+    pace: "輕鬆漫遊"
     timeline:
-      - time: '08:00'
-        title: '前往目的地'
-        type: 'booked' # booked | must-go | standard | option
-        desc: '出發！'
-  - date: '2026-10-03' # 中間跳過的日期會自動補成自由活動
-    title: '返程'
+      - time: "08:00"
+        title: "前往目的地"
+        type: "booked" # booked | must-go | standard | option
+        desc: "出發！"
+  - date: "2026-10-03" # 中間跳過的日期會自動補成自由活動
+    title: "返程"
     timeline: []
 ```
 

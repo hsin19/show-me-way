@@ -8,7 +8,7 @@ import {
 } from "$lib/infra/http/weather";
 
 export class WeatherStore {
-    byCity = $state<Record<string, { byDate: DailyWeatherByDate; fetchedAt: number; }>>({});
+    byCity = $state<Record<string, { byDate: DailyWeatherByDate; fetchedAt: number }>>({});
 
     /** For a different trip, where the previous trip's cities are no longer relevant. */
     loadTrip(days: DayItinerary[], defaultCity?: string) {
@@ -45,11 +45,15 @@ export class WeatherStore {
 
     /** Open-Meteo data is CC BY 4.0 — show the attribution whenever any badge does. */
     hasAttribution(days: DayItinerary[], defaultCity?: string): boolean {
-        return days.some(d => this.forDay(d, defaultCity) !== null);
+        return days.some((d) => this.forDay(d, defaultCity) !== null);
     }
 
     /** Stale age in hours across all cities present in the trip. */
-    getStaleAgeHours(days: DayItinerary[], defaultCity: string | undefined, clockTime: number): number | null {
+    getStaleAgeHours(
+        days: DayItinerary[],
+        defaultCity: string | undefined,
+        clockTime: number,
+    ): number | null {
         let oldest: number | null = null;
         for (const day of days) {
             const city = resolveTripCity(day.city, defaultCity);

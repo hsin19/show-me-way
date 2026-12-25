@@ -1,13 +1,7 @@
 import { findUnexpectedKeys } from "$lib/domain/schema-keys";
-import {
-    parseYaml,
-    validateYaml,
-} from "$lib/domain/trip";
+import { parseYaml, validateYaml } from "$lib/domain/trip";
 import { lintItinerary } from "$lib/domain/trip-lint";
-import {
-    expect,
-    it,
-} from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 // eslint-disable-next-line no-restricted-imports -- repo files sit outside src/lib
 import readme from "../README.md?raw";
 // eslint-disable-next-line no-restricted-imports -- the generated schema sits outside src/lib

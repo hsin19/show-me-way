@@ -1,9 +1,5 @@
 import type { Page } from "@playwright/test";
-import {
-    expect,
-    seedItinerary,
-    test,
-} from "./fixtures";
+import { expect, seedItinerary, test } from "./fixtures";
 
 // The privacy page is rendered by vite.config.ts, not mounted by the App, so the in-process
 // harness never sees it: what ships is the dist/privacy.html the build writes, and only

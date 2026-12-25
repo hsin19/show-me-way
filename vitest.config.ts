@@ -1,8 +1,5 @@
+import { fileURLToPath, URL } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import {
-    fileURLToPath,
-    URL,
-} from "node:url";
 import { defineConfig } from "vite-plus";
 
 // Standalone test config so the app's Vite/PWA plugins aren't loaded for unit tests.
@@ -27,7 +24,13 @@ export default defineConfig({
                 extends: true,
                 // Vitest blanks every CSS module, `?raw` included, unless it is listed here;
                 // design-tokens.test.ts reads app.css as text.
-                test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/app-tests/**"], environment: "node", css: { include: [/\/src\/app\.css/] } },
+                test: {
+                    name: "unit",
+                    include: ["src/**/*.test.ts"],
+                    exclude: ["src/app-tests/**"],
+                    environment: "node",
+                    css: { include: [/\/src\/app\.css/] },
+                },
             },
             {
                 // The whole App mounted into happy-dom and driven through the DOM, with
@@ -35,7 +38,11 @@ export default defineConfig({
                 // needs layout, real CSS, WebKit or a service worker stays in Playwright.
                 extends: true,
                 resolve: {
-                    alias: { "virtual:pwa-register": fileURLToPath(new URL("./src/app-tests/pwa-register.ts", import.meta.url)) },
+                    alias: {
+                        "virtual:pwa-register": fileURLToPath(
+                            new URL("./src/app-tests/pwa-register.ts", import.meta.url),
+                        ),
+                    },
                     conditions: ["browser"],
                 },
                 test: {
@@ -44,7 +51,12 @@ export default defineConfig({
                     environment: "happy-dom",
                     // Reduced motion as in playwright.config.ts: outros take 0ms, so a toast
                     // replaced through its dedupeKey never shares the DOM with its successor.
-                    environmentOptions: { happyDOM: { url: "http://localhost:8046/", settings: { device: { prefersReducedMotion: "reduce" } } } },
+                    environmentOptions: {
+                        happyDOM: {
+                            url: "http://localhost:8046/",
+                            settings: { device: { prefersReducedMotion: "reduce" } },
+                        },
+                    },
                 },
             },
         ],
@@ -58,7 +70,13 @@ export default defineConfig({
             // out: it only mounts into index.html, which no test loads, so it would sit
             // at 0% for a reason no test could fix. Playwright's runs are not measured.
             include: ["src/**/*.{ts,svelte}"],
-            exclude: ["src/**/*.test.ts", "src/**/*.d.ts", "src/main.ts", "src/lib/testing/**", "src/app-tests/**"],
+            exclude: [
+                "src/**/*.test.ts",
+                "src/**/*.d.ts",
+                "src/main.ts",
+                "src/lib/testing/**",
+                "src/app-tests/**",
+            ],
         },
     },
 });

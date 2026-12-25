@@ -30,9 +30,9 @@ export interface AppStorage {
 // case, and nothing may touch it at import time.
 function namespacedWebStorage(namespace: string): AppStorage {
     return {
-        get: name => localStorage.getItem(namespace + name),
+        get: (name) => localStorage.getItem(namespace + name),
         set: (name, value) => localStorage.setItem(namespace + name, value),
-        remove: name => localStorage.removeItem(namespace + name),
+        remove: (name) => localStorage.removeItem(namespace + name),
         names: () => {
             const names: string[] = [];
             for (let i = 0; i < localStorage.length; i++) {
@@ -41,7 +41,8 @@ function namespacedWebStorage(namespace: string): AppStorage {
             }
             return names;
         },
-        sizeOf: name => ((namespace + name).length + (localStorage.getItem(namespace + name) ?? "").length) * 2,
+        sizeOf: (name) =>
+            ((namespace + name).length + (localStorage.getItem(namespace + name) ?? "").length) * 2,
     };
 }
 
@@ -50,11 +51,11 @@ let backend: AppStorage = namespacedWebStorage("showmeway_");
 // A fixed object that looks the backend up on every call, so a caller that keeps a copy of it
 // still reaches whatever `useAppStorage` installs.
 export const appStorage: AppStorage = {
-    get: name => backend.get(name),
+    get: (name) => backend.get(name),
     set: (name, value) => backend.set(name, value),
-    remove: name => backend.remove(name),
+    remove: (name) => backend.remove(name),
     names: () => backend.names(),
-    sizeOf: name => backend.sizeOf(name),
+    sizeOf: (name) => backend.sizeOf(name),
 };
 
 /** Replace what backs `appStorage`, for a host that is not a browser. Call it before anything reads storage. */

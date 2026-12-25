@@ -4,16 +4,9 @@
 // auto-evicted. Only the itinerary travels with a profile — app-level state outside
 // the YAML (the theme, the Gemini key) is not swapped.
 
-import {
-    genTripId,
-    parseYaml,
-    type TripData,
-} from "$lib/domain/trip";
+import { genTripId, parseYaml, type TripData } from "$lib/domain/trip";
 import { appStorage } from "./app-storage";
-import {
-    readJsonArray,
-    USER_YAML_KEY,
-} from "./yaml-storage";
+import { readJsonArray, USER_YAML_KEY } from "./yaml-storage";
 
 export const PROFILES_KEY = "profiles";
 export const ACTIVE_PROFILE_KEY = "active_profile";
@@ -34,11 +27,15 @@ export interface ProfileInfo {
 
 /** Newest first. Unreadable or malformed storage yields []. */
 function readStoredProfiles(): StoredProfile[] {
-    return readJsonArray(PROFILES_KEY, (p): p is StoredProfile =>
-        !!p && typeof p === "object"
-        && typeof (p as StoredProfile).id === "string"
-        && typeof (p as StoredProfile).yaml === "string"
-        && typeof (p as StoredProfile).savedAt === "string");
+    return readJsonArray(
+        PROFILES_KEY,
+        (p): p is StoredProfile =>
+            !!p &&
+            typeof p === "object" &&
+            typeof (p as StoredProfile).id === "string" &&
+            typeof (p as StoredProfile).yaml === "string" &&
+            typeof (p as StoredProfile).savedAt === "string",
+    );
 }
 
 function writeStoredProfiles(list: StoredProfile[]): void {
@@ -84,15 +81,15 @@ function startDateFromParsed(data: Partial<TripData> | null): string | null {
     if (data?.days && Array.isArray(data.days) && data.days.length > 0) {
         // Raw YAML, where a bare `- ` is a null day.
         const dates = (data.days as (Partial<TripData["days"][number]> | null)[])
-            .map(day => day?.date)
+            .map((day) => day?.date)
             .filter((date): date is string => typeof date === "string" && !!date.trim())
-            .map(date => date.trim());
+            .map((date) => date.trim());
         if (dates.length > 0) {
             return dates.reduce((earliest, date) => (date < earliest ? date : earliest));
         }
     }
-    if (data?.trip && typeof (data.trip as { start?: string; }).start === "string") {
-        return (data.trip as { start: string; }).start.trim();
+    if (data?.trip && typeof (data.trip as { start?: string }).start === "string") {
+        return (data.trip as { start: string }).start.trim();
     }
     return null;
 }
@@ -137,11 +134,11 @@ export function tripIdFromYaml(yaml: string): string | null {
  * Mints the active profile id if this install never had one, since a caller keying
  * anything by slot needs it to exist.
  */
-export function listLocalTrips(): { profileId: string; yaml: string; }[] {
+export function listLocalTrips(): { profileId: string; yaml: string }[] {
     const activeYaml = appStorage.get(USER_YAML_KEY);
     return [
         ...(activeYaml == null ? [] : [{ profileId: ensureActiveProfileId(), yaml: activeYaml }]),
-        ...readStoredProfiles().map(p => ({ profileId: p.id, yaml: p.yaml })),
+        ...readStoredProfiles().map((p) => ({ profileId: p.id, yaml: p.yaml })),
     ];
 }
 
@@ -150,13 +147,13 @@ export function listLocalTrips(): { profileId: string; yaml: string; }[] {
  * the trip itself, because that is what everything else here — switching, parking, the
  * Drive binding — is keyed by.
  */
-export function findLocalTripByTripId(tripId: string): { profileId: string; yaml: string; } | null {
-    return listLocalTrips().find(trip => tripIdFromYaml(trip.yaml) === tripId) ?? null;
+export function findLocalTripByTripId(tripId: string): { profileId: string; yaml: string } | null {
+    return listLocalTrips().find((trip) => tripIdFromYaml(trip.yaml) === tripId) ?? null;
 }
 
 /** Parked trips only, newest first — the active one lives in USER_YAML_KEY. */
 export function listProfiles(): ProfileInfo[] {
-    return readStoredProfiles().map(p => {
+    return readStoredProfiles().map((p) => {
         let data: Partial<TripData> | null = null;
         try {
             data = parseYaml(p.yaml) as Partial<TripData> | null;
@@ -180,21 +177,22 @@ export function listProfiles(): ProfileInfo[] {
  */
 export function switchToProfile(targetId: string): void {
     const list = readStoredProfiles();
-    const target = list.find(p => p.id === targetId);
+    const target = list.find((p) => p.id === targetId);
     if (!target) throw new Error("找不到要切換的行程");
     const activeId = ensureActiveProfileId();
     const activeYaml = appStorage.get(USER_YAML_KEY);
     // The target stays in the parked list until the active slot holds it: a quota
     // failure on any write then leaves a trip duplicated, never missing. Removing it
     // first and failing on the next write left the target in no key at all.
-    const parked = activeYaml != null
-        ? [{ id: activeId, yaml: activeYaml, savedAt: new Date().toISOString() }, ...list]
-        : list;
+    const parked =
+        activeYaml != null
+            ? [{ id: activeId, yaml: activeYaml, savedAt: new Date().toISOString() }, ...list]
+            : list;
     writeStoredProfiles(parked);
     // eslint-disable-next-line no-restricted-syntax -- moves bytes a slot already held
     appStorage.set(USER_YAML_KEY, target.yaml);
     appStorage.set(ACTIVE_PROFILE_KEY, target.id);
-    writeStoredProfiles(parked.filter(p => p.id !== targetId));
+    writeStoredProfiles(parked.filter((p) => p.id !== targetId));
 }
 
 /** Start a new trip from `yaml`, parking the current one. Same caller contract as `switchToProfile`; returns the new profile's id. */
@@ -215,10 +213,10 @@ export function createProfile(yaml: string): string {
 
 /** The YAML parked under `id`, or null when no parked profile has that id. */
 export function parkedProfileYaml(id: string): string | null {
-    return readStoredProfiles().find(p => p.id === id)?.yaml ?? null;
+    return readStoredProfiles().find((p) => p.id === id)?.yaml ?? null;
 }
 
 /** Parked profiles only; the active trip is not in this list and cannot be deleted here. */
 export function deleteProfile(id: string): void {
-    writeStoredProfiles(readStoredProfiles().filter(p => p.id !== id));
+    writeStoredProfiles(readStoredProfiles().filter((p) => p.id !== id));
 }

@@ -1,12 +1,7 @@
-import { createLocalStorageStub } from "$lib/testing/stubs";
+import { serializeToYaml, validateYaml } from "$lib/domain/trip";
 // The branching an arriving trip goes through before anything is written. The property
 // under test throughout is that the incoming trip never silently inherits the outgoing
 // one's identity — that is what binds a stranger's trip to this device's Drive file.
-
-import {
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import {
     ACTIVE_PROFILE_KEY,
@@ -14,22 +9,10 @@ import {
     listProfiles,
     tripIdFromYaml,
 } from "$lib/infra/storage/profiles";
-import {
-    listYamlBackups,
-    USER_YAML_KEY,
-} from "$lib/infra/storage/yaml-storage";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
-import {
-    type PlaceQuestion,
-    placeTrip,
-} from "./place-trip";
+import { listYamlBackups, USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
+import { createLocalStorageStub } from "$lib/testing/stubs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { type PlaceQuestion, placeTrip } from "./place-trip";
 
 function tripYaml(name: string, id?: string): string {
     return [
@@ -84,7 +67,7 @@ describe("placeTrip", () => {
 
         expect(ask).toHaveBeenCalledExactlyOnceWith({ kind: "add" } satisfies PlaceQuestion);
         expect(outcome).toMatchObject({ kind: "added", copy: false });
-        expect(listProfiles().map(p => p.name)).toEqual(["京都"]);
+        expect(listProfiles().map((p) => p.name)).toEqual(["京都"]);
         if (outcome.kind !== "added") throw new Error("expected an addition");
         expect(getActiveProfileId()).not.toBe("p-active");
         expect(getActiveProfileId()).toBe(outcome.profileId);
@@ -117,7 +100,11 @@ describe("placeTrip", () => {
 
         const outcome = placeTrip(tripYaml("東京改", "t-tokyo"), ask);
 
-        expect(ask).toHaveBeenCalledExactlyOnceWith({ kind: "replace", name: "東京改", active: true } satisfies PlaceQuestion);
+        expect(ask).toHaveBeenCalledExactlyOnceWith({
+            kind: "replace",
+            name: "東京改",
+            active: true,
+        } satisfies PlaceQuestion);
         expect(outcome).toMatchObject({ kind: "replaced", profileId: "p-active" });
         // Same slot and same id, so the binding still names the file this trip came from.
         expect(getActiveProfileId()).toBe("p-active");

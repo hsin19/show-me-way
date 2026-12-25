@@ -1,13 +1,13 @@
 <script lang="ts">
-import type { SVGAttributes } from "svelte/elements";
+    import type { SVGAttributes } from "svelte/elements";
 
-interface Props extends SVGAttributes<SVGSVGElement> {
-    size?: number | string;
-}
+    interface Props extends SVGAttributes<SVGSVGElement> {
+        size?: number | string;
+    }
 
-// Naver icon from Simple Icons (https://simpleicons.org/?q=naver).
-// Uses `currentColor` so it inherits the surrounding text color.
-let { size = 24, ...rest }: Props = $props();
+    // Naver icon from Simple Icons (https://simpleicons.org/?q=naver).
+    // Uses `currentColor` so it inherits the surrounding text color.
+    let { size = 24, ...rest }: Props = $props();
 </script>
 
 <svg role="img" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" {...rest}>

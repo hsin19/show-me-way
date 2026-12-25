@@ -1,9 +1,5 @@
 import type { DayItinerary } from "$lib/domain/trip";
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { WeatherStore } from "./weather.svelte";
 
 describe("WeatherStore", () => {

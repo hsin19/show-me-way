@@ -1,9 +1,6 @@
 // How an itinerary gets onto a device that doesn't have one yet — keeps network concerns separate from pure parsing/storage.
 
-import {
-    type TripData,
-    validateYaml,
-} from "$lib/domain/trip";
+import { type TripData, validateYaml } from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import { USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
 
@@ -35,7 +32,9 @@ async function fetchYamlCandidate(url: string, opts?: RequestInit): Promise<stri
 export async function fetchDefaultYamlText(): Promise<string> {
     // Above the service worker's 5s networkTimeoutSeconds on purpose: give up
     // sooner and we lose the SW's cached copy of a real itinerary.local.yaml.
-    const local = await fetchYamlCandidate("./itinerary.local.yaml", { signal: AbortSignal.timeout(8000) });
+    const local = await fetchYamlCandidate("./itinerary.local.yaml", {
+        signal: AbortSignal.timeout(8000),
+    });
     if (local !== null) return local;
     const bundled = await fetchYamlCandidate("./itinerary.yaml");
     if (bundled !== null) return bundled;
@@ -45,7 +44,7 @@ export async function fetchDefaultYamlText(): Promise<string> {
 /** The trip to render: the user's saved YAML when there is one, otherwise the default itinerary. */
 export async function fetchItinerary(): Promise<TripData> {
     try {
-        const yamlContent = appStorage.get(USER_YAML_KEY) || await fetchDefaultYamlText();
+        const yamlContent = appStorage.get(USER_YAML_KEY) || (await fetchDefaultYamlText());
         return validateYaml(yamlContent);
     } catch (error) {
         console.error("[itinerary-loader] Error parsing YAML itinerary:", error);

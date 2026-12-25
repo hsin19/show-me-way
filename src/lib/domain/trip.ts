@@ -1,14 +1,7 @@
 import { SCHEMA_URL } from "$lib/config";
-import {
-    dump as dumpYaml,
-    loadAll as loadYamlDocuments,
-    YAMLException,
-} from "js-yaml";
+import { dump as dumpYaml, loadAll as loadYamlDocuments, YAMLException } from "js-yaml";
 import { safeParse } from "valibot";
-import {
-    formatEventMinutes,
-    parseEventStartMinutes,
-} from "./timeline";
+import { formatEventMinutes, parseEventStartMinutes } from "./timeline";
 import { describeIssue } from "./trip-issues";
 import {
     type ChecklistItem,
@@ -16,12 +9,7 @@ import {
     itinerarySchema,
     type TimelineEvent,
 } from "./trip-schema";
-import {
-    addDaysIso,
-    daysBetweenIso,
-    isCalendarDate,
-    isCalendarDateTime,
-} from "./utils";
+import { addDaysIso, daysBetweenIso, isCalendarDate, isCalendarDateTime } from "./utils";
 
 export type { Attachment, ChecklistItem, HotelInfo, TimelineEvent } from "./trip-schema";
 
@@ -150,7 +138,7 @@ export const LEGACY_HOTEL_FIELDS = { name: "title", checkIn: "start", checkOut: 
  * with the other unknown keys.
  */
 function adoptLegacyHotelFields(trip: unknown): void {
-    const hotels = (trip as { hotels?: unknown; }).hotels;
+    const hotels = (trip as { hotels?: unknown }).hotels;
     if (!Array.isArray(hotels)) return;
     for (const hotel of hotels) {
         if (!hotel || typeof hotel !== "object") continue;
@@ -166,14 +154,16 @@ function adoptLegacyHotelFields(trip: unknown): void {
  * the clock, an `end` that has a `start` and does not precede it. ISO strings compare as
  * times, and a bare date reads as that day's midnight.
  */
-function checkSpan(where: string, item: { start?: string; end?: string; }): void {
+function checkSpan(where: string, item: { start?: string; end?: string }): void {
     for (const field of ["start", "end"] as const) {
         const value = item[field];
-        if (value !== undefined && !isCalendarDateTime(value)) throw new Error(`${where}的 ${field} 不是有效的日期或時間 (${value})`);
+        if (value !== undefined && !isCalendarDateTime(value))
+            throw new Error(`${where}的 ${field} 不是有效的日期或時間 (${value})`);
     }
     if (item.end === undefined) return;
     if (item.start === undefined) throw new Error(`${where}有 end 卻缺少 start 屬性`);
-    if (item.end < item.start) throw new Error(`${where}的 end (${item.end}) 早於 start (${item.start})`);
+    if (item.end < item.start)
+        throw new Error(`${where}的 end (${item.end}) 早於 start (${item.start})`);
 }
 
 /**
@@ -198,21 +188,26 @@ function deriveDeparture(firstDay: DayItinerary): string {
 function sortAuthoredDays(days: readonly AuthoredDay[]): AuthoredDay[] {
     const ordered = days.map((day, index) => ({ day, index }));
     for (const { day, index } of ordered) {
-        if (!isCalendarDate(day.date)) throw new Error(`days 第 ${index + 1} 項的 date 不是有效的日期 (${day.date})`);
+        if (!isCalendarDate(day.date))
+            throw new Error(`days 第 ${index + 1} 項的 date 不是有效的日期 (${day.date})`);
     }
     ordered.sort((a, b) => a.day.date.localeCompare(b.day.date));
     for (const [i, cur] of ordered.entries()) {
         const prev = ordered[i - 1];
         if (!prev) continue;
         if (prev.day.date === cur.day.date) {
-            throw new Error(`days 第 ${prev.index + 1} 項與第 ${cur.index + 1} 項的 date 重複 (${cur.day.date})`);
+            throw new Error(
+                `days 第 ${prev.index + 1} 項與第 ${cur.index + 1} 項的 date 重複 (${cur.day.date})`,
+            );
         }
         const gap = daysBetweenIso(prev.day.date, cur.day.date);
         if (gap > MAX_DAY_GAP) {
-            throw new Error(`days 第 ${prev.index + 1} 項 (${prev.day.date}) 與第 ${cur.index + 1} 項 (${cur.day.date}) 相隔 ${gap} 天，超過 ${MAX_DAY_GAP} 天的上限，請確認日期是否打錯`);
+            throw new Error(
+                `days 第 ${prev.index + 1} 項 (${prev.day.date}) 與第 ${cur.index + 1} 項 (${cur.day.date}) 相隔 ${gap} 天，超過 ${MAX_DAY_GAP} 天的上限，請確認日期是否打錯`,
+            );
         }
     }
-    return ordered.map(entry => entry.day);
+    return ordered.map((entry) => entry.day);
 }
 
 /**
@@ -222,11 +217,13 @@ function sortAuthoredDays(days: readonly AuthoredDay[]): AuthoredDay[] {
  * — the generated JSON Schema is where the editor points it out.
  */
 function normalizeTripData(raw: unknown): TripData {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("YAML 內容為空或格式不正確");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+        throw new Error("YAML 內容為空或格式不正確");
     dropNullFields(raw);
     // Before the schema runs, so a file with no `days` hears that rather than the first nit inside `trip`.
-    const outline = raw as { trip?: unknown; days?: unknown; };
-    if (!outline.trip || !Array.isArray(outline.days)) throw new Error("YAML 缺少必要的結構 (trip 或 days 區塊)");
+    const outline = raw as { trip?: unknown; days?: unknown };
+    if (!outline.trip || !Array.isArray(outline.days))
+        throw new Error("YAML 缺少必要的結構 (trip 或 days 區塊)");
     adoptLegacyHotelFields(outline.trip);
     const parsed = safeParse(itinerarySchema, raw, { abortEarly: true });
     if (!parsed.success) throw new Error(describeIssue(parsed.issues[0]));
@@ -236,14 +233,20 @@ function normalizeTripData(raw: unknown): TripData {
     for (const [d, day] of doc.days.entries()) {
         for (const [e, event] of day.timeline.entries()) {
             const where = `days 第 ${d + 1} 項的 timeline 第 ${e + 1} 項`;
-            if (event.time === undefined && event.start === undefined) throw new Error(`${where}缺少 time 或 start 屬性`);
+            if (event.time === undefined && event.start === undefined)
+                throw new Error(`${where}缺少 time 或 start 屬性`);
             checkSpan(where, event);
             // On its day or past midnight into the next, as "25:30" may be. Anything further is
             // a typo — a wrong year — that would otherwise show as "08:00 -365", count as
             // started since midnight and, on day 1, set a departure already behind us. An
             // invalid `day.date` is left for `sortAuthoredDays` to name.
             const startDate = event.start?.slice(0, 10);
-            if (startDate && isCalendarDate(day.date) && startDate !== day.date && startDate !== addDaysIso(day.date, 1)) {
+            if (
+                startDate &&
+                isCalendarDate(day.date) &&
+                startDate !== day.date &&
+                startDate !== addDaysIso(day.date, 1)
+            ) {
                 throw new Error(`${where}的 start (${event.start}) 要在當天 (${day.date}) 或隔天`);
             }
         }
@@ -257,14 +260,20 @@ function normalizeTripData(raw: unknown): TripData {
         // save's bytes differ from this one's: storage holds only canonical bytes, so
         // serializeToYaml ∘ validateYaml has to be a fixpoint.
         while (cursor !== null && cursor < authored.date) {
-            filledDays.push({ day: 0, date: cursor, title: DEFAULT_DAY_TITLE, timeline: [], pace: DEFAULT_PACE });
+            filledDays.push({
+                day: 0,
+                date: cursor,
+                title: DEFAULT_DAY_TITLE,
+                timeline: [],
+                pace: DEFAULT_PACE,
+            });
             cursor = addDaysIso(cursor, 1);
         }
         const { pace, ...rest } = authored;
         filledDays.push({ day: 0, ...rest, pace: pace ?? DEFAULT_PACE });
         cursor = addDaysIso(authored.date, 1);
     }
-    filledDays.forEach((day, index) => day.day = index + 1);
+    filledDays.forEach((day, index) => (day.day = index + 1));
 
     // `id` sits right after `name` whether authored or minted, for the same round-trip stability as `pace`.
     const { name, id, ...rest } = doc.trip;
@@ -309,7 +318,7 @@ export function serializeToYaml(data: TripData): string {
     delete trip.end;
     delete trip.departure;
     for (const day of clean.days) {
-        delete (day as { day?: number; }).day;
+        delete (day as { day?: number }).day;
         for (const ev of day.timeline) {
             delete ev._id;
         }
@@ -349,14 +358,17 @@ export function asSameTrip(data: TripData, id: string): TripData {
  * the two differ in shape.
  */
 export function carryRuntimeIds(from: TripData, to: TripData): TripData {
-    const sameShape = from.days.length === to.days.length
-        && from.days.every((day, d) => day.timeline.length === to.days[d]?.timeline.length)
-        && from.todo.length === to.todo.length
-        && from.packing.length === to.packing.length;
+    const sameShape =
+        from.days.length === to.days.length &&
+        from.days.every((day, d) => day.timeline.length === to.days[d]?.timeline.length) &&
+        from.todo.length === to.todo.length &&
+        from.packing.length === to.packing.length;
     if (!sameShape) return to;
-    to.days.forEach((day, d) => day.timeline.forEach((event, e) => event._id = from.days[d]?.timeline[e]?._id));
-    to.todo.forEach((item, i) => item._id = from.todo[i]?._id);
-    to.packing.forEach((item, i) => item._id = from.packing[i]?._id);
+    to.days.forEach((day, d) =>
+        day.timeline.forEach((event, e) => (event._id = from.days[d]?.timeline[e]?._id)),
+    );
+    to.todo.forEach((item, i) => (item._id = from.todo[i]?._id));
+    to.packing.forEach((item, i) => (item._id = from.packing[i]?._id));
     return to;
 }
 
@@ -371,7 +383,10 @@ export function createRuntimeId(prefix: "ev" | "todo" | "pack"): string {
  * offending name after it); a reason not listed here is passed through untranslated.
  */
 const YAML_SYNTAX_HINTS: ReadonlyArray<readonly [reason: string, hint: string]> = [
-    ["bad indentation of a mapping entry", "縮排不一致，或這一行的值裡有「: 」(冒號加空格)。整段文字請用引號包起來，例如 desc: '京都: 一日遊'"],
+    [
+        "bad indentation of a mapping entry",
+        "縮排不一致，或這一行的值裡有「: 」(冒號加空格)。整段文字請用引號包起來，例如 desc: '京都: 一日遊'",
+    ],
     ["tab characters must not be used in indentation", "縮排不能使用 Tab，請改用空格"],
     ["deficient indentation", "縮排不足，或引號、括號沒有成對"],
     ["duplicated mapping key", "同一層有重複的欄位名稱"],
@@ -393,11 +408,12 @@ export function validateYaml(yamlStr: string): TripData {
     try {
         return normalizeTripData(parseYaml(yamlStr));
     } catch (e: unknown) {
-        const message = e instanceof YAMLException
-            ? describeYamlSyntaxError(e)
-            : e instanceof Error
-            ? e.message
-            : "無效的 YAML 語法";
+        const message =
+            e instanceof YAMLException
+                ? describeYamlSyntaxError(e)
+                : e instanceof Error
+                  ? e.message
+                  : "無效的 YAML 語法";
         throw new Error(message, { cause: e });
     }
 }

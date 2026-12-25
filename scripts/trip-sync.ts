@@ -1,16 +1,27 @@
+import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import {
+    chmodSync,
+    existsSync,
+    lstatSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    readlinkSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { basename, dirname, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { SITE_URL } from "$lib/config";
 import { buildShortShareUrl } from "$lib/domain/share";
 import { resealShareToken } from "$lib/domain/share-crypto";
-import {
-    asSameTrip,
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
+import { asSameTrip, serializeToYaml, validateYaml } from "$lib/domain/trip";
 import { serializeSharedYaml } from "$lib/domain/trip-progress";
-import {
-    isCalendarDate,
-    yamlFingerprint,
-} from "$lib/domain/utils";
+import { isCalendarDate, yamlFingerprint } from "$lib/domain/utils";
 import {
     clearDeadShareLink,
     type CloudTripFile,
@@ -27,18 +38,9 @@ import {
     updateCloudShareLink,
     uploadAttachment,
 } from "$lib/infra/http/gdrive";
-import {
-    PERSISTENT_LINK_TTL_SECONDS,
-    updateHopBlob,
-} from "$lib/infra/http/hop";
-import {
-    type AppStorage,
-    useAppStorage,
-} from "$lib/infra/storage/app-storage";
-import {
-    tripIdFromYaml,
-    tripNameFromYaml,
-} from "$lib/infra/storage/profiles";
+import { PERSISTENT_LINK_TTL_SECONDS, updateHopBlob } from "$lib/infra/http/hop";
+import { type AppStorage, useAppStorage } from "$lib/infra/storage/app-storage";
+import { tripIdFromYaml, tripNameFromYaml } from "$lib/infra/storage/profiles";
 import type { ShareLinkRecord } from "$lib/infra/storage/share-links";
 import {
     agreedRecord,
@@ -47,32 +49,6 @@ import {
     rebindFor,
 } from "$lib/services/drive-sync";
 import { dump as dumpYaml } from "js-yaml";
-import { spawn } from "node:child_process";
-import {
-    createHash,
-    randomBytes,
-} from "node:crypto";
-import {
-    chmodSync,
-    existsSync,
-    lstatSync,
-    mkdirSync,
-    readdirSync,
-    readFileSync,
-    readlinkSync,
-    rmSync,
-    symlinkSync,
-    writeFileSync,
-} from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import {
-    basename,
-    dirname,
-    relative,
-    resolve,
-} from "node:path";
-import { parseArgs } from "node:util";
 
 /*
  * Local counterpart of the app's Drive sync, for editing a trip's YAML on this machine.
@@ -132,20 +108,21 @@ function fileStorage(path: string): AppStorage {
     } catch {
         // First run, or a file nothing here can use.
     }
-    const save = () => writeFileSync(path, `${JSON.stringify(entries, null, 2)}\n`, { mode: 0o600 });
+    const save = () =>
+        writeFileSync(path, `${JSON.stringify(entries, null, 2)}\n`, { mode: 0o600 });
     return {
-        get: name => entries[name] ?? null,
+        get: (name) => entries[name] ?? null,
         set: (name, value) => {
             entries[name] = value;
             save();
         },
-        remove: name => {
+        remove: (name) => {
             if (!(name in entries)) return;
             delete entries[name];
             save();
         },
         names: () => Object.keys(entries),
-        sizeOf: name => (name.length + (entries[name] ?? "").length) * 2,
+        sizeOf: (name) => (name.length + (entries[name] ?? "").length) * 2,
     };
 }
 
@@ -154,11 +131,16 @@ function loadEnv(): Record<string, string | undefined> {
     return process.env;
 }
 
-function requireClient(env: Record<string, string | undefined>): { clientId: string; clientSecret: string; } {
+function requireClient(env: Record<string, string | undefined>): {
+    clientId: string;
+    clientSecret: string;
+} {
     const clientId = env.GDRIVE_CLI_CLIENT_ID;
     const clientSecret = env.GDRIVE_CLI_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
-        throw new Error("在 .env 設定 GDRIVE_CLI_CLIENT_ID 與 GDRIVE_CLI_CLIENT_SECRET（Desktop 類型的 OAuth client）");
+        throw new Error(
+            "在 .env 設定 GDRIVE_CLI_CLIENT_ID 與 GDRIVE_CLI_CLIENT_SECRET（Desktop 類型的 OAuth client）",
+        );
     }
     return { clientId, clientSecret };
 }
@@ -170,7 +152,7 @@ async function login(): Promise<void> {
     const state = randomBytes(16).toString("hex");
 
     const server = createServer();
-    await new Promise<void>(done => server.listen(0, "127.0.0.1", done));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
     const redirectUri = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
     const code = await new Promise<string>((done, fail) => {
@@ -184,7 +166,11 @@ async function login(): Promise<void> {
         // Desktop one or the account is not a test user, so nothing would ever arrive here.
         const timeout = setTimeout(() => {
             shutDown();
-            fail(new Error("5 分鐘內沒有完成登入：瀏覽器停在 Google 錯誤頁的話，確認 client 是 Desktop 類型、帳號在 OAuth 同意畫面的測試使用者裡"));
+            fail(
+                new Error(
+                    "5 分鐘內沒有完成登入：瀏覽器停在 Google 錯誤頁的話，確認 client 是 Desktop 類型、帳號在 OAuth 同意畫面的測試使用者裡",
+                ),
+            );
         }, 5 * 60_000);
         server.on("request", (req, res) => {
             const url = new URL(req.url ?? "/", redirectUri);
@@ -224,11 +210,27 @@ async function login(): Promise<void> {
 
     const res = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
-        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, code, code_verifier: verifier, redirect_uri: redirectUri, grant_type: "authorization_code" }),
+        body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            code,
+            code_verifier: verifier,
+            redirect_uri: redirectUri,
+            grant_type: "authorization_code",
+        }),
     });
     // A body that is not JSON (a proxy's error page) still leaves the status to report.
-    const body = await res.json().catch(() => ({})) as { refresh_token?: string; access_token?: string; expires_in?: number; error?: string; error_description?: string; };
-    if (!res.ok || !body.refresh_token || !body.access_token) throw new Error(`換 token 失敗：${body.error_description ?? body.error ?? `HTTP ${res.status}`}`);
+    const body = (await res.json().catch(() => ({}))) as {
+        refresh_token?: string;
+        access_token?: string;
+        expires_in?: number;
+        error?: string;
+        error_description?: string;
+    };
+    if (!res.ok || !body.refresh_token || !body.access_token)
+        throw new Error(
+            `換 token 失敗：${body.error_description ?? body.error ?? `HTTP ${res.status}`}`,
+        );
     // Before anything is stored: tokens for an account the records do not describe would push
     // copies into it, so failing here has to leave the previous login whole.
     const account = await driveAccount(body.access_token).catch((error: unknown) => {
@@ -249,7 +251,11 @@ async function login(): Promise<void> {
     const previous = loadGdriveUser();
     if (previous?.email !== account.email && Object.keys(loadTripSyncMap()).length > 0) {
         saveTripSyncMap({});
-        console.log(previous ? `已改用 ${account.email}（原本是 ${previous.email}），行程的雲端綁定已重設` : "之前的登入沒記下帳號，行程的雲端綁定已重設，下次 status 會重新對上");
+        console.log(
+            previous
+                ? `已改用 ${account.email}（原本是 ${previous.email}），行程的雲端綁定已重設`
+                : "之前的登入沒記下帳號，行程的雲端綁定已重設，下次 status 會重新對上",
+        );
     }
     saveGdriveUser(account);
     console.log(`已登入 ${account.email}，refresh token 寫入 ${relative(ROOT, TOKEN_FILE)}`);
@@ -257,10 +263,15 @@ async function login(): Promise<void> {
 
 /** The account a token acts as. From Drive rather than userinfo, which `drive.file` alone does not grant. */
 async function driveAccount(token: string): Promise<GoogleUser> {
-    const res = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)", {
-        headers: { Authorization: `Bearer ${token}` },
-    });
-    const body = await res.json().catch(() => ({})) as { user?: { emailAddress?: string; displayName?: string; }; };
+    const res = await fetch(
+        "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)",
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
+    const body = (await res.json().catch(() => ({}))) as {
+        user?: { emailAddress?: string; displayName?: string };
+    };
     const email = body.user?.emailAddress;
     if (!res.ok || !email) throw new Error(`讀不到登入的帳號：HTTP ${res.status}`);
     return { email, name: body.user?.displayName || email };
@@ -274,12 +285,23 @@ async function accessToken(): Promise<string> {
     if (!refreshToken) throw new Error("還沒登入：先跑 pnpm run trip:sync login");
     const res = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
-        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" }),
+        body: new URLSearchParams({
+            client_id: clientId,
+            client_secret: clientSecret,
+            refresh_token: refreshToken,
+            grant_type: "refresh_token",
+        }),
     });
-    const body = await res.json().catch(() => ({})) as { access_token?: string; expires_in?: number; error?: string; };
+    const body = (await res.json().catch(() => ({}))) as {
+        access_token?: string;
+        expires_in?: number;
+        error?: string;
+    };
     // invalid_grant is the expired/revoked case — a consent screen still in "Testing" hits it after 7 days.
-    if (body.error === "invalid_grant") throw new Error("refresh token 失效，重跑 pnpm run trip:sync login");
-    if (!res.ok || !body.access_token) throw new Error(`取得 access token 失敗：${body.error ?? `HTTP ${res.status}`}`);
+    if (body.error === "invalid_grant")
+        throw new Error("refresh token 失效，重跑 pnpm run trip:sync login");
+    if (!res.ok || !body.access_token)
+        throw new Error(`取得 access token 失敗：${body.error ?? `HTTP ${res.status}`}`);
     setCachedAccessToken(body.access_token, body.expires_in ?? 3600);
     return body.access_token;
 }
@@ -293,7 +315,8 @@ async function accessToken(): Promise<string> {
  * role a profile id plays in the app.
  */
 function tripPath(tripId: string): string {
-    if (!isFileNameSafe(tripId)) throw new Error(`tripId「${tripId}」不能當檔名，這份行程沒辦法 checkout`);
+    if (!isFileNameSafe(tripId))
+        throw new Error(`tripId「${tripId}」不能當檔名，這份行程沒辦法 checkout`);
     return resolve(TRIPS_DIR, `${tripId}.yaml`);
 }
 
@@ -327,27 +350,34 @@ function checkedOutTripId(): string | null {
  * leave it to the user unless the file is identical to the working copy.
  */
 function displacedLinkTripId(): string | null {
-    if (!existsSync(LINK) || lstatSync(LINK).isSymbolicLink() || !existsSync(CHECKED_OUT_FILE)) return null;
+    if (!existsSync(LINK) || lstatSync(LINK).isSymbolicLink() || !existsSync(CHECKED_OUT_FILE))
+        return null;
     const tripId = readFileSync(CHECKED_OUT_FILE, "utf8").trim();
     return isFileNameSafe(tripId) ? tripId : null;
 }
 
 function linkMatchesWorkingCopy(tripId: string): boolean {
-    return hasWorkingCopy(tripId) && readFileSync(LINK, "utf8") === readFileSync(tripPath(tripId), "utf8");
+    return (
+        hasWorkingCopy(tripId) &&
+        readFileSync(LINK, "utf8") === readFileSync(tripPath(tripId), "utf8")
+    );
 }
 
 function displacedLinkError(tripId: string): Error {
     const link = relative(ROOT, LINK);
     const relink = `pnpm run trip:sync checkout ${tripId}`;
-    if (linkMatchesWorkingCopy(tripId)) return new Error(`${link} 不是 symlink 了，內容跟工作副本一樣，接回就好：\n  ${relink}`);
+    if (linkMatchesWorkingCopy(tripId))
+        return new Error(`${link} 不是 symlink 了，內容跟工作副本一樣，接回就好：\n  ${relink}`);
     const mkdir = existsSync(TRIPS_DIR) ? "" : `mkdir -p ${relative(ROOT, TRIPS_DIR)} && `;
-    return new Error([
-        `${link} 不是 symlink 了（上次 checkout 的是 ${tripId}），${hasWorkingCopy(tripId) ? "內容跟工作副本不一樣" : "工作副本也不見了"}。`,
-        "如果是存檔時整檔替換掉 symlink，修改都在這個檔裡，在 repo 根目錄搬回工作副本：",
-        `  ${mkdir}mv ${link} ${relative(ROOT, tripPath(tripId))}`,
-        "如果是另外放進來的檔，先把它移走。處理完再接回：",
-        `  ${relink}`,
-    ].join("\n"));
+    return new Error(
+        [
+            `${link} 不是 symlink 了（上次 checkout 的是 ${tripId}），${hasWorkingCopy(tripId) ? "內容跟工作副本不一樣" : "工作副本也不見了"}。`,
+            "如果是存檔時整檔替換掉 symlink，修改都在這個檔裡，在 repo 根目錄搬回工作副本：",
+            `  ${mkdir}mv ${link} ${relative(ROOT, tripPath(tripId))}`,
+            "如果是另外放進來的檔，先把它移走。處理完再接回：",
+            `  ${relink}`,
+        ].join("\n"),
+    );
 }
 
 /**
@@ -356,11 +386,12 @@ function displacedLinkError(tripId: string): Error {
  * next command.
  */
 function recordCheckout(tripId: string): void {
-    if (!existsSync(CHECKED_OUT_FILE) || readFileSync(CHECKED_OUT_FILE, "utf8").trim() !== tripId) writeFileSync(CHECKED_OUT_FILE, `${tripId}\n`);
+    if (!existsSync(CHECKED_OUT_FILE) || readFileSync(CHECKED_OUT_FILE, "utf8").trim() !== tripId)
+        writeFileSync(CHECKED_OUT_FILE, `${tripId}\n`);
 }
 
 /** Read before asking for a token, so that what is wrong on this machine does not hide behind a login or a network error. */
-function checkedOut(): { tripId: string; path: string; yaml: string; } {
+function checkedOut(): { tripId: string; path: string; yaml: string } {
     const tripId = checkedOutTripId();
     if (!tripId) {
         const displaced = displacedLinkTripId();
@@ -378,7 +409,11 @@ function saveRecord(tripId: string, record: TripSyncRecord): void {
 }
 
 /** The trip's record, rebound from the listing the way the app's `reconcileBindings` does (`rebindFor`). */
-async function recordFor(token: string, tripId: string, localYaml: string): Promise<TripSyncRecord | null> {
+async function recordFor(
+    token: string,
+    tripId: string,
+    localYaml: string,
+): Promise<TripSyncRecord | null> {
     const records = loadTripSyncMap();
     const rebind = rebindFor(records, tripId, tripId, localYaml, await listCloudTrips(token));
     if (!rebind) return records[tripId] ?? null;
@@ -402,7 +437,10 @@ function asStored(yaml: string, tripId: string): string {
 }
 
 function backup(label: string, content: string): void {
-    const path = resolve(BACKUP_DIR, `${label}.${new Date().toISOString().replace(/[:.]/g, "-")}.yaml`);
+    const path = resolve(
+        BACKUP_DIR,
+        `${label}.${new Date().toISOString().replace(/[:.]/g, "-")}.yaml`,
+    );
     mkdirSync(BACKUP_DIR, { recursive: true });
     writeFileSync(path, content);
     console.log(`原本的版本備份在 ${relative(ROOT, path)}`);
@@ -418,7 +456,8 @@ const DECISION_TEXT: Record<CloudSyncPlan["decision"], string> = {
 /** A plan in the words the commands print. */
 function describe(plan: CloudSyncPlan): string {
     // A push with no remote is not an edit to send: the bound file is gone, or nothing was ever bound.
-    if (plan.decision === "push" && !plan.remoteFile) return "雲端找不到這趟行程的檔案（可能被刪掉了），push 會另外建立一份新的";
+    if (plan.decision === "push" && !plan.remoteFile)
+        return "雲端找不到這趟行程的檔案（可能被刪掉了），push 會另外建立一份新的";
     return DECISION_TEXT[plan.decision];
 }
 
@@ -438,21 +477,32 @@ function report(tripId: string, plan: CloudSyncPlan, command: "pull" | "push"): 
         return;
     }
     console.error(describe(plan));
-    if (command === "pull" && plan.decision === "push" && plan.remoteFile) console.error("要捨棄本機的修改、改用雲端版本：pull --force（會先備份）");
-    if (command === "push" && plan.decision === "pull" && flags.force) console.error("push --force 只用來解衝突：本機沒有修改，照做只會用舊版蓋掉雲端的修改");
+    if (command === "pull" && plan.decision === "push" && plan.remoteFile)
+        console.error("要捨棄本機的修改、改用雲端版本：pull --force（會先備份）");
+    if (command === "push" && plan.decision === "pull" && flags.force)
+        console.error("push --force 只用來解衝突：本機沒有修改，照做只會用舊版蓋掉雲端的修改");
     process.exitCode = 1;
 }
 
 /** Terminal columns, not code units: CJK and fullwidth characters take two, which is what padStart/padEnd miss. */
 function displayWidth(text: string): number {
-    return Array.from(text).reduce((width, char) => width + (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(char) ? 2 : 1), 0);
+    return Array.from(text).reduce(
+        (width, char) =>
+            width +
+            (/[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6]/.test(
+                char,
+            )
+                ? 2
+                : 1),
+        0,
+    );
 }
 
 function padDisplay(text: string, width: number): string {
     return text + " ".repeat(Math.max(0, width - displayWidth(text)));
 }
 
-type CloudTrip = CloudTripFile & { tripId: string; };
+type CloudTrip = CloudTripFile & { tripId: string };
 
 /**
  * One Drive file per trip id, read the way the app's rebind reads duplicates: the copy this
@@ -463,7 +513,8 @@ function filePerTrip(files: CloudTripFile[]): Map<string, CloudTrip> {
     const chosen = new Map<string, CloudTrip>();
     for (const file of files) {
         if (!file.tripId) continue;
-        if (!chosen.has(file.tripId) || records[file.tripId]?.fileId === file.id) chosen.set(file.tripId, { ...file, tripId: file.tripId });
+        if (!chosen.has(file.tripId) || records[file.tripId]?.fileId === file.id)
+            chosen.set(file.tripId, { ...file, tripId: file.tripId });
     }
     return chosen;
 }
@@ -472,23 +523,40 @@ async function list(): Promise<void> {
     const files = await listCloudTrips(await accessToken());
     const trips = filePerTrip(files);
     const current = checkedOutTripId();
-    const rows = files.map(file => {
+    const rows = files.map((file) => {
         const trip = file.tripId ? trips.get(file.tripId) : undefined;
         return {
-            mark: trip && trip.id !== file.id ? "!" : trip?.tripId === current ? "*" : trip && hasWorkingCopy(trip.tripId) ? "·" : " ",
+            mark:
+                trip && trip.id !== file.id
+                    ? "!"
+                    : trip?.tripId === current
+                      ? "*"
+                      : trip && hasWorkingCopy(trip.tripId)
+                        ? "·"
+                        : " ",
             name: file.name,
             // Local time, since that is the clock the edit was made by.
-            modified: new Date(file.modifiedTime).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" }),
+            modified: new Date(file.modifiedTime).toLocaleString("sv-SE", {
+                dateStyle: "short",
+                timeStyle: "short",
+            }),
             tripId: file.tripId ?? "-",
         };
     });
-    const nameWidth = Math.max(displayWidth("行程"), ...rows.map(row => displayWidth(row.name)));
-    const modifiedWidth = Math.max(displayWidth("更新時間"), ...rows.map(row => displayWidth(row.modified)));
+    const nameWidth = Math.max(displayWidth("行程"), ...rows.map((row) => displayWidth(row.name)));
+    const modifiedWidth = Math.max(
+        displayWidth("更新時間"),
+        ...rows.map((row) => displayWidth(row.modified)),
+    );
     const account = loadGdriveUser();
     if (account) console.log(`${account.email} 的雲端行程：`);
-    console.log(`  ${padDisplay("行程", nameWidth)}  ${padDisplay("更新時間", modifiedWidth)}  tripId`);
+    console.log(
+        `  ${padDisplay("行程", nameWidth)}  ${padDisplay("更新時間", modifiedWidth)}  tripId`,
+    );
     for (const row of rows) {
-        console.log(`${row.mark} ${padDisplay(row.name, nameWidth)}  ${padDisplay(row.modified, modifiedWidth)}  ${row.tripId}`);
+        console.log(
+            `${row.mark} ${padDisplay(row.name, nameWidth)}  ${padDisplay(row.modified, modifiedWidth)}  ${row.tripId}`,
+        );
     }
     console.log("（* 目前 checkout，· 本機有副本，! 同一趟行程的重複檔，checkout 不會用它）");
 }
@@ -512,7 +580,10 @@ function resolveTrip(files: CloudTripFile[], query: string): CloudTrip {
     const stages = [
         (file: CloudTripFile) => file.tripId === query,
         (file: CloudTripFile) => file.name === query,
-        (file: CloudTripFile) => query.length >= MIN_ID_PREFIX && /^[0-9a-f-]+$/i.test(query) && !!file.tripId?.startsWith(needle),
+        (file: CloudTripFile) =>
+            query.length >= MIN_ID_PREFIX &&
+            /^[0-9a-f-]+$/i.test(query) &&
+            !!file.tripId?.startsWith(needle),
         (file: CloudTripFile) => file.name.toLowerCase().startsWith(needle),
         (file: CloudTripFile) => file.name.toLowerCase().includes(needle),
     ];
@@ -525,29 +596,50 @@ function resolveTrip(files: CloudTripFile[], query: string): CloudTrip {
         const candidates = new Map<CloudTripFile, string>();
         for (const file of matched) {
             const trip = file.tripId ? chosen.get(file.tripId) : file;
-            if (trip && !candidates.has(trip)) candidates.set(trip, file.name === trip.name ? file.name : `${file.name}（→ ${trip.name}）`);
+            if (trip && !candidates.has(trip))
+                candidates.set(
+                    trip,
+                    file.name === trip.name ? file.name : `${file.name}（→ ${trip.name}）`,
+                );
         }
         const [match, ...others] = candidates.keys();
         if (others.length > 0) {
             const width = Math.max(...[...candidates.values()].map(displayWidth));
-            throw new Error(`「${query}」對到 ${candidates.size} 份行程，再具體一點：\n${[...candidates].map(([trip, name]) => `  ${padDisplay(name, width)}  ${trip.tripId?.slice(0, 8) ?? "（沒有 tripId）"}`).join("\n")}`);
+            throw new Error(
+                `「${query}」對到 ${candidates.size} 份行程，再具體一點：\n${[...candidates].map(([trip, name]) => `  ${padDisplay(name, width)}  ${trip.tripId?.slice(0, 8) ?? "（沒有 tripId）"}`).join("\n")}`,
+            );
         }
         // The appProperty is written by an upload only, and a sync that finds nothing to send uploads nothing.
-        if (!match?.tripId) throw new Error(`「${query}」對到的雲端檔沒有 tripId，CLI 認不出是哪趟行程：在 app 改一下這趟行程再同步，上傳時會補上`);
+        if (!match?.tripId)
+            throw new Error(
+                `「${query}」對到的雲端檔沒有 tripId，CLI 認不出是哪趟行程：在 app 改一下這趟行程再同步，上傳時會補上`,
+            );
         return { ...match, tripId: match.tripId };
     }
     const shortId = query.length < MIN_ID_PREFIX && /^[0-9a-f-]+$/i.test(query);
-    throw new Error(`雲端找不到「${query}」${shortId ? `（tripId 至少要打 ${MIN_ID_PREFIX} 碼）` : ""}，用 list 看有哪些`);
+    throw new Error(
+        `雲端找不到「${query}」${shortId ? `（tripId 至少要打 ${MIN_ID_PREFIX} 碼）` : ""}，用 list 看有哪些`,
+    );
 }
 
 /** The trip `query` names, downloaded first when this machine holds no working copy of it. */
-async function checkoutTarget(query: string): Promise<{ tripId: string; name: string; existed: boolean; }> {
+async function checkoutTarget(
+    query: string,
+): Promise<{ tripId: string; name: string; existed: boolean }> {
     // A full id with a working copy needs nothing from Drive, so switching back to it works
     // offline. Matched by listing, not existsSync: macOS would find an id typed in the wrong case.
-    if (isFileNameSafe(query) && existsSync(TRIPS_DIR) && readdirSync(TRIPS_DIR).includes(`${query}.yaml`)) {
+    if (
+        isFileNameSafe(query) &&
+        existsSync(TRIPS_DIR) &&
+        readdirSync(TRIPS_DIR).includes(`${query}.yaml`)
+    ) {
         const yaml = readFileSync(tripPath(query), "utf8");
         // A copy saved mid-edit does not parse, and its trip name would read as the placeholder for none.
-        return { tripId: query, name: tripIdFromYaml(yaml) ? tripNameFromYaml(yaml) : query, existed: true };
+        return {
+            tripId: query,
+            name: tripIdFromYaml(yaml) ? tripNameFromYaml(yaml) : query,
+            existed: true,
+        };
     }
     const token = await accessToken();
     const match = resolveTrip(await listCloudTrips(token), query);
@@ -570,11 +662,18 @@ async function checkout(query: string): Promise<void> {
     // Any other regular file there may be the only copy of what it holds (one from before the
     // first checkout, say), so it goes to a backup before the link replaces it. Compared again
     // rather than trusting the check above: the download took long enough for a save to land.
-    if (existsSync(LINK) && !lstatSync(LINK).isSymbolicLink() && !(displaced && linkMatchesWorkingCopy(displaced))) backup("itinerary.local", readFileSync(LINK, "utf8"));
+    if (
+        existsSync(LINK) &&
+        !lstatSync(LINK).isSymbolicLink() &&
+        !(displaced && linkMatchesWorkingCopy(displaced))
+    )
+        backup("itinerary.local", readFileSync(LINK, "utf8"));
     rmSync(LINK, { force: true });
     symlinkSync(relative(dirname(LINK), tripPath(tripId)), LINK);
     recordCheckout(tripId);
-    console.log(`已切換到「${name}」：編輯 ${relative(ROOT, LINK)}${existed ? "（沿用本機副本，用 status 看跟雲端的差別）" : ""}`);
+    console.log(
+        `已切換到「${name}」：編輯 ${relative(ROOT, LINK)}${existed ? "（沿用本機副本，用 status 看跟雲端的差別）" : ""}`,
+    );
 }
 
 /** Why `push` would refuse the working copy, or null. */
@@ -653,19 +752,26 @@ async function push(): Promise<void> {
     const { file, record: pushed } = await plan.push(undefined);
     saveRecord(tripId, pushed);
     if (!plan.remoteFile) console.log(`已在雲端建立新檔「${file.name}」`);
-    else console.log(`已上傳到雲端「${file.name}」${forced ? "（以本機版本為準；Drive 的版本記錄還留著舊版）" : ""}`);
+    else
+        console.log(
+            `已上傳到雲端「${file.name}」${forced ? "（以本機版本為準；Drive 的版本記錄還留著舊版）" : ""}`,
+        );
     const link = plan.remoteFile?.shareLink;
     if (!link) return;
     // A device that pulls this version would offer to update the link, but only once the owner
     // opens it; refreshing here gets the new version to the people holding the link now.
-    if (flags["no-share"]) console.log(`沒有更新分享連結（--no-share），連結上還是舊版本。${RESHARE_HINT}`);
+    if (flags["no-share"])
+        console.log(`沒有更新分享連結（--no-share），連結上還是舊版本。${RESHARE_HINT}`);
     else await refreshShareLink(token, file.id, link, yaml);
 }
 
 /** Uploads `path` into the checked-out trip's Drive folder and prints the `attachments` entry to paste. */
 async function attach(path: string): Promise<void> {
     const date = flags.date;
-    if (!date || !isCalendarDate(date)) usageError("attach 要用 --date YYYY-MM-DD 指定附件屬於哪一天（事件那天；住宿用入住日），檔名會用它開頭");
+    if (!date || !isCalendarDate(date))
+        usageError(
+            "attach 要用 --date YYYY-MM-DD 指定附件屬於哪一天（事件那天；住宿用入住日），檔名會用它開頭",
+        );
     const { tripId, yaml } = checkedOut();
     if (!existsSync(path) || !lstatSync(path).isFile()) throw new Error(`找不到檔案 ${path}`);
     // The folder is found by trip.id and named from the trip, so both have to be readable.
@@ -679,14 +785,26 @@ async function attach(path: string): Promise<void> {
         label: flags.label,
     });
     console.log(`已上傳到「${trip.name}」的雲端資料夾：${uploaded.fileName}`);
-    console.log(`加到 ${date} 那個事件或住宿的 attachments 底下（保險、簽證這類整趟的文件放 trip.attachments），再 push：`);
-    console.log(dumpYaml([{ label: uploaded.label, fileId: uploaded.fileId }], { quoteStyle: "single", lineWidth: -1 }).trimEnd());
+    console.log(
+        `加到 ${date} 那個事件或住宿的 attachments 底下（保險、簽證這類整趟的文件放 trip.attachments），再 push：`,
+    );
+    console.log(
+        dumpYaml([{ label: uploaded.label, fileId: uploaded.fileId }], {
+            quoteStyle: "single",
+            lineWidth: -1,
+        }).trimEnd(),
+    );
 }
 
 const RESHARE_HINT = "要更新時，手機載入新版後到「工具 → 行程管理」按「更新分享連結」";
 
 /** Replaces the ciphertext behind `link` with `yaml`'s shared content (personal progress stripped), keeping its id and key, and records `publishedHash` back onto Drive. */
-async function refreshShareLink(token: string, fileId: string, link: ShareLinkRecord, yaml: string): Promise<void> {
+async function refreshShareLink(
+    token: string,
+    fileId: string,
+    link: ShareLinkRecord,
+    yaml: string,
+): Promise<void> {
     // A later push finds nothing to send and never gets here, so the message has to say the retry is the phone's.
     const failed = (reason: string) => {
         console.error(`雲端已經更新，但分享連結沒更新（重跑 push 不會再試）：${reason}`);
@@ -706,7 +824,12 @@ async function refreshShareLink(token: string, fileId: string, link: ShareLinkRe
         failed("Drive 上記的連結資料不完整，要分享得回手機重新產生一條");
         return;
     }
-    const updated = await updateHopBlob(link.id, link.editToken, payload, PERSISTENT_LINK_TTL_SECONDS);
+    const updated = await updateHopBlob(
+        link.id,
+        link.editToken,
+        payload,
+        PERSISTENT_LINK_TTL_SECONDS,
+    );
     if (!updated.ok) {
         if (updated.reason === "network") {
             failed(`連不到 hop。${RESHARE_HINT}`);
@@ -717,7 +840,9 @@ async function refreshShareLink(token: string, fileId: string, link: ShareLinkRe
         // but it does take the dead one off Drive, so later pushes stop failing here — until a
         // device that still holds it pushes it back, which only its next share can cure.
         const dropped = await clearDeadShareLink(token, fileId, link.id).catch(() => false);
-        failed(`hop 回報這條連結已經失效${dropped ? "，已從雲端拿掉" : ""}，要分享得回手機重新產生一條`);
+        failed(
+            `hop 回報這條連結已經失效${dropped ? "，已從雲端拿掉" : ""}，要分享得回手機重新產生一條`,
+        );
         return;
     }
     // Stamp the fresh publishedHash onto Drive so phones pulling this push immediately know
@@ -725,7 +850,8 @@ async function refreshShareLink(token: string, fileId: string, link: ShareLinkRe
     await updateCloudShareLink(token, fileId, {
         ...link,
         updatedAt: new Date().toISOString(),
-        expiresAt: updated.expiresAt !== null ? new Date(updated.expiresAt).toISOString() : link.expiresAt,
+        expiresAt:
+            updated.expiresAt !== null ? new Date(updated.expiresAt).toISOString() : link.expiresAt,
         publishedHash,
     }).catch(() => {});
     const url = buildShortShareUrl(link.id, link.key, SITE_URL);
@@ -759,11 +885,11 @@ const USAGE = `用法：pnpm run trip:sync <指令> [選項]
 const CLI_OPTIONS = {
     allowPositionals: true,
     options: {
-        "force": { type: "boolean", default: false },
+        force: { type: "boolean", default: false },
         "no-share": { type: "boolean", default: false },
-        "date": { type: "string" },
-        "label": { type: "string" },
-        "help": { type: "boolean", short: "h" },
+        date: { type: "string" },
+        label: { type: "string" },
+        help: { type: "boolean", short: "h" },
     },
 } as const;
 
@@ -780,8 +906,12 @@ function parseCli() {
         // Node quotes an option as '-h, --help' when it has a short alias.
         const quoted = /'([^']+)'/.exec(String(error))?.[1];
         const option = quoted?.match(/--[\w-]+/)?.[0] ?? quoted;
-        if (option && code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") return usageError(`沒有 ${option} 這個選項`);
-        if (option && code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") return usageError(`${option} ${option === "--date" || option === "--label" ? "要接一個值" : "不接值"}`);
+        if (option && code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")
+            return usageError(`沒有 ${option} 這個選項`);
+        if (option && code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE")
+            return usageError(
+                `${option} ${option === "--date" || option === "--label" ? "要接一個值" : "不接值"}`,
+            );
         return usageError(error instanceof Error ? error.message : String(error));
     }
 }
@@ -790,20 +920,37 @@ function parseCli() {
 function describeError(error: unknown): string {
     if (!(error instanceof Error)) return String(error);
     // A host with both IPv4 and IPv6 addresses fails as an AggregateError with an empty message.
-    const inner: unknown = error.cause instanceof AggregateError ? error.cause.errors[0] ?? error.cause : error.cause;
-    const cause = inner instanceof Error ? inner.message || (inner as NodeJS.ErrnoException).code || "" : "";
+    const inner: unknown =
+        error.cause instanceof AggregateError
+            ? (error.cause.errors[0] ?? error.cause)
+            : error.cause;
+    const cause =
+        inner instanceof Error ? inner.message || (inner as NodeJS.ErrnoException).code || "" : "";
     return cause && !error.message.includes(cause) ? `${error.message}（${cause}）` : error.message;
 }
 
 /** `takesArg` is what to say when the one argument is missing or doubled. */
-const COMMANDS: Record<string, { run: (arg: string) => Promise<void>; takesArg?: string; takesForce?: boolean; takesNoShare?: boolean; takesAttachOptions?: boolean; }> = {
+const COMMANDS: Record<
+    string,
+    {
+        run: (arg: string) => Promise<void>;
+        takesArg?: string;
+        takesForce?: boolean;
+        takesNoShare?: boolean;
+        takesAttachOptions?: boolean;
+    }
+> = {
     login: { run: login },
     list: { run: list },
     checkout: { run: checkout, takesArg: "checkout 要接一個行程名或 tripId（名稱有空白就加引號）" },
     status: { run: status },
     pull: { run: pull, takesForce: true },
     push: { run: push, takesForce: true, takesNoShare: true },
-    attach: { run: attach, takesArg: "attach 要接一個檔案路徑（有空白就加引號）", takesAttachOptions: true },
+    attach: {
+        run: attach,
+        takesArg: "attach 要接一個檔案路徑（有空白就加引號）",
+        takesAttachOptions: true,
+    },
 };
 
 const { positionals, values: flags } = parseCli();
@@ -821,7 +968,8 @@ if (command.takesArg && (args.length !== 1 || !args[0]?.trim())) usageError(comm
 if (!command.takesArg && args.length > 0) usageError(`${name} 不接參數`);
 if (flags.force && !command.takesForce) usageError("--force 只能用在 pull / push");
 if (flags["no-share"] && !command.takesNoShare) usageError("--no-share 只能用在 push");
-if ((flags.date !== undefined || flags.label !== undefined) && !command.takesAttachOptions) usageError("--date / --label 只能用在 attach");
+if ((flags.date !== undefined || flags.label !== undefined) && !command.takesAttachOptions)
+    usageError("--date / --label 只能用在 attach");
 // chmod rather than mkdir's mode, which applies only to a directory it creates: this one
 // holds the refresh token and, in the state file, a live access token.
 mkdirSync(SYNC_DIR, { recursive: true });
