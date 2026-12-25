@@ -12,7 +12,7 @@ import {
     onTestFinished,
     test,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import {
     type FakeFile,
     installFakeDrive,

@@ -1,8 +1,9 @@
 import { load } from "js-yaml";
+import vitePlus from "vite-plus/package.json";
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 // eslint-disable-next-line no-restricted-imports -- repo files sit outside src/lib
 import nodeVersion from "../.node-version?raw";
 
@@ -16,6 +17,7 @@ interface DependabotGroup {
 }
 
 const pkg = Object.values(import.meta.glob<{ scripts: Record<string, string>; devDependencies: Record<string, string>; }>("/package.json", { import: "default", eager: true }))[0];
+const workspace = load(Object.values(import.meta.glob<string>("/pnpm-workspace.yaml", { query: "?raw", import: "default", eager: true }))[0]!) as { catalog: Record<string, string>; };
 const github = import.meta.glob<string>("/.github/**/*.yml", { query: "?raw", import: "default", eager: true, exhaustive: true });
 const workflow = (name: string) => Object.values((load(github[`/.github/workflows/${name}.yml`]!) as Workflow).jobs);
 const actionsIn = (name: string) => workflow(name).flatMap(job => [job, ...job.steps ?? []]).flatMap(({ uses }) => uses && !uses.startsWith("./") ? [uses.replace(/@.*/, "")] : []);
@@ -34,6 +36,14 @@ it("check.yml 跑的就是 pnpm run ci 的每一步，加上 e2e", () => {
     const ran = workflow("check").flatMap(job => job.steps ?? []).flatMap(step => /^pnpm run (\S+)/.exec(step.run ?? "")?.[1] ?? []);
     const expected = [...steps(pkg?.scripts.ci).map(step => step === "test" ? "test:ci" : step), "test:e2e"];
     expect(ran.sort(), "check.yml 要和 package.json 的 ci 一致，不然本機過的 PR 上不會過，或反過來").toEqual(expected.sort());
+});
+
+it("catalog 裡的 vite 和 vitest 是這版 Vite+ 綁定的版本", () => {
+    const { vite, vitest } = vitePlus.dependencies;
+    expect(
+        workspace.catalog,
+        "升 Vite+ 時手動改 pnpm-workspace.yaml 的 catalog，四個版本一起換，對照 `npm view vite-plus@<新版本> dependencies`。不要用 `vp migrate`：它會拿 Oxlint 換掉 ESLint，.svelte 裡的錯就抓不到了",
+    ).toMatchObject({ vite, vitest, "@vitest/coverage-v8": vitest });
 });
 
 it("@types/node 的 major 跟著 .node-version", () => {

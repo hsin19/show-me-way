@@ -2,6 +2,13 @@ packages:
   - '.'
 allowBuilds:
   dprint: false
-  simple-git-hooks: false
   esbuild: true
   sharp: false
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vitest: 5.1.2
+  vite-plus: 1.11.1
+  '@vitest/coverage-v8': 5.1.2
+overrides:
+  vite@*: 'catalog:'
+  vitest@*: 'catalog:'

@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 
 // Test-only stand-ins for the browser globals vitest's node environment lacks.
 // Not measured by coverage (see vitest.config.ts) and never imported by app code.

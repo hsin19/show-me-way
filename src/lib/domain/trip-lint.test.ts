@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { parseYaml } from "./trip";
 import { lintItinerary } from "./trip-lint";
 // The src tsconfig has no node types, so a Vite `?raw` import stands in for readFileSync.

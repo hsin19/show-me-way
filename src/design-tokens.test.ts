@@ -3,7 +3,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 
 // Rules about files rather than behavior: the palette lives in app.css alone, and the few
 // places outside CSS that must repeat a value of it stay equal to it. A failure names the

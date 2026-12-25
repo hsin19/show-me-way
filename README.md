@@ -18,7 +18,7 @@
 
 ## 技術
 
-Svelte 5（runes）、TypeScript、Vite、Tailwind CSS v4、`vite-plugin-pwa`、`js-yaml`。
+Svelte 5（runes）、TypeScript、[Vite+](https://viteplus.dev)、Tailwind CSS v4、`vite-plugin-pwa`、`js-yaml`。
 
 ## 開發
 

@@ -9,7 +9,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { resolveShareLink } from "./share-link";
 
 const YAML = "trip:\n  name: 測試\n";

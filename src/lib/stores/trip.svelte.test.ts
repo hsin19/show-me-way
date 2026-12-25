@@ -28,7 +28,7 @@ import {
     it,
     onTestFinished,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { gdriveSync } from "./gdrive.svelte";
 import { settingsDraft } from "./settings-draft.svelte";
 import { shareLinks } from "./share-link.svelte";

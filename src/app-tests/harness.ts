@@ -10,7 +10,7 @@ import {
 import {
     afterEach,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 // The in-process counterpart of the Playwright fixtures: the whole App mounted into
 // happy-dom, driven only through the DOM, with the network and the device replaced at

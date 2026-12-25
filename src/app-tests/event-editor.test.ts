@@ -11,7 +11,7 @@ import {
 import {
     expect,
     test,
-} from "vitest";
+} from "vite-plus/test";
 import { installFakeDrive } from "./fake-drive";
 import {
     type AppPage,

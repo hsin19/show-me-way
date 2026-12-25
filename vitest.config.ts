@@ -3,7 +3,7 @@ import {
     fileURLToPath,
     URL,
 } from "node:url";
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite-plus";
 
 // Standalone test config so the app's Vite/PWA plugins aren't loaded for unit tests.
 // The svelte plugin is still required to compile $state runes in .svelte.ts modules.

@@ -7,7 +7,7 @@ import { lintItinerary } from "$lib/domain/trip-lint";
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 // eslint-disable-next-line no-restricted-imports -- repo files sit outside src/lib
 import readme from "../README.md?raw";
 // eslint-disable-next-line no-restricted-imports -- the generated schema sits outside src/lib

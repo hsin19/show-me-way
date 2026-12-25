@@ -8,7 +8,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { TRIP_ORIGINS_KEY } from "./trip-origin.svelte";
 
 // The store reads storage when its module is evaluated, so each test rebuilds the module

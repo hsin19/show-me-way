@@ -16,12 +16,18 @@ updates:
           - 'svelte'
           - 'svelte-*'
           - '@sveltejs/*'
-      vite:
+      # 每版 vite-plus 都綁定特定的 vite（vite-plus-core）和 vitest 版本，pnpm-workspace.yaml 的
+      # catalog 要手動跟著一起換，只升其中一個會錯開，所以不 auto-merge。
+      vite-plus-manual:
         patterns:
+          - 'vite-plus'
           - 'vite'
-          - 'vite-*'
+          - '@voidzero-dev/*'
           - 'vitest'
           - '@vitest/*'
+      pwa:
+        patterns:
+          - 'vite-plugin-pwa'
           - '@vite-pwa/*'
           - 'workbox-*'
       tailwind:
@@ -40,6 +46,15 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+      # 上面那組只收版本更新，同一批套件的安全性更新要另一組接住，不然會進 security、照常 auto-merge。
+      vite-plus-security-manual:
+        applies-to: security-updates
+        patterns:
+          - 'vite-plus'
+          - 'vite'
+          - '@voidzero-dev/*'
+          - 'vitest'
+          - '@vitest/*'
       # 安全性更新一個目錄合成一支 PR，不要一個套件一支；-manual 的套件有自己的安全性 group，要排在它前面
       # （套件只進第一個符合的 group）。
       security:
