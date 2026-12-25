@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { base64urlToBytes } from "./share";
 import {
     isEncryptedShareSupported,
@@ -117,7 +113,9 @@ describe("resealShareToken", () => {
         const b = await resealShareToken(SAMPLE_YAML, key);
         // The first 12 bytes are the IV. Same key plus same IV is the one thing that
         // breaks AES-GCM outright, so this is the invariant, not just tidiness.
-        expect(base64urlToBytes(a).subarray(0, 12)).not.toEqual(base64urlToBytes(b).subarray(0, 12));
+        expect(base64urlToBytes(a).subarray(0, 12)).not.toEqual(
+            base64urlToBytes(b).subarray(0, 12),
+        );
     });
 
     it("rejects a malformed key with a ShareLinkError", async () => {

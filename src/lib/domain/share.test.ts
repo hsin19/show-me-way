@@ -1,10 +1,4 @@
-import {
-    afterEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     buildShareUrl,
     buildShortShareUrl,
@@ -77,8 +71,10 @@ describe("isShareSupported", () => {
 
 describe("parseShareLink — inline (#s=)", () => {
     it("extracts the token from a full share URL", () => {
-        expect(parseShareLink("https://hsin19.github.io/show-me-way/#s=abc123"))
-            .toEqual({ kind: "inline", token: "abc123" });
+        expect(parseShareLink("https://hsin19.github.io/show-me-way/#s=abc123")).toEqual({
+            kind: "inline",
+            token: "abc123",
+        });
     });
 
     it("extracts the token from a bare hash fragment", () => {
@@ -95,26 +91,33 @@ describe("parseShareLink — inline (#s=)", () => {
     });
 
     it("rejects false sniffs from export YAML carrying &s= inside a URL field", () => {
-        const exportYaml = "# yaml-language-server: $schema=https://example.com/schema.json\n"
-            + "trip:\n  name: '測試'\n  hotels: []\ndays:\n"
-            + "  - day: 1\n    timeline:\n"
-            + "      - title: '店'\n        mapLink: 'https://example.com/?a=1&s=xyz'\n";
+        const exportYaml =
+            "# yaml-language-server: $schema=https://example.com/schema.json\n" +
+            "trip:\n  name: '測試'\n  hotels: []\ndays:\n" +
+            "  - day: 1\n    timeline:\n" +
+            "      - title: '店'\n        mapLink: 'https://example.com/?a=1&s=xyz'\n";
         expect(parseShareLink(exportYaml)).toBeNull();
     });
 
     it("round-trips through buildShareUrl output", async () => {
-        vi.stubGlobal("location", { origin: "https://hsin19.github.io", pathname: "/show-me-way/" });
+        vi.stubGlobal("location", {
+            origin: "https://hsin19.github.io",
+            pathname: "/show-me-way/",
+        });
         const link = parseShareLink(await buildShareUrl(SAMPLE_YAML));
         expect(link?.kind).toBe("inline");
-        expect(await decodeShareToken((link as { token: string; }).token)).toBe(SAMPLE_YAML);
+        expect(await decodeShareToken((link as { token: string }).token)).toBe(SAMPLE_YAML);
         vi.unstubAllGlobals();
     });
 });
 
 describe("parseShareLink — short (#h=)", () => {
     it("splits the id and key", () => {
-        expect(parseShareLink(`#h=abcd1234.${KEY22}`))
-            .toEqual({ kind: "short", id: "abcd1234", key: KEY22 });
+        expect(parseShareLink(`#h=abcd1234.${KEY22}`)).toEqual({
+            kind: "short",
+            id: "abcd1234",
+            key: KEY22,
+        });
     });
 
     it("round-trips through buildShortShareUrl output", () => {
@@ -142,16 +145,19 @@ describe("parseShareLink — short (#h=)", () => {
     });
 
     it("rejects false sniffs from export YAML carrying &h= inside a URL field", () => {
-        const exportYaml = "trip:\n  name: '測試'\ndays:\n  - day: 1\n    timeline:\n"
-            + "      - title: '店'\n        mapLink: 'https://example.com/?a=1&h=xyz'\n";
+        const exportYaml =
+            "trip:\n  name: '測試'\ndays:\n  - day: 1\n    timeline:\n" +
+            "      - title: '店'\n        mapLink: 'https://example.com/?a=1&h=xyz'\n";
         expect(parseShareLink(exportYaml)).toBeNull();
     });
 
     // Pins the precedence: every link that worked before the short form existed must
     // still take the identical path, even if something appends an `h` param to it.
     it("prefers the inline token when both params are present", () => {
-        expect(parseShareLink(`#s=abc123&h=abcd1234.${KEY22}`))
-            .toEqual({ kind: "inline", token: "abc123" });
+        expect(parseShareLink(`#s=abc123&h=abcd1234.${KEY22}`)).toEqual({
+            kind: "inline",
+            token: "abc123",
+        });
     });
 });
 
@@ -161,9 +167,14 @@ describe("URL hash helpers", () => {
     });
 
     it("buildShareUrl embeds a decodable token in the hash", async () => {
-        vi.stubGlobal("location", { origin: "https://hsin19.github.io", pathname: "/show-me-way/" });
+        vi.stubGlobal("location", {
+            origin: "https://hsin19.github.io",
+            pathname: "/show-me-way/",
+        });
         const url = await buildShareUrl(SAMPLE_YAML);
-        expect(url.startsWith(`https://hsin19.github.io/show-me-way/#${SHARE_HASH_PARAM}=`)).toBe(true);
+        expect(url.startsWith(`https://hsin19.github.io/show-me-way/#${SHARE_HASH_PARAM}=`)).toBe(
+            true,
+        );
 
         const token = url.split(`#${SHARE_HASH_PARAM}=`)[1]!;
         expect(await decodeShareToken(token)).toBe(SAMPLE_YAML);
@@ -177,8 +188,13 @@ describe("URL hash helpers", () => {
 
         // The GitHub Pages copy lives under a sub-path; a hardcoded origin would pass
         // every local check and only break there.
-        vi.stubGlobal("location", { origin: "https://hsin19.github.io", pathname: "/show-me-way/" });
-        expect(buildShortShareUrl("abcd1234", KEY22)).toBe(`https://hsin19.github.io/show-me-way/${suffix}`);
+        vi.stubGlobal("location", {
+            origin: "https://hsin19.github.io",
+            pathname: "/show-me-way/",
+        });
+        expect(buildShortShareUrl("abcd1234", KEY22)).toBe(
+            `https://hsin19.github.io/show-me-way/${suffix}`,
+        );
     });
 
     // hop decides the id format, not this app. A link minted from an id parseShareLink

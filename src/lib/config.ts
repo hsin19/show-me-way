@@ -35,19 +35,28 @@ export const SCHEMA_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main
  */
 export const SITE_URL = "https://trip.hsin19.com/";
 
-const DEFAULT_GOOGLE_CLIENT_ID = "849908319136-che7nc9nag6ua5gd3fipk9evme4ngjde.apps.googleusercontent.com";
+const DEFAULT_GOOGLE_CLIENT_ID =
+    "849908319136-che7nc9nag6ua5gd3fipk9evme4ngjde.apps.googleusercontent.com";
 
 /**
  * The web OAuth client behind Drive sync. The default is tied to this repo's authorized
  * JavaScript origins; `trip:sync`'s Desktop client has to sit in the same Cloud project.
  */
 export function googleClientId(): string {
-    return envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_GOOGLE_CLIENT_ID) ?? DEFAULT_GOOGLE_CLIENT_ID;
+    return (
+        envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_GOOGLE_CLIENT_ID) ??
+        DEFAULT_GOOGLE_CLIENT_ID
+    );
 }
 
 const DEFAULT_HOP_BASE_URL = "https://hop.hsin19.com";
 
 /** hop's origin, without a trailing slash. Anything that reduces to nothing falls back rather than making requests same-origin. */
 export function hopBaseUrl(): string {
-    return envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_HOP_BASE_URL)?.replace(/\/+$/, "") || DEFAULT_HOP_BASE_URL;
+    return (
+        envValue((import.meta.env as ImportMetaEnv | undefined)?.VITE_HOP_BASE_URL)?.replace(
+            /\/+$/,
+            "",
+        ) || DEFAULT_HOP_BASE_URL
+    );
 }

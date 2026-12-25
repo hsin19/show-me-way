@@ -1,12 +1,5 @@
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { appStorage } from "./app-storage";
 
 // The physical keys are the contract here: e2e seeds them, index.html's pre-paint script
@@ -48,9 +41,9 @@ describe("appStorage", () => {
         const { appStorage: early, useAppStorage } = await import("./app-storage");
         const entries = new Map<string, string>();
         useAppStorage({
-            get: name => entries.get(name) ?? null,
+            get: (name) => entries.get(name) ?? null,
             set: (name, value) => void entries.set(name, value),
-            remove: name => void entries.delete(name),
+            remove: (name) => void entries.delete(name),
             names: () => [...entries.keys()],
             sizeOf: () => 0,
         });

@@ -1,20 +1,8 @@
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    waitFor,
-} from "@testing-library/dom";
+import { screen, waitFor } from "@testing-library/dom";
 import type { UserEvent } from "@testing-library/user-event";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    type AppPage,
-    launchApp,
-    navTab,
-    openTripManagement,
-    status,
-} from "./harness";
+import { expect, test } from "vite-plus/test";
+import { type AppPage, launchApp, navTab, openTripManagement, status } from "./harness";
 
 // 行程管理頁（SettingsPanel.svelte — 工具分頁內的頁面，非模態）：YAML 編輯與
 // 儲存、自動備份還原、無效 YAML 的行內錯誤、未儲存草稿跨分頁保留
@@ -62,7 +50,9 @@ test("設定：貼上另一趟行程的 YAML，確認後另存為新行程，原
     await fill(editor(), otherTrip);
     await user.click(screen.getByRole("button", { name: "儲存並解析" }));
 
-    await waitFor(() => expect(status().textContent).toContain("已另存為新行程「改版行程」，原本的行程已保留"));
+    await waitFor(() =>
+        expect(status().textContent).toContain("已另存為新行程「改版行程」，原本的行程已保留"),
+    );
     await screen.findByRole("heading", { level: 2, name: "改版行程" });
     expect(page.dialogs).toEqual([expect.stringContaining("和目前的行程不是同一趟")]);
     // 另存的是那一趟本身，不是換了身分的副本：它的 trip.id 要原樣留著，才對得上它自己的雲端檔與分享連結。
@@ -147,6 +137,8 @@ test("編輯器：複製鈕可用，且保留手機輸入必要屬性與說明",
 
     // 說明卡：回復預設的入口與資料出境。入口是相對路徑：正式站在 /show-me-way/ 底下，
     // 開頭的 / 只在正式站 404。
-    expect(screen.getByRole("link", { name: "itinerary.yaml" }).getAttribute("href")).toBe("./itinerary.yaml");
+    expect(screen.getByRole("link", { name: "itinerary.yaml" }).getAttribute("href")).toBe(
+        "./itinerary.yaml",
+    );
     screen.getByText(/同步會把整份行程複製到你自己的 Drive/);
 });

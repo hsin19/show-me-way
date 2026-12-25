@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import {
     buildDayReport,
     classifyTimelineEvents,
@@ -61,14 +57,19 @@ describe("classifyTimelineEvents 的一天到凌晨 4 點", () => {
     it("凌晨 1:40 還是前一天：25:30 的事件進行中，隔天的時間軸還不算今天", () => {
         const events = [{ time: "20:00" }, { time: "25:30" }];
         const smallHours = new Date(2026, 5, 11, 1, 40);
-        expect(classifyTimelineEvents(events, "2026-06-10", smallHours)).toEqual(["past", "current"]);
+        expect(classifyTimelineEvents(events, "2026-06-10", smallHours)).toEqual([
+            "past",
+            "current",
+        ]);
         expect(classifyTimelineEvents(events, "2026-06-11", smallHours)).toBeNull();
     });
 });
 
 describe("eventStartMinutes", () => {
     it("start 有時間就用 start，跨到隔天的算過 1440", () => {
-        expect(eventStartMinutes({ start: "2026-06-11T14:00", time: "下午" }, "2026-06-11")).toBe(840);
+        expect(eventStartMinutes({ start: "2026-06-11T14:00", time: "下午" }, "2026-06-11")).toBe(
+            840,
+        );
         expect(eventStartMinutes({ start: "2026-06-12T00:55" }, "2026-06-11")).toBe(1495);
     });
 
@@ -81,73 +82,121 @@ describe("eventStartMinutes", () => {
 
 describe("formatEventTime", () => {
     it("time 有寫就照寫的顯示", () => {
-        expect(formatEventTime({ time: "整天", start: "2026-06-11T09:00" }, "2026-06-11")).toBe("整天");
+        expect(formatEventTime({ time: "整天", start: "2026-06-11T09:00" }, "2026-06-11")).toBe(
+            "整天",
+        );
     });
 
     it("沒有 time 才用 start / end 組：當天只顯示時刻，跨日像機票一樣標 +1，沒有所在日就帶 MM/DD", () => {
-        expect(formatEventTime({ start: "2026-06-11T14:00", end: "2026-06-11T15:30" }, "2026-06-11")).toBe("14:00 – 15:30");
-        expect(formatEventTime({ start: "2026-06-11T19:40", end: "2026-06-12T00:55" }, "2026-06-11")).toBe("19:40 – 00:55 +1");
-        expect(formatEventTime({ start: "2026-06-11", end: "2026-06-14T11:00" })).toBe("06/11 – 06/14 11:00");
+        expect(
+            formatEventTime({ start: "2026-06-11T14:00", end: "2026-06-11T15:30" }, "2026-06-11"),
+        ).toBe("14:00 – 15:30");
+        expect(
+            formatEventTime({ start: "2026-06-11T19:40", end: "2026-06-12T00:55" }, "2026-06-11"),
+        ).toBe("19:40 – 00:55 +1");
+        expect(formatEventTime({ start: "2026-06-11", end: "2026-06-14T11:00" })).toBe(
+            "06/11 – 06/14 11:00",
+        );
     });
 
     it("時間軸上只有日期的值：當天什麼都不顯示，別天顯示 +N", () => {
         expect(formatEventTime({ start: "2026-06-11" }, "2026-06-11")).toBe("");
-        expect(formatEventTime({ start: "2026-06-11", end: "2026-06-13" }, "2026-06-11")).toBe("+2");
+        expect(formatEventTime({ start: "2026-06-11", end: "2026-06-13" }, "2026-06-11")).toBe(
+            "+2",
+        );
     });
 });
 
 describe("findCurrentEventIndex", () => {
-    const timed = (...times: string[]) => times.map(time => ({ time }));
+    const timed = (...times: string[]) => times.map((time) => ({ time }));
 
     it("returns the last started event when now is between two events", () => {
-        expect(findCurrentEventIndex(timed("08:00", "12:00", "18:00"), "2026-06-11", new Date(2026, 5, 11, 14, 30)))
-            .toBe(1);
+        expect(
+            findCurrentEventIndex(
+                timed("08:00", "12:00", "18:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 14, 30),
+            ),
+        ).toBe(1);
     });
 
     it("returns null before the first event", () => {
-        expect(findCurrentEventIndex(timed("08:00", "12:00"), "2026-06-11", new Date(2026, 5, 11, 6, 0)))
-            .toBeNull();
+        expect(
+            findCurrentEventIndex(
+                timed("08:00", "12:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 6, 0),
+            ),
+        ).toBeNull();
     });
 
     it("returns the last timed event after everything started", () => {
-        expect(findCurrentEventIndex(timed("08:00", "12:00", "18:00"), "2026-06-11", new Date(2026, 5, 11, 23, 0)))
-            .toBe(2);
+        expect(
+            findCurrentEventIndex(
+                timed("08:00", "12:00", "18:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 23, 0),
+            ),
+        ).toBe(2);
     });
 
     it("treats an exact start time as started (inclusive)", () => {
-        expect(findCurrentEventIndex(timed("08:00", "12:00"), "2026-06-11", new Date(2026, 5, 11, 12, 0)))
-            .toBe(1);
+        expect(
+            findCurrentEventIndex(
+                timed("08:00", "12:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 12, 0),
+            ),
+        ).toBe(1);
     });
 
     it("skips events without a parseable time", () => {
-        expect(findCurrentEventIndex(timed("整天", "10:00", "自由活動", "15:00"), "2026-06-11", new Date(2026, 5, 11, 12, 0)))
-            .toBe(1);
+        expect(
+            findCurrentEventIndex(
+                timed("整天", "10:00", "自由活動", "15:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 12, 0),
+            ),
+        ).toBe(1);
     });
 
     it("returns null for empty or fully untimed lists", () => {
         expect(findCurrentEventIndex([], "2026-06-11", new Date(2026, 5, 11, 12, 0))).toBeNull();
-        expect(findCurrentEventIndex(timed("整天", "自由"), "2026-06-11", new Date(2026, 5, 11, 12, 0))).toBeNull();
+        expect(
+            findCurrentEventIndex(
+                timed("整天", "自由"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 12, 0),
+            ),
+        ).toBeNull();
     });
 
     it("picks the last started entry in display order for out-of-order times", () => {
-        expect(findCurrentEventIndex(timed("10:00", "14:00", "11:00"), "2026-06-11", new Date(2026, 5, 11, 11, 30)))
-            .toBe(2);
+        expect(
+            findCurrentEventIndex(
+                timed("10:00", "14:00", "11:00"),
+                "2026-06-11",
+                new Date(2026, 5, 11, 11, 30),
+            ),
+        ).toBe(2);
     });
 
     it("never selects an after-midnight (25:30) entry on the same day", () => {
-        expect(findCurrentEventIndex(timed("25:30"), "2026-06-11", new Date(2026, 5, 11, 23, 59)))
-            .toBeNull();
+        expect(
+            findCurrentEventIndex(timed("25:30"), "2026-06-11", new Date(2026, 5, 11, 23, 59)),
+        ).toBeNull();
     });
 
     it("treats a 00:00 event as started just after midnight (0 is not 'no time')", () => {
-        expect(findCurrentEventIndex(timed("00:00"), "2026-06-11", new Date(2026, 5, 11, 0, 5)))
-            .toBe(0);
+        expect(
+            findCurrentEventIndex(timed("00:00"), "2026-06-11", new Date(2026, 5, 11, 0, 5)),
+        ).toBe(0);
     });
 });
 
 describe("classifyTimelineEvents", () => {
     const today = "2026-06-11";
-    const timed = (...times: string[]) => times.map(time => ({ time }));
+    const timed = (...times: string[]) => times.map((time) => ({ time }));
 
     it("returns null when the day is not now's local date", () => {
         const now = new Date(2026, 5, 11, 14, 30);
@@ -157,23 +206,35 @@ describe("classifyTimelineEvents", () => {
     });
 
     it("classifies past / current / upcoming mid-day", () => {
-        expect(classifyTimelineEvents(timed("08:00", "12:00", "18:00"), today, new Date(2026, 5, 11, 14, 30)))
-            .toEqual(["past", "current", "upcoming"]);
+        expect(
+            classifyTimelineEvents(
+                timed("08:00", "12:00", "18:00"),
+                today,
+                new Date(2026, 5, 11, 14, 30),
+            ),
+        ).toEqual(["past", "current", "upcoming"]);
     });
 
     it("keeps untimed events as no-time (never dimmed)", () => {
-        expect(classifyTimelineEvents(timed("08:00", "整天", "12:00"), today, new Date(2026, 5, 11, 14, 30)))
-            .toEqual(["past", "no-time", "current"]);
+        expect(
+            classifyTimelineEvents(
+                timed("08:00", "整天", "12:00"),
+                today,
+                new Date(2026, 5, 11, 14, 30),
+            ),
+        ).toEqual(["past", "no-time", "current"]);
     });
 
     it("marks everything upcoming before the first event", () => {
-        expect(classifyTimelineEvents(timed("08:00", "12:00"), today, new Date(2026, 5, 11, 6, 0)))
-            .toEqual(["upcoming", "upcoming"]);
+        expect(
+            classifyTimelineEvents(timed("08:00", "12:00"), today, new Date(2026, 5, 11, 6, 0)),
+        ).toEqual(["upcoming", "upcoming"]);
     });
 
     it("keeps the last event current after everything started", () => {
-        expect(classifyTimelineEvents(timed("08:00", "12:00"), today, new Date(2026, 5, 11, 23, 0)))
-            .toEqual(["past", "current"]);
+        expect(
+            classifyTimelineEvents(timed("08:00", "12:00"), today, new Date(2026, 5, 11, 23, 0)),
+        ).toEqual(["past", "current"]);
     });
 
     it("returns an empty array for an empty timeline on today", () => {
@@ -181,13 +242,19 @@ describe("classifyTimelineEvents", () => {
     });
 
     it("uses display-order semantics for out-of-order times", () => {
-        expect(classifyTimelineEvents(timed("10:00", "14:00", "11:00"), today, new Date(2026, 5, 11, 11, 30)))
-            .toEqual(["past", "past", "current"]);
+        expect(
+            classifyTimelineEvents(
+                timed("10:00", "14:00", "11:00"),
+                today,
+                new Date(2026, 5, 11, 11, 30),
+            ),
+        ).toEqual(["past", "past", "current"]);
     });
 
     it("treats just after the 04:00 rollover as today (local time, no UTC shift)", () => {
-        expect(classifyTimelineEvents(timed("08:00"), today, new Date(2026, 5, 11, 4, 30)))
-            .toEqual(["upcoming"]);
+        expect(classifyTimelineEvents(timed("08:00"), today, new Date(2026, 5, 11, 4, 30))).toEqual(
+            ["upcoming"],
+        );
     });
 });
 
@@ -210,7 +277,11 @@ describe("getNextEventInfo / formatNextEventLabel", () => {
     });
 
     it("normalizes single-digit hours with zero-padding", () => {
-        const info = getNextEventInfo([{ time: "9:30", title: "出發" }], today, new Date(2026, 5, 11, 8, 0));
+        const info = getNextEventInfo(
+            [{ time: "9:30", title: "出發" }],
+            today,
+            new Date(2026, 5, 11, 8, 0),
+        );
         expect(info?.time).toBe("09:30");
     });
 
@@ -245,10 +316,17 @@ describe("getNextEventInfo / formatNextEventLabel", () => {
     });
 
     it("formats the capsule label", () => {
-        expect(formatNextEventLabel({ kind: "upcoming", title: "景福宮", time: "14:00", minutesUntil: 90 }))
-            .toBe("接下來 14:00 景福宮");
-        expect(formatNextEventLabel({ kind: "current", title: "景福宮", time: "14:00" }))
-            .toBe("進行中：景福宮");
+        expect(
+            formatNextEventLabel({
+                kind: "upcoming",
+                title: "景福宮",
+                time: "14:00",
+                minutesUntil: 90,
+            }),
+        ).toBe("接下來 14:00 景福宮");
+        expect(formatNextEventLabel({ kind: "current", title: "景福宮", time: "14:00" })).toBe(
+            "進行中：景福宮",
+        );
     });
 });
 
@@ -257,7 +335,9 @@ describe("findScrollTargetEventIndex", () => {
 
     it("returns null when dayDate is not today", () => {
         const events = [{ time: "08:00" }, { time: "12:00" }];
-        expect(findScrollTargetEventIndex(events, "2026-06-12", new Date(2026, 5, 11, 14, 30))).toBeNull();
+        expect(
+            findScrollTargetEventIndex(events, "2026-06-12", new Date(2026, 5, 11, 14, 30)),
+        ).toBeNull();
     });
 
     it("returns null before the first event has started", () => {
@@ -327,7 +407,12 @@ describe("isCheckoutDay", () => {
 
 describe("buildDayReport", () => {
     const hotels = [
-        { title: "弘大公寓", address: "首爾麻浦區楊花路 123", start: "2026-06-11", end: "2026-06-14" },
+        {
+            title: "弘大公寓",
+            address: "首爾麻浦區楊花路 123",
+            start: "2026-06-11",
+            end: "2026-06-14",
+        },
         { title: "明洞飯店", address: "首爾中區明洞街 45", start: "2026-06-14", end: "2026-06-16" },
     ];
 
@@ -380,12 +465,22 @@ describe("buildDayReport", () => {
     });
 
     it("assigns the changeover night to the next hotel (checkout day excluded)", () => {
-        const day = { day: 4, date: "2026-06-14", title: "明洞", timeline: [{ time: "10:00", title: "換飯店" }] };
+        const day = {
+            day: 4,
+            date: "2026-06-14",
+            title: "明洞",
+            timeline: [{ time: "10:00", title: "換飯店" }],
+        };
         expect(buildDayReport(day, hotels, "首爾自由行")).toContain("今晚住宿：明洞飯店");
     });
 
     it("reports 未安排 when no hotel covers the night (e.g. departure day)", () => {
-        const day = { day: 6, date: "2026-06-16", title: "回程", timeline: [{ time: "18:00", title: "回程班機" }] };
+        const day = {
+            day: 6,
+            date: "2026-06-16",
+            title: "回程",
+            timeline: [{ time: "18:00", title: "回程班機" }],
+        };
         expect(buildDayReport(day, hotels, "首爾自由行")).toContain("今晚住宿：未安排");
     });
 
@@ -397,7 +492,12 @@ describe("buildDayReport", () => {
     });
 
     it("omits a blank time from the event line", () => {
-        const day = { day: 3, date: "2026-06-13", title: "弘大", timeline: [{ time: "", title: "睡到自然醒" }] };
+        const day = {
+            day: 3,
+            date: "2026-06-13",
+            title: "弘大",
+            timeline: [{ time: "", title: "睡到自然醒" }],
+        };
         expect(buildDayReport(day, hotels, "首爾自由行")).toContain("・睡到自然醒");
     });
 });
@@ -409,9 +509,16 @@ describe("getCountdownText", () => {
     };
 
     it("keeps counting through the small hours of the first date, which are still the eve", () => {
-        expect(getCountdownText(trip, new Date("2026-06-11T02:00:00+08:00"))).toBe("即將出發 12時 0分");
+        expect(getCountdownText(trip, new Date("2026-06-11T02:00:00+08:00"))).toBe(
+            "即將出發 12時 0分",
+        );
         // A day 1 that opens before 04:00 has already begun then: no negative countdown.
-        expect(getCountdownText({ start: "2026-06-11", departure: "2026-06-11T02:00:00" }, new Date("2026-06-11T03:00:00"))).toBeNull();
+        expect(
+            getCountdownText(
+                { start: "2026-06-11", departure: "2026-06-11T02:00:00" },
+                new Date("2026-06-11T03:00:00"),
+            ),
+        ).toBeNull();
     });
 
     it("has nothing to count from the first day on", () => {
@@ -435,11 +542,15 @@ describe("getCountdownText", () => {
 
 describe("mapSearch", () => {
     it("uses Naver when provider is 'naver'", () => {
-        expect(mapSearch("엘양호텔", "naver")).toBe("https://map.naver.com/p/search/%EC%97%98%EC%96%91%ED%98%B8%ED%85%94");
+        expect(mapSearch("엘양호텔", "naver")).toBe(
+            "https://map.naver.com/p/search/%EC%97%98%EC%96%91%ED%98%B8%ED%85%94",
+        );
     });
 
     it("uses Google Maps for 'google'", () => {
-        expect(mapSearch("Tokyo Tower", "google")).toBe("https://www.google.com/maps/search/?api=1&query=Tokyo%20Tower");
+        expect(mapSearch("Tokyo Tower", "google")).toBe(
+            "https://www.google.com/maps/search/?api=1&query=Tokyo%20Tower",
+        );
     });
 
     it("falls back to Google Maps when provider is undefined or unknown", () => {

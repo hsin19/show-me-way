@@ -1,26 +1,8 @@
-import {
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
-import {
-    fireEvent,
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
+import { serializeToYaml, validateYaml } from "$lib/domain/trip";
+import { fireEvent, screen, waitFor, within } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
 import { installFakeDrive } from "./fake-drive";
-import {
-    type AppPage,
-    createPage,
-    firstDayChip,
-    launchApp,
-    navTab,
-    status,
-} from "./harness";
+import { type AppPage, createPage, firstDayChip, launchApp, navTab, status } from "./harness";
 
 // 編輯模式：卡片標題旁的 ⋯ →「編輯行程」打開後，畫面換成整趟行程的草稿，每個字都直接是輸入框，
 // 事件可以插入、刪除、上下移動；改完按日期列右邊的 ✓ 一次存回 showmeway_user_yaml，一個復原退回
@@ -66,15 +48,17 @@ const ORIGINAL = TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T2
 const stored = () => window.localStorage.getItem("showmeway_user_yaml");
 
 /** Event titles in the order the open day shows them, outside edit mode. */
-const order = () => screen.getAllByText(/^(早餐|午餐|晚班機|咖啡)$/).map(el => el.textContent);
+const order = () => screen.getAllByText(/^(早餐|午餐|晚班機|咖啡)$/).map((el) => el.textContent);
 
 /** The same in edit mode, where every title is an input. */
 const titleInputs = () => screen.queryAllByLabelText<HTMLInputElement>("標題");
-const editing = () => titleInputs().map(el => el.value);
+const editing = () => titleInputs().map((el) => el.value);
 
 /** An entry's editor in edit mode, found by what its title input holds. */
 function card(title: string): HTMLElement {
-    const panel = titleInputs().find(el => el.value === title)?.closest<HTMLElement>(".panel");
+    const panel = titleInputs()
+        .find((el) => el.value === title)
+        ?.closest<HTMLElement>(".panel");
     if (!panel) throw new Error(`no card editing ${title}`);
     return panel;
 }
@@ -133,13 +117,15 @@ test("一次改好幾張卡，按一次完成就一起存，一個復原全部�
     await page.fill(within(card("午餐")).getByLabelText("標題"), "午餐改名");
     await saved(page);
 
-    expect(stored()).toBe(TRIP(`      - time: '09:00'
+    expect(stored()).toBe(
+        TRIP(`      - time: '09:00'
         title: 早餐
         desc: 改過的早餐
       - time: '12:00'
         title: 午餐改名
         address: Via Roma 1
-${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
 
     await waitFor(() => expect(status().textContent).toContain("已儲存修改"));
     await page.user.click(within(status()).getByRole("button", { name: "復原" }));
@@ -150,21 +136,29 @@ test("時間可以在起訖時間和文字之間切換，切過去會帶入原�
     const page = await editMode();
 
     // 起訖時間排第一個：鼓勵用 App 讀得懂的寫法。
-    expect(within(within(card("午餐")).getByRole("group", { name: "時間寫法" })).getAllByRole("button").map(el => el.textContent.trim())).toEqual(["起訖時間", "文字"]);
+    expect(
+        within(within(card("午餐")).getByRole("group", { name: "時間寫法" }))
+            .getAllByRole("button")
+            .map((el) => el.textContent.trim()),
+    ).toEqual(["起訖時間", "文字"]);
     await page.user.click(within(card("午餐")).getByRole("button", { name: "起訖時間" }));
     expect(within(card("午餐")).getByLabelText<HTMLInputElement>("開始").value).toBe("12:00");
     await page.fill(within(card("午餐")).getByLabelText("結束"), "13:30");
 
     await page.user.click(within(card("晚班機")).getByRole("button", { name: "文字" }));
-    expect(within(card("晚班機")).getByLabelText<HTMLInputElement>("時間").value).toBe("19:00 - 21:00");
+    expect(within(card("晚班機")).getByLabelText<HTMLInputElement>("時間").value).toBe(
+        "19:00 - 21:00",
+    );
 
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}      - start: '2099-03-01T12:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}      - start: '2099-03-01T12:00'
         end: '2099-03-01T13:30'
         title: 午餐
       - time: '19:00 - 21:00'
         title: 晚班機
-`));
+`),
+    );
 });
 
 test("存不了的不放人走：卡片上說原因、toast 指出是哪一張，改好再按完成才存", async () => {
@@ -204,8 +198,12 @@ test("事件可以插入、刪除、上下移動；手動排的順序存檔時�
     await page.user.click(within(card("晚班機")).getByRole("button", { name: "上移" }));
     expect(editing()).toEqual(["早餐", "晚班機", "午餐"]);
     // 最上面那張不能再上移，最下面那張不能再下移。
-    expect(within(card("早餐")).getByRole<HTMLButtonElement>("button", { name: "上移" }).disabled).toBe(true);
-    expect(within(card("午餐")).getByRole<HTMLButtonElement>("button", { name: "下移" }).disabled).toBe(true);
+    expect(
+        within(card("早餐")).getByRole<HTMLButtonElement>("button", { name: "上移" }).disabled,
+    ).toBe(true);
+    expect(
+        within(card("午餐")).getByRole<HTMLButtonElement>("button", { name: "下移" }).disabled,
+    ).toBe(true);
 
     await page.user.click(within(card("午餐")).getByRole("button", { name: "刪除這個事件" }));
     expect(editing()).toEqual(["早餐", "晚班機"]);
@@ -226,9 +224,11 @@ test("事件可以插入、刪除、上下移動；手動排的順序存檔時�
     await saved(page);
     // 晚班機是手動移的、時間沒變，留在原地；咖啡 20:00 排在晚班機 19:00 前面不對，就位到它後面。
     expect(order()).toEqual(["早餐", "晚班機", "咖啡"]);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}${FLIGHT("19:00", "2099-03-01T21:00")}      - start: '2099-03-01T20:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}${FLIGHT("19:00", "2099-03-01T21:00")}      - start: '2099-03-01T20:00'
         title: 咖啡
-`));
+`),
+    );
 });
 
 test("事件的其他欄位：類型、當地名稱、條列、地點、連結都能加能改能刪", async () => {
@@ -255,7 +255,8 @@ test("事件的其他欄位：類型、當地名稱、條列、地點、連結�
     await add("條列");
 
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
         title: 午餐
         type: must-go
         bullets:
@@ -264,7 +265,8 @@ test("事件的其他欄位：類型、當地名稱、條列、地點、連結�
         links:
           - label: 官網
             url: https://example.com
-${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
 });
 
 test("電話、Email 各有自己的新增鈕，只打號碼或信箱，存成 tel: / mailto:", async () => {
@@ -287,14 +289,16 @@ test("電話、Email 各有自己的新增鈕，只打號碼或信箱，存成 t
     expect(within(lunch()).getAllByLabelText("連結電話")).toHaveLength(2);
 
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
         title: 午餐
         links:
           - label: 訂位
             url: tel:+81312345678
           - label: 客服
             url: mailto:help@example.com
-${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
 });
 
 test("電話欄還沒填號碼就切到工具再回來，回來還是電話欄，填了號碼照樣存成 tel:", async () => {
@@ -307,16 +311,20 @@ test("電話欄還沒填號碼就切到工具再回來，回來還是電話欄�
     // 切走再回來，編輯卡整張重建，留下來的只有草稿。
     await page.user.click(navTab("工具"));
     await page.user.click(navTab("行程"));
-    await waitFor(() => expect(within(lunch()).getByLabelText<HTMLInputElement>("連結文字").value).toBe("訂位"));
+    await waitFor(() =>
+        expect(within(lunch()).getByLabelText<HTMLInputElement>("連結文字").value).toBe("訂位"),
+    );
     await page.fill(within(lunch()).getByLabelText("連結電話"), "+81 3 1234 5678");
 
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
         title: 午餐
         links:
           - label: 訂位
             url: tel:+81312345678
-${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
 });
 
 test("存檔被擋下時，只填了文字的電話欄還是電話欄，補上號碼再存照樣是 tel:", async () => {
@@ -334,12 +342,14 @@ test("存檔被擋下時，只填了文字的電話欄還是電話欄，補上�
     await page.fill(within(lunch()).getByLabelText("連結電話"), "+81 3 1234 5678");
     await page.fill(within(breakfast).getByLabelText("標題"), "早餐");
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}      - time: '12:00'
         title: 午餐
         links:
           - label: 訂位
             url: tel:+81312345678
-${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
 });
 
 test("已經存的 tel: 連結在編輯時是電話欄，只顯示號碼，改完還是 tel:", async () => {
@@ -371,7 +381,11 @@ test("這一天的標題、節奏、天氣城市可以改，標題不能空白",
 
     await page.fill(screen.getByLabelText("這天的標題"), "佛羅倫斯");
     await saved(page);
-    expect(stored()).toBe(TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), { day: "    pace: 慢慢走\n    city: Florence\n" }).replace("title: 第一天", "title: 佛羅倫斯"));
+    expect(stored()).toBe(
+        TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), {
+            day: "    pace: 慢慢走\n    city: Florence\n",
+        }).replace("title: 第一天", "title: 佛羅倫斯"),
+    );
 });
 
 test("總覽：行程名稱、城市、語言、地圖與住宿都能改，住宿可以新增和刪除", async () => {
@@ -388,7 +402,9 @@ test("總覽：行程名稱、城市、語言、地圖與住宿都能改，住�
     await page.user.click(screen.getByRole("button", { name: "新增住宿" }));
     await page.fill(within(card("")).getByLabelText("標題"), "第二間飯店");
     // 新的住宿從上一間的退房日接著住。
-    expect(within(card("第二間飯店")).getByLabelText<HTMLInputElement>("入住日期").value).toBe("2099-03-02");
+    expect(within(card("第二間飯店")).getByLabelText<HTMLInputElement>("入住日期").value).toBe(
+        "2099-03-02",
+    );
     await page.user.click(within(card("測試飯店")).getByRole("button", { name: "刪除這個住宿" }));
 
     await saved(page);
@@ -410,7 +426,9 @@ ${moved}`;
 const dayChip = (n: number) => document.querySelectorAll<HTMLElement>("button[data-day]")[n]!;
 
 test("事件可以搬到別天：時刻不變、日期跟著換，到了那天照時間就位", async () => {
-    const TWO_DAYS = TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), { laterDays: SECOND_DAY() });
+    const TWO_DAYS = TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), {
+        laterDays: SECOND_DAY(),
+    });
     const page = await editMode(TWO_DAYS);
 
     await page.user.selectOptions(within(card("晚班機")).getByLabelText("移到別天"), "2099-03-02");
@@ -424,7 +442,17 @@ test("事件可以搬到別天：時刻不變、日期跟著換，到了那天�
     expect(editing()).toEqual(["皮蒂宮", "午餐", "晚班機"]);
 
     await saved(page);
-    expect(stored()).toBe(TRIP(BREAKFAST("09:00"), { laterDays: SECOND_DAY(LUNCH + FLIGHT("19:00", "2099-03-02T21:00").replace("2099-03-01T19:00", "2099-03-02T19:00")) }));
+    expect(stored()).toBe(
+        TRIP(BREAKFAST("09:00"), {
+            laterDays: SECOND_DAY(
+                LUNCH +
+                    FLIGHT("19:00", "2099-03-02T21:00").replace(
+                        "2099-03-01T19:00",
+                        "2099-03-02T19:00",
+                    ),
+            ),
+        }),
+    );
 });
 
 test("編輯中改了住宿日期，每一天的「回飯店休息」馬上跟著變，取消就回到原本", async () => {
@@ -445,7 +473,8 @@ test("編輯中改了住宿日期，每一天的「回飯店休息」馬上跟�
 });
 
 /** Picks a date the way the native picker hands one over: whole, in one change. */
-const pickDate = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pickDate = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const dayChips = () => document.querySelectorAll("button[data-day]").length;
 
 test("總覽的起訖日期：延長會補上自由活動的空白天，編輯中就能切過去改", async () => {
@@ -459,11 +488,19 @@ test("總覽的起訖日期：延長會補上自由活動的空白天，編輯�
     expect(await screen.findByDisplayValue("自由活動")).toBeTruthy();
 
     await saved(page);
-    expect(stored()).toBe(TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), { laterDays: "  - date: '2099-03-02'\n    title: 自由活動\n    timeline: []\n" }));
+    expect(stored()).toBe(
+        TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), {
+            laterDays: "  - date: '2099-03-02'\n    title: 自由活動\n    timeline: []\n",
+        }),
+    );
 });
 
 test("總覽的起訖日期：縮短掉有事件的天要先確認，結束早於開始會擋下來", async () => {
-    const page = await launchApp(TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), { laterDays: SECOND_DAY() }));
+    const page = await launchApp(
+        TRIP(BREAKFAST("09:00") + LUNCH + FLIGHT("19:00", "2099-03-01T21:00"), {
+            laterDays: SECOND_DAY(),
+        }),
+    );
     await screen.findByRole("heading", { level: 2, name: "編輯測試" });
     await startEditing(page);
 
@@ -480,20 +517,28 @@ test("總覽的起訖日期：縮短掉有事件的天要先確認，結束早�
     pickDate("開始日期", "2099-03-02");
     await waitFor(() => expect(dayChips()).toBe(1));
     await saved(page);
-    expect(stored()).toBe(canonical(`trip:
+    expect(stored()).toBe(
+        canonical(`trip:
   name: 編輯測試
   id: t-edit
   hotels:
 ${HOTEL}days:
-${SECOND_DAY()}`));
+${SECOND_DAY()}`),
+    );
 });
 
 /** Edit mode on day 1, signed in to Drive with a token in hand, against a fake Drive. */
 async function editModeOnDrive() {
     const page = createPage({ yaml: ORIGINAL });
     // 已連線、手上有 token：選完檔案那一下已經用掉點擊，不能再跳登入視窗。
-    window.localStorage.setItem("showmeway_gdrive_user", JSON.stringify({ email: "tester@example.com", name: "測試者" }));
-    window.localStorage.setItem("showmeway_gdrive_token", JSON.stringify({ token: "app-test-token", expiresAt: Date.now() + 3600_000 }));
+    window.localStorage.setItem(
+        "showmeway_gdrive_user",
+        JSON.stringify({ email: "tester@example.com", name: "測試者" }),
+    );
+    window.localStorage.setItem(
+        "showmeway_gdrive_token",
+        JSON.stringify({ token: "app-test-token", expiresAt: Date.now() + 3600_000 }),
+    );
     const drive = installFakeDrive(page);
     await page.goto("/");
     await waitFor(firstDayChip);
@@ -505,7 +550,10 @@ async function editModeOnDrive() {
 
 /** Picks `fileName` for 早餐 and uploads it under `name`, or under the file's own name. */
 async function uploadTo(page: AppPage, fileName: string, name?: string) {
-    await page.user.upload(within(card("早餐")).getByLabelText("選擇附件檔案"), new File(["%PDF-1.4"], fileName, { type: "application/pdf" }));
+    await page.user.upload(
+        within(card("早餐")).getByLabelText("選擇附件檔案"),
+        new File(["%PDF-1.4"], fileName, { type: "application/pdf" }),
+    );
     if (name !== undefined) await page.fill(within(card("早餐")).getByLabelText("上傳檔名"), name);
     await page.user.click(within(card("早餐")).getByRole("button", { name: "上傳" }));
     await waitFor(() => expect(status().textContent).toContain("已上傳"));
@@ -514,21 +562,32 @@ async function uploadTo(page: AppPage, fileName: string, name?: string) {
 test("編輯中可以把車票上傳到這趟的 Drive 資料夾：先取名，檔名是日期加名稱，按完成後掛在那個事件上", async () => {
     const { page, drive } = await editModeOnDrive();
 
-    await page.user.upload(within(card("早餐")).getByLabelText("選擇附件檔案"), new File(["%PDF-1.4"], "IMG_0123.pdf", { type: "application/pdf" }));
+    await page.user.upload(
+        within(card("早餐")).getByLabelText("選擇附件檔案"),
+        new File(["%PDF-1.4"], "IMG_0123.pdf", { type: "application/pdf" }),
+    );
     // 名稱先填原檔名，上傳前改；送出去之前 Drive 上什麼都沒有。
-    expect(within(card("早餐")).getByLabelText<HTMLInputElement>("上傳檔名").value).toBe("IMG_0123");
+    expect(within(card("早餐")).getByLabelText<HTMLInputElement>("上傳檔名").value).toBe(
+        "IMG_0123",
+    );
     expect(drive.attachments()).toEqual([]);
     await uploadTo(page, "IMG_0123.pdf", "車票 去程");
 
-    const tripFolder = drive.folders().find(folder => folder.tripId === "t-edit");
-    expect(drive.attachments().map(({ name, parents, size }) => ({ name, parents, size }))).toEqual([{ name: "990301 車票 去程.pdf", parents: [tripFolder?.id], size: 8 }]);
-    expect(within(card("早餐")).getByLabelText<HTMLInputElement>("附件名稱").value).toBe("車票 去程");
+    const tripFolder = drive.folders().find((folder) => folder.tripId === "t-edit");
+    expect(drive.attachments().map(({ name, parents, size }) => ({ name, parents, size }))).toEqual(
+        [{ name: "990301 車票 去程.pdf", parents: [tripFolder?.id], size: 8 }],
+    );
+    expect(within(card("早餐")).getByLabelText<HTMLInputElement>("附件名稱").value).toBe(
+        "車票 去程",
+    );
 
     await saved(page);
-    expect(stored()).toBe(TRIP(`${BREAKFAST("09:00")}        attachments:
+    expect(stored()).toBe(
+        TRIP(`${BREAKFAST("09:00")}        attachments:
           - label: 車票 去程
             fileId: ${drive.attachments()[0]!.id}
-${LUNCH}${FLIGHT("19:00", "2099-03-01T21:00")}`));
+${LUNCH}${FLIGHT("19:00", "2099-03-01T21:00")}`),
+    );
     expect(drive.attachments()[0]!.trashed).toBeUndefined();
 });
 
@@ -572,7 +631,11 @@ test("只有編輯模式才有輸入框，住宿節點不能改；草稿切分�
     await page.fill(within(card("早餐")).getByLabelText("說明"), "改過的說明");
     await page.user.click(navTab("工具"));
     await page.user.click(navTab("行程"));
-    await waitFor(() => expect(within(card("早餐")).getByLabelText<HTMLTextAreaElement>("說明").value).toBe("改過的說明"));
+    await waitFor(() =>
+        expect(within(card("早餐")).getByLabelText<HTMLTextAreaElement>("說明").value).toBe(
+            "改過的說明",
+        ),
+    );
 
     page.answerDialogs(false, true);
     await page.user.click(screen.getByRole("button", { name: "取消" }));

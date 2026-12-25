@@ -1,6 +1,6 @@
 import { yamlFingerprint } from "$lib/domain/utils";
 import { appStorage } from "$lib/infra/storage/app-storage";
-import { createLocalStorageStub } from "$lib/testing/stubs";
+import { ensureActiveProfileId, getActiveProfileId } from "$lib/infra/storage/profiles";
 // The sync executor: `decideSyncAction` decides, this layer carries the decision out
 // against Drive and the record store. `gdrive.test.ts` covers the decision truth table;
 // what is only reachable here is whether the right request goes out, whether the record
@@ -10,21 +10,10 @@ import { createLocalStorageStub } from "$lib/testing/stubs";
 // `gdriveSync` is a module-level singleton whose state no export resets, so every test
 // re-imports it through `vi.resetModules()`. A pre-seeded token cache keeps
 // `getValidToken` from ever reaching Google Identity Services.
-
-import {
-    ensureActiveProfileId,
-    getActiveProfileId,
-} from "$lib/infra/storage/profiles";
 import { USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
 import { decideSyncAction } from "$lib/services/drive-sync";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { createLocalStorageStub } from "$lib/testing/stubs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type GdriveModule = typeof import("$lib/infra/http/gdrive");
 type SyncModule = typeof import("./gdrive.svelte");
@@ -38,31 +27,49 @@ const YAML_B = "trip:\n  name: 東京改\ndays:\n  - date: '2026-10-01'\n";
 
 /** A fetch stub that answers by URL+method, so tests assert on shape not call order. */
 function createDriveStub(routes: {
-    meta?: { status?: number; body?: unknown; };
+    meta?: { status?: number; body?: unknown };
     download?: string;
-    upload?: { id: string; name: string; md5Checksum?: string; };
+    upload?: { id: string; name: string; md5Checksum?: string };
     list?: unknown[];
 }) {
-    const calls: { url: string; method: string; body?: string; }[] = [];
+    const calls: { url: string; method: string; body?: string }[] = [];
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
         const method = init?.method ?? "GET";
         calls.push({ url, method, body: typeof init?.body === "string" ? init.body : undefined });
 
         if (url.includes("/upload/drive/v3/files")) {
-            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(routes.upload ?? { id: "file-new", name: "東京.yaml" }) });
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => Promise.resolve(routes.upload ?? { id: "file-new", name: "東京.yaml" }),
+            });
         }
         if (url.includes("alt=media")) {
-            return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(routes.download ?? "") });
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                text: () => Promise.resolve(routes.download ?? ""),
+            });
         }
         if (url.includes("drive/v3/files?q=")) {
             // A trip's own folder is never found, so a new file's upload creates one below.
-            const files = decodeURIComponent(url).includes("appProperties has") ? [] : routes.list ?? [];
-            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ files }) });
+            const files = decodeURIComponent(url).includes("appProperties has")
+                ? []
+                : (routes.list ?? []);
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => Promise.resolve({ files }),
+            });
         }
         // A folder: a create with no id in the path, reached when a folder search above came
         // back empty.
         if (url.endsWith("/drive/v3/files") && method === "POST") {
-            return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: "folder-1" }) });
+            return Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => Promise.resolve({ id: "folder-1" }),
+            });
         }
         // Single-file metadata.
         const status = routes.meta?.status ?? 200;
@@ -105,12 +112,14 @@ afterEach(() => {
 describe("sync: pushing", () => {
     it("creates a Drive file for a trip with no record, then remembers both sides", async () => {
         await loadSync();
-        const calls = createDriveStub({ upload: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } });
+        const calls = createDriveStub({
+            upload: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" },
+        });
 
         const res = await sync.sync(YAML_A, TRIP);
 
         expect(res?.action).toBe("pushed");
-        const upload = calls.find(c => c.url.includes("/upload/"));
+        const upload = calls.find((c) => c.url.includes("/upload/"));
         expect(upload?.method).toBe("POST");
         expect(upload?.url).toContain("uploadType=multipart");
         // The metadata part has to name a parent, or Drive drops the file in the root.
@@ -130,15 +139,20 @@ describe("sync: pushing", () => {
         await loadSync();
         const calls = createDriveStub({ upload: { id: "file-1", name: "東京.yaml" } });
 
-        await sync.sync("trip:\n  name: 東京\n  id: t-tokyo\ndays:\n  - date: '2026-10-01'\n", TRIP);
+        await sync.sync(
+            "trip:\n  name: 東京\n  id: t-tokyo\ndays:\n  - date: '2026-10-01'\n",
+            TRIP,
+        );
 
-        const upload = calls.find(c => c.url.includes("/upload/"));
+        const upload = calls.find((c) => c.url.includes("/upload/"));
         expect(upload?.body).toContain('"showmewayTripId":"t-tokyo"');
         expect(upload?.body).not.toContain(TRIP);
     });
 
     it("updates the bound file when only the local copy moved", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
         const calls = createDriveStub({
             meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } },
@@ -148,7 +162,7 @@ describe("sync: pushing", () => {
         const res = await sync.sync(YAML_B, TRIP);
 
         expect(res?.action).toBe("pushed");
-        const upload = calls.find(c => c.url.includes("/upload/"));
+        const upload = calls.find((c) => c.url.includes("/upload/"));
         expect(upload?.method).toBe("PATCH");
         expect(upload?.url).toContain("/files/file-1");
         expect(upload?.body).not.toContain('"parents"');
@@ -164,39 +178,48 @@ describe("sync: pushing", () => {
         // The user edited while that upload was in flight: the record must still describe
         // YAML_A, or the next sync would call the newer content already sent.
         expect(gdrive.loadTripSyncMap()[TRIP]?.localHash).not.toBe(yamlFingerprint(YAML_B));
-        expect(decideSyncAction({
-            record: gdrive.loadTripSyncMap()[TRIP]!,
-            remoteExists: true,
-            remoteMd5: "md5-1",
-            // What that upload published, so the remote still describes YAML_A.
-            remoteHash: yamlFingerprint(YAML_A),
-            localHash: yamlFingerprint(YAML_B),
-        })).toBe("push");
+        expect(
+            decideSyncAction({
+                record: gdrive.loadTripSyncMap()[TRIP]!,
+                remoteExists: true,
+                remoteMd5: "md5-1",
+                // What that upload published, so the remote still describes YAML_A.
+                remoteHash: yamlFingerprint(YAML_A),
+                localHash: yamlFingerprint(YAML_B),
+            }),
+        ).toBe("push");
     });
 
     it("creates a new file instead of patching one Drive no longer has", async () => {
         gdrive.saveTripSyncMap({ [TRIP]: { fileId: "gone", remoteMd5: "md5-1", localHash: "h" } });
         await loadSync();
-        const calls = createDriveStub({ meta: { status: 404 }, upload: { id: "file-2", name: "東京.yaml", md5Checksum: "md5-2" } });
+        const calls = createDriveStub({
+            meta: { status: 404 },
+            upload: { id: "file-2", name: "東京.yaml", md5Checksum: "md5-2" },
+        });
 
         const res = await sync.sync(YAML_A, TRIP);
 
         expect(res?.action).toBe("pushed");
-        expect(calls.find(c => c.url.includes("/upload/"))?.method).toBe("POST");
+        expect(calls.find((c) => c.url.includes("/upload/"))?.method).toBe("POST");
         expect(gdrive.loadTripSyncMap()[TRIP]?.fileId).toBe("file-2");
     });
 
     it("treats a file in Drive's trash as gone rather than syncing into the bin", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "binned", remoteMd5: "md5-1", localHash: "h" } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "binned", remoteMd5: "md5-1", localHash: "h" },
+        });
         await loadSync();
         const calls = createDriveStub({
-            meta: { body: { id: "binned", name: "東京.yaml", md5Checksum: "md5-1", trashed: true } },
+            meta: {
+                body: { id: "binned", name: "東京.yaml", md5Checksum: "md5-1", trashed: true },
+            },
             upload: { id: "file-3", name: "東京.yaml", md5Checksum: "md5-3" },
         });
 
         await sync.sync(YAML_A, TRIP);
 
-        expect(calls.find(c => c.url.includes("/upload/"))?.method).toBe("POST");
+        expect(calls.find((c) => c.url.includes("/upload/"))?.method).toBe("POST");
         expect(gdrive.loadTripSyncMap()[TRIP]?.fileId).toBe("file-3");
     });
 });
@@ -204,7 +227,11 @@ describe("sync: pushing", () => {
 describe("sync: pulling", () => {
     // A function, not a const: `gdrive` is re-imported per test, so a describe-scope value
     // would be built at collection time against a module that does not exist yet.
-    const behindRemote = () => ({ fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) });
+    const behindRemote = () => ({
+        fileId: "file-1",
+        remoteMd5: "md5-1",
+        localHash: yamlFingerprint(YAML_A),
+    });
 
     it("hands the remote YAML back and records it once the caller commits", async () => {
         gdrive.saveTripSyncMap({ [TRIP]: behindRemote() });
@@ -242,13 +269,15 @@ describe("sync: pulling", () => {
 
         expect(res?.action).toBe("pulled");
         expect(gdrive.loadTripSyncMap()[TRIP]).toEqual(behindRemote());
-        expect(decideSyncAction({
-            record: gdrive.loadTripSyncMap()[TRIP]!,
-            remoteExists: true,
-            remoteMd5: "md5-2",
-            remoteHash: yamlFingerprint(YAML_B),
-            localHash: yamlFingerprint(YAML_A),
-        })).toBe("pull");
+        expect(
+            decideSyncAction({
+                record: gdrive.loadTripSyncMap()[TRIP]!,
+                remoteExists: true,
+                remoteMd5: "md5-2",
+                remoteHash: yamlFingerprint(YAML_B),
+                localHash: yamlFingerprint(YAML_A),
+            }),
+        ).toBe("pull");
     });
 
     it("pulls an edit made outside this app, whose published hash is stale", async () => {
@@ -256,10 +285,24 @@ describe("sync: pulling", () => {
         // names the copy this app last wrote — which is exactly what is on this device.
         // Trusting the hash here would report 已是最新 and overwrite them on the next push.
         const agreedHash = yamlFingerprint(YAML_A);
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: agreedHash, remoteHash: agreedHash } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: agreedHash,
+                remoteHash: agreedHash,
+            },
+        });
         await loadSync();
         createDriveStub({
-            meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2", appProperties: { contentHash: agreedHash } } },
+            meta: {
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-2",
+                    appProperties: { contentHash: agreedHash },
+                },
+            },
             download: YAML_B,
         });
 
@@ -275,12 +318,22 @@ describe("sync: content equality", () => {
         // Would be a conflict on checksums alone, and there is nothing for the user to
         // decide: the two copies are byte-identical.
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         await loadSync();
         const calls = createDriveStub({
             meta: {
-                body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2", appProperties: { contentHash: yamlFingerprint(YAML_B) } },
+                body: {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    md5Checksum: "md5-2",
+                    appProperties: { contentHash: yamlFingerprint(YAML_B) },
+                },
             },
         });
 
@@ -289,7 +342,9 @@ describe("sync: content equality", () => {
         expect(res?.action).toBe("up_to_date");
         expect(sync.conflictFor(TRIP, YAML_B)).toBeNull();
         // Neither side moves, and no bytes travel in either direction.
-        expect(calls.some(c => c.url.includes("alt=media") || c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("alt=media") || c.url.includes("/upload/"))).toBe(
+            false,
+        );
         // The base has to advance too, or the next real edit reads as "both changed".
         expect(gdrive.loadTripSyncMap()[TRIP]).toEqual({
             fileId: "file-1",
@@ -302,7 +357,12 @@ describe("sync: content equality", () => {
     it("leaves the base alone when up_to_date rests on no evidence at all", async () => {
         // Drive reported no checksum and the file carries no contentHash: nothing moved as
         // far as we can tell, which is not the same as having verified the two copies.
-        const record = { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) };
+        const record = {
+            fileId: "file-1",
+            remoteMd5: "md5-1",
+            localHash: yamlFingerprint(YAML_A),
+            remoteHash: yamlFingerprint(YAML_A),
+        };
         gdrive.saveTripSyncMap({ [TRIP]: record });
         await loadSync();
         createDriveStub({ meta: { body: { id: "file-1", name: "東京.yaml" } } });
@@ -314,7 +374,9 @@ describe("sync: content equality", () => {
 
 describe("sync: checkOnly", () => {
     it("offers the download as its own tap instead of downloading, and never PATCHes or GETs the bytes", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
         const calls = createDriveStub({
             meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2" } },
@@ -326,12 +388,14 @@ describe("sync: checkOnly", () => {
         expect(res?.action).toBe("pull_ready");
         expect(sync.cloudActionFor(TRIP, YAML_A)).toEqual({ kind: "download" });
         expect(sync.conflictFor(TRIP, YAML_A)).toBeNull();
-        expect(calls.some(c => c.url.includes("alt=media"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("alt=media"))).toBe(false);
         expect(gdrive.loadTripSyncMap()[TRIP]?.remoteMd5).toBe("md5-1");
     });
 
     it("a real sync afterwards re-decides from scratch instead of trusting the armed flag", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
         createDriveStub({
             meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2" } },
@@ -352,34 +416,45 @@ describe("sync: checkOnly", () => {
         // A clean trip decides `push` exactly when its Drive copy vanished — the user
         // tidied their Drive, or another device deleted it. A button that only promised
         // to compare must not resurrect a file someone deliberately removed.
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
         const calls = createDriveStub({ meta: { status: 404 } });
 
         const res = await sync.sync(YAML_A, TRIP, { checkOnly: true });
 
         expect(res?.action).toBe("push_ready");
-        expect(calls.some(c => c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("/upload/"))).toBe(false);
         expect(sync.cloudActionFor(TRIP, YAML_A)).toEqual({ kind: "upload", overwrite: false });
     });
 
     it("uploads on the follow-up tap that is no longer checkOnly", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
-        const calls = createDriveStub({ meta: { status: 404 }, upload: { id: "file-2", name: "東京.yaml", md5Checksum: "md5-2" } });
+        const calls = createDriveStub({
+            meta: { status: 404 },
+            upload: { id: "file-2", name: "東京.yaml", md5Checksum: "md5-2" },
+        });
         await sync.sync(YAML_A, TRIP, { checkOnly: true });
 
         const res = await sync.sync(YAML_A, TRIP);
 
         expect(res?.action).toBe("pushed");
         // A new file, not a PATCH of the id that just answered 404.
-        expect(calls.find(c => c.url.includes("/upload/"))?.method).toBe("POST");
+        expect(calls.find((c) => c.url.includes("/upload/"))?.method).toBe("POST");
     });
 
     it("still up to date: toasts and keeps the button on check", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
-        createDriveStub({ meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } } });
+        createDriveStub({
+            meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } },
+        });
 
         const res = await sync.sync(YAML_A, TRIP, { checkOnly: true });
 
@@ -390,15 +465,22 @@ describe("sync: checkOnly", () => {
 
 describe("cloudActionFor", () => {
     it("offers upload for an unbound or dirty trip, check when clean", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
 
-        expect(sync.cloudActionFor("p-unbound", YAML_A)).toEqual({ kind: "upload", overwrite: false });
+        expect(sync.cloudActionFor("p-unbound", YAML_A)).toEqual({
+            kind: "upload",
+            overwrite: false,
+        });
         expect(sync.cloudActionFor(TRIP, YAML_A)).toEqual({ kind: "check" });
         expect(sync.cloudActionFor(TRIP, YAML_B)).toEqual({ kind: "upload", overwrite: false });
 
         // Only once the bound file is live in the cloud list does the upload overwrite it.
-        sync.cloudFiles = [{ id: "file-1", name: "東京.yaml", modifiedTime: "2026-06-11T00:00:00Z" }];
+        sync.cloudFiles = [
+            { id: "file-1", name: "東京.yaml", modifiedTime: "2026-06-11T00:00:00Z" },
+        ];
         expect(sync.cloudActionFor(TRIP, YAML_B)).toEqual({ kind: "upload", overwrite: true });
     });
 
@@ -429,8 +511,8 @@ describe("sync: conflict", () => {
         expect(sync.conflictFor(TRIP, YAML_A)).toEqual({ tripId: TRIP, fileName: "東京" });
         // No upload, no download, and the record untouched — this is the property the
         // "never destructive on its own" contract rests on.
-        expect(calls.some(c => c.url.includes("/upload/"))).toBe(false);
-        expect(calls.some(c => c.url.includes("alt=media"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("alt=media"))).toBe(false);
         expect(gdrive.loadTripSyncMap()[TRIP]).toEqual(diverged);
     });
 
@@ -448,7 +530,7 @@ describe("sync: conflict", () => {
 
         expect(res?.action).toBe("pushed");
         expect(sync.conflictFor(TRIP, YAML_A)).toBeNull();
-        expect(calls.filter(c => c.url.includes("/upload/")).length).toBe(1);
+        expect(calls.filter((c) => c.url.includes("/upload/")).length).toBe(1);
         expect(gdrive.loadTripSyncMap()[TRIP]?.remoteMd5).toBe("md5-3");
     });
 
@@ -475,7 +557,9 @@ describe("sync: conflict", () => {
     it("offers no push for a trip whose conflict is unresolved", async () => {
         gdrive.saveTripSyncMap({ [TRIP]: diverged });
         await loadSync();
-        createDriveStub({ meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2" } } });
+        createDriveStub({
+            meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-2" } },
+        });
         await sync.sync(YAML_A, TRIP);
         expect(sync.conflictFor(TRIP, YAML_A)).not.toBeNull();
 
@@ -497,17 +581,21 @@ describe("sync: guards", () => {
         const record = { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) };
         gdrive.saveTripSyncMap({ [TRIP]: record });
         await loadSync();
-        const calls = createDriveStub({ meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } } });
+        const calls = createDriveStub({
+            meta: { body: { id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" } },
+        });
 
         const res = await sync.sync(YAML_A, TRIP);
 
         expect(res?.action).toBe("up_to_date");
-        expect(calls.some(c => c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("/upload/"))).toBe(false);
         expect(gdrive.loadTripSyncMap()[TRIP]).toEqual(record);
     });
 
     it("drops the cached token on a 401 so the next attempt re-authenticates", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: "h" } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: "h" },
+        });
         await loadSync();
         createDriveStub({ meta: { status: 401 } });
 
@@ -516,7 +604,9 @@ describe("sync: guards", () => {
     });
 
     it("keeps the cached token on a 403, which is usually a rate limit", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: "h" } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: "h" },
+        });
         await loadSync();
         createDriveStub({ meta: { status: 403 } });
 
@@ -536,9 +626,17 @@ describe("rebinding after the local state is lost", () => {
     }
 
     /** One listing answer carrying the appProperties Drive would return. */
-    function stubList(files: { id: string; name: string; tripId?: string; contentHash?: string; md5Checksum?: string; }[]) {
+    function stubList(
+        files: {
+            id: string;
+            name: string;
+            tripId?: string;
+            contentHash?: string;
+            md5Checksum?: string;
+        }[],
+    ) {
         return createDriveStub({
-            list: files.map(f => ({
+            list: files.map((f) => ({
                 id: f.id,
                 name: f.name,
                 modifiedTime: "2026-08-24T00:00:00Z",
@@ -551,7 +649,14 @@ describe("rebinding after the local state is lost", () => {
     it("re-binds silently when the cloud copy is the same content", async () => {
         seedUnboundTrip();
         await loadSync();
-        stubList([{ id: "file-1", name: "東京.yaml", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京.yaml",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
 
         await sync.refreshFiles({ force: true });
 
@@ -570,9 +675,23 @@ describe("rebinding after the local state is lost", () => {
     it("re-binds a trip whose bound file is gone to the copy that replaced it, instead of pushing a second one", async () => {
         seedUnboundTrip();
         const profileId = getActiveProfileId()!;
-        gdrive.saveTripSyncMap({ [profileId]: { fileId: "file-deleted", remoteMd5: "md5-0", localHash: yamlFingerprint(YAML_ID), remoteHash: yamlFingerprint(YAML_ID) } });
+        gdrive.saveTripSyncMap({
+            [profileId]: {
+                fileId: "file-deleted",
+                remoteMd5: "md5-0",
+                localHash: yamlFingerprint(YAML_ID),
+                remoteHash: yamlFingerprint(YAML_ID),
+            },
+        });
         await loadSync();
-        stubList([{ id: "file-2", name: "東京.yaml", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-2",
+                name: "東京.yaml",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
 
         await sync.refreshFiles({ force: true });
 
@@ -583,7 +702,14 @@ describe("rebinding after the local state is lost", () => {
     it("binds but asks when the two copies have drifted apart", async () => {
         seedUnboundTrip(YAML_ID_EDITED);
         await loadSync();
-        stubList([{ id: "file-1", name: "東京", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
 
         await sync.refreshFiles({ force: true });
 
@@ -591,13 +717,23 @@ describe("rebinding after the local state is lost", () => {
         // Bound, so nothing creates a second file — but with no local agreement recorded.
         expect(sync.cloudFileId(profileId)).toBe("file-1");
         expect(gdrive.loadTripSyncMap()[profileId]?.localHash).toBeUndefined();
-        expect(sync.conflictFor(profileId, YAML_ID_EDITED)).toEqual({ tripId: profileId, fileName: "東京" });
+        expect(sync.conflictFor(profileId, YAML_ID_EDITED)).toEqual({
+            tripId: profileId,
+            fileName: "東京",
+        });
     });
 
     it("holds the drifted trip on that conflict, since the record alone would push", async () => {
         seedUnboundTrip(YAML_ID_EDITED);
         await loadSync();
-        stubList([{ id: "file-1", name: "東京", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
         await sync.refreshFiles({ force: true });
         const profileId = getActiveProfileId()!;
 
@@ -610,23 +746,39 @@ describe("rebinding after the local state is lost", () => {
         // the next checklist tap overwrote the cloud copy nobody had looked at yet.
         seedUnboundTrip(YAML_ID_EDITED);
         await loadSync();
-        stubList([{ id: "file-1", name: "東京", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
         await sync.refreshFiles({ force: true });
         const profileId = getActiveProfileId()!;
 
         vi.resetModules();
         await loadSync();
-        const calls = createDriveStub({ meta: { body: { id: "file-1", name: "東京", md5Checksum: "md5-1" } } });
+        const calls = createDriveStub({
+            meta: { body: { id: "file-1", name: "東京", md5Checksum: "md5-1" } },
+        });
 
         expect(sync.conflictFor(profileId, YAML_ID_EDITED)).not.toBeNull();
         expect(await sync.sync(YAML_ID_EDITED, profileId)).toMatchObject({ action: "conflict" });
-        expect(calls.some(c => c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("/upload/"))).toBe(false);
     });
 
     it("resolves the recorded divergence once the user picks a side", async () => {
         seedUnboundTrip(YAML_ID_EDITED);
         await loadSync();
-        stubList([{ id: "file-1", name: "東京", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
         await sync.refreshFiles({ force: true });
         const profileId = getActiveProfileId()!;
         createDriveStub({
@@ -642,9 +794,19 @@ describe("rebinding after the local state is lost", () => {
 
     it("leaves a trip that is already bound alone", async () => {
         seedUnboundTrip();
-        appStorage.set(gdrive.GDRIVE_TRIPS_STORAGE, JSON.stringify({ [TRIP]: { fileId: "file-old", remoteMd5: "md5-old" } }));
+        appStorage.set(
+            gdrive.GDRIVE_TRIPS_STORAGE,
+            JSON.stringify({ [TRIP]: { fileId: "file-old", remoteMd5: "md5-old" } }),
+        );
         await loadSync();
-        stubList([{ id: "file-1", name: "東京.yaml", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) }]);
+        stubList([
+            {
+                id: "file-1",
+                name: "東京.yaml",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+        ]);
 
         await sync.refreshFiles({ force: true });
 
@@ -670,8 +832,18 @@ describe("rebinding after the local state is lost", () => {
         seedUnboundTrip();
         await loadSync();
         stubList([
-            { id: "file-new", name: "東京.yaml", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) },
-            { id: "file-old", name: "東京.yaml", tripId: "t-tokyo", contentHash: yamlFingerprint(YAML_ID) },
+            {
+                id: "file-new",
+                name: "東京.yaml",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
+            {
+                id: "file-old",
+                name: "東京.yaml",
+                tripId: "t-tokyo",
+                contentHash: yamlFingerprint(YAML_ID),
+            },
         ]);
 
         await sync.refreshFiles({ force: true });
@@ -689,18 +861,25 @@ describe("rebinding after the local state is lost", () => {
             "showmeway_profiles",
             JSON.stringify([{ id: "p-parked", yaml: parkedYaml, savedAt: "2026-08-01T00:00:00Z" }]),
         );
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
 
         let releaseMeta: (() => void) | null = null;
         const listBody = {
-            files: [{
-                id: "file-2",
-                name: "京都.yaml",
-                modifiedTime: "2026-08-24T00:00:00Z",
-                md5Checksum: "md5-2",
-                appProperties: { showmewayTripId: "t-kyoto", contentHash: yamlFingerprint(parkedYaml) },
-            }],
+            files: [
+                {
+                    id: "file-2",
+                    name: "京都.yaml",
+                    modifiedTime: "2026-08-24T00:00:00Z",
+                    md5Checksum: "md5-2",
+                    appProperties: {
+                        showmewayTripId: "t-kyoto",
+                        contentHash: yamlFingerprint(parkedYaml),
+                    },
+                },
+            ],
         };
         vi.stubGlobal(
             "fetch",
@@ -708,14 +887,32 @@ describe("rebinding after the local state is lost", () => {
                 // The trip's own metadata is the one call the sync blocks on, so the
                 // listing lands while it is still in flight.
                 if (url.includes("/drive/v3/files/file-1")) {
-                    return new Promise(resolve => {
-                        releaseMeta = () => resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: "file-1", name: "東京.yaml", md5Checksum: "md5-1" }) });
+                    return new Promise((resolve) => {
+                        releaseMeta = () =>
+                            resolve({
+                                ok: true,
+                                status: 200,
+                                json: () =>
+                                    Promise.resolve({
+                                        id: "file-1",
+                                        name: "東京.yaml",
+                                        md5Checksum: "md5-1",
+                                    }),
+                            });
                     });
                 }
                 if (url.endsWith("/drive/v3/files") && (init?.method ?? "GET") === "POST") {
-                    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: "folder-1" }) });
+                    return Promise.resolve({
+                        ok: true,
+                        status: 200,
+                        json: () => Promise.resolve({ id: "folder-1" }),
+                    });
                 }
-                return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(listBody) });
+                return Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    json: () => Promise.resolve(listBody),
+                });
             }),
         );
 
@@ -738,7 +935,14 @@ describe("rebinding after the local state is lost", () => {
             JSON.stringify([{ id: "p-parked", yaml: parkedYaml, savedAt: "2026-08-01T00:00:00Z" }]),
         );
         await loadSync();
-        stubList([{ id: "file-2", name: "京都.yaml", tripId: "t-kyoto", contentHash: yamlFingerprint(parkedYaml) }]);
+        stubList([
+            {
+                id: "file-2",
+                name: "京都.yaml",
+                tripId: "t-kyoto",
+                contentHash: yamlFingerprint(parkedYaml),
+            },
+        ]);
 
         await sync.refreshFiles({ force: true });
 
@@ -783,7 +987,7 @@ describe("record bookkeeping", () => {
 });
 
 describe("boundFileIdsFor", () => {
-    function cloudFile(id: string): { id: string; name: string; modifiedTime: string; } {
+    function cloudFile(id: string): { id: string; name: string; modifiedTime: string } {
         return { id, name: `${id}.yaml`, modifiedTime: "2026-06-11T00:00:00Z" };
     }
 
@@ -826,7 +1030,9 @@ describe("disconnect", () => {
 
 describe("hasUnpushedEdits", () => {
     it("is true only for a bound trip whose YAML has moved since the last agreement", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         await loadSync();
 
         expect(sync.hasUnpushedEdits(TRIP, YAML_A)).toBe(false);
@@ -842,7 +1048,9 @@ describe("hasUnpushedEdits", () => {
     });
 
     it("is false while signed out, whatever the record says", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A) },
+        });
         gdrive.clearGdriveUser();
         await loadSync();
 
@@ -890,15 +1098,17 @@ describe("remoteStatusFor", () => {
     const AGREED = { fileId: "file-1", remoteMd5: "md5-1", remoteHash: "", localHash: "" };
 
     /** The listing as the background refresh leaves it, with both checksums on the file. */
-    async function listWith(file: { md5Checksum?: string; contentHash?: string; }) {
+    async function listWith(file: { md5Checksum?: string; contentHash?: string }) {
         createDriveStub({
-            list: [{
-                id: "file-1",
-                name: "東京.yaml",
-                modifiedTime: "2026-08-24T00:00:00Z",
-                md5Checksum: file.md5Checksum ?? "md5-1",
-                appProperties: { contentHash: file.contentHash },
-            }],
+            list: [
+                {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    modifiedTime: "2026-08-24T00:00:00Z",
+                    md5Checksum: file.md5Checksum ?? "md5-1",
+                    appProperties: { contentHash: file.contentHash },
+                },
+            ],
         });
         await sync.refreshFiles({ force: true });
     }
@@ -948,8 +1158,9 @@ describe("refreshFiles", () => {
     const CLOUD = { id: "file-1", name: "東京.yaml", modifiedTime: "2026-06-11T00:00:00Z" };
 
     /** How many list round-trips actually went out. */
-    function listCalls(calls: { url: string; }[]): number {
-        return calls.filter(c => decodeURIComponent(c.url).includes("mimeType = 'text/yaml'")).length;
+    function listCalls(calls: { url: string }[]): number {
+        return calls.filter((c) => decodeURIComponent(c.url).includes("mimeType = 'text/yaml'"))
+            .length;
     }
 
     it("serves the cached list inside the TTL and refetches once past it", async () => {
@@ -1024,8 +1235,11 @@ describe("connect", () => {
             google: {
                 accounts: {
                     oauth2: {
-                        initTokenClient: (config: { prompt?: string; callback: (r: unknown) => void; }) => ({
-                            requestAccessToken: (opts?: { prompt?: string; }) => {
+                        initTokenClient: (config: {
+                            prompt?: string;
+                            callback: (r: unknown) => void;
+                        }) => ({
+                            requestAccessToken: (opts?: { prompt?: string }) => {
                                 prompts.push(opts?.prompt ?? config.prompt ?? "");
                                 config.callback({
                                     access_token: "gis-token",
@@ -1042,9 +1256,17 @@ describe("connect", () => {
             "fetch",
             vi.fn((url: string) => {
                 if (url.includes("oauth2/v3/userinfo")) {
-                    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ email: "a@example.com", name: "A" }) });
+                    return Promise.resolve({
+                        ok: true,
+                        status: 200,
+                        json: () => Promise.resolve({ email: "a@example.com", name: "A" }),
+                    });
                 }
-                return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ files: [] }) });
+                return Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    json: () => Promise.resolve({ files: [] }),
+                });
             }),
         );
         return prompts;
@@ -1073,7 +1295,14 @@ describe("connect", () => {
 // The share link is metadata, never content: it has to reach the user's own other devices
 // through the Drive file, while the YAML a recipient decrypts stays free of it.
 describe("sync: the share link rides in appProperties", () => {
-    const LINK = { id: "sh0rt1d", key: "K".repeat(22), editToken: "edit-token", createdAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", expiresAt: null };
+    const LINK = {
+        id: "sh0rt1d",
+        key: "K".repeat(22),
+        editToken: "edit-token",
+        createdAt: "2026-09-04T00:00:00.000Z",
+        updatedAt: "2026-09-04T00:00:00.000Z",
+        expiresAt: null,
+    };
 
     function seedShareLink(profileId = TRIP) {
         localStorage.setItem("showmeway_share_links", JSON.stringify({ [profileId]: LINK }));
@@ -1086,7 +1315,7 @@ describe("sync: the share link rides in appProperties", () => {
 
         await sync.sync(YAML_A, TRIP);
 
-        const upload = calls.find(c => c.url.includes("/upload/"));
+        const upload = calls.find((c) => c.url.includes("/upload/"));
         expect(upload?.body).toContain(`"shareLink":"${LINK.id}.${LINK.key}.${LINK.editToken}"`);
         // Metadata only — the part carrying the trip must not name the key or the token.
         expect(upload?.body?.slice(upload.body.indexOf("trip:"))).not.toContain(LINK.key);
@@ -1098,12 +1327,17 @@ describe("sync: the share link rides in appProperties", () => {
 
         await sync.sync(YAML_A, TRIP);
 
-        expect(calls.find(c => c.url.includes("/upload/"))?.body).not.toContain("shareLink");
+        expect(calls.find((c) => c.url.includes("/upload/"))?.body).not.toContain("shareLink");
     });
 
     it("adopts the link a bound file carries, so the other device updates the same one", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         await loadSync();
         createDriveStub({
@@ -1112,7 +1346,11 @@ describe("sync: the share link rides in appProperties", () => {
                     id: "file-1",
                     name: "東京.yaml",
                     md5Checksum: "md5-1",
-                    appProperties: { contentHash: yamlFingerprint(YAML_A), shareLink: `${LINK.id}.${LINK.key}.${LINK.editToken}`, shareLinkAt: "..." },
+                    appProperties: {
+                        contentHash: yamlFingerprint(YAML_A),
+                        shareLink: `${LINK.id}.${LINK.key}.${LINK.editToken}`,
+                        shareLinkAt: "...",
+                    },
                 },
             },
         });
@@ -1120,7 +1358,11 @@ describe("sync: the share link rides in appProperties", () => {
         await sync.sync(YAML_A, TRIP);
 
         const { shareLinks } = await import("./share-link.svelte");
-        expect(shareLinks.forTrip(TRIP)).toMatchObject({ id: LINK.id, key: LINK.key, editToken: LINK.editToken });
+        expect(shareLinks.forTrip(TRIP)).toMatchObject({
+            id: LINK.id,
+            key: LINK.key,
+            editToken: LINK.editToken,
+        });
     });
 
     it("pushShareLink patches metadata only, and clears the pair once the link is revoked", async () => {
@@ -1130,7 +1372,7 @@ describe("sync: the share link rides in appProperties", () => {
         const calls = createDriveStub({});
 
         await sync.pushShareLink(TRIP);
-        expect(calls.some(c => c.url.includes("/upload/"))).toBe(false);
+        expect(calls.some((c) => c.url.includes("/upload/"))).toBe(false);
         expect(calls.at(-1)?.method).toBe("PATCH");
         expect(calls.at(-1)?.url).toContain("/drive/v3/files/file-1");
         expect(calls.at(-1)?.body).toContain(LINK.editToken);
@@ -1145,14 +1387,22 @@ describe("sync: the share link rides in appProperties", () => {
     it("syncs tripOrigin in appProperties on push and clears it when untracked", async () => {
         localStorage.setItem(
             "showmeway_trip_origins",
-            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-shared" } }),
+            JSON.stringify({
+                [TRIP]: {
+                    receivedAt: "2026-09-04T00:00:00.000Z",
+                    updatedAt: "2026-09-04T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-shared",
+                },
+            }),
         );
         await loadSync();
         const calls = createDriveStub({ upload: { id: "file-1", name: "東京.yaml" } });
 
         await sync.sync(YAML_A, TRIP);
 
-        const upload = calls.find(c => c.url.includes("/upload/"));
+        const upload = calls.find((c) => c.url.includes("/upload/"));
         expect(upload?.body).toContain(`"originLink":"${LINK.id}.${LINK.key}"`);
         expect(upload?.body).toContain("h-shared");
         expect(upload?.body).not.toContain("edit-token");
@@ -1164,10 +1414,25 @@ describe("sync: the share link rides in appProperties", () => {
     });
 
     it("retries a pending origin push on the next refreshFiles when an earlier push had no cached token", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
+        });
         localStorage.setItem(
             "showmeway_trip_origins",
-            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+            JSON.stringify({
+                [TRIP]: {
+                    receivedAt: "2026-09-04T00:00:00.000Z",
+                    updatedAt: "2026-09-04T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-v1",
+                },
+            }),
         );
         await loadSync();
         // Token expired while user chose 停止追蹤 → queued as pendingPush.
@@ -1188,21 +1453,46 @@ describe("sync: the share link rides in appProperties", () => {
             takenHash: "h-v1",
         })!;
         const calls = createDriveStub({
-            list: [{ id: "file-1", name: "東京.yaml", modifiedTime: "2026-09-05T00:00:00.000Z", md5Checksum: "md5-1", appProperties: { contentHash: yamlFingerprint(YAML_A), ...oldRemoteOrigin } }],
+            list: [
+                {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    modifiedTime: "2026-09-05T00:00:00.000Z",
+                    md5Checksum: "md5-1",
+                    appProperties: { contentHash: yamlFingerprint(YAML_A), ...oldRemoteOrigin },
+                },
+            ],
         });
 
         await sync.refreshFiles({ force: true });
 
-        expect(calls.some(c => c.method === "PATCH" && c.body?.includes('"originLink":"untracked"'))).toBe(true);
+        expect(
+            calls.some((c) => c.method === "PATCH" && c.body?.includes('"originLink":"untracked"')),
+        ).toBe(true);
         expect(tripOrigins.isShared(TRIP)).toBe(false);
         expect(tripOrigins.pendingPushIds()).toEqual([]);
     });
 
     it("ignores and clears a self-referential origin on Drive when shareLink owns the same id", async () => {
-        gdrive.saveTripSyncMap({ [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) } });
+        gdrive.saveTripSyncMap({
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
+        });
         localStorage.setItem(
             "showmeway_trip_origins",
-            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+            JSON.stringify({
+                [TRIP]: {
+                    receivedAt: "2026-09-04T00:00:00.000Z",
+                    updatedAt: "2026-09-04T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-v1",
+                },
+            }),
         );
         await loadSync();
         const calls = createDriveStub({
@@ -1226,16 +1516,35 @@ describe("sync: the share link rides in appProperties", () => {
 
         const { tripOrigins } = await import("./trip-origin.svelte");
         expect(tripOrigins.isShared(TRIP)).toBe(false);
-        expect(calls.some(c => c.method === "PATCH" && c.body === '{"appProperties":{"originLink":null,"originState":null}}')).toBe(true);
+        expect(
+            calls.some(
+                (c) =>
+                    c.method === "PATCH" &&
+                    c.body === '{"appProperties":{"originLink":null,"originState":null}}',
+            ),
+        ).toBe(true);
     });
 
     it("replaces a newer local takenHash with the remote origin when committing a forced pull", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         localStorage.setItem(
             "showmeway_trip_origins",
-            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-10T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-newer-local" } }),
+            JSON.stringify({
+                [TRIP]: {
+                    receivedAt: "2026-09-04T00:00:00.000Z",
+                    updatedAt: "2026-09-10T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-newer-local",
+                },
+            }),
         );
         await loadSync();
         const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
@@ -1267,11 +1576,24 @@ describe("sync: the share link rides in appProperties", () => {
 
     it("adopts tripOrigin on pull commit, not before pulling when remote YAML moved ahead", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         localStorage.setItem(
             "showmeway_trip_origins",
-            JSON.stringify({ [TRIP]: { receivedAt: "2026-09-04T00:00:00.000Z", updatedAt: "2026-09-04T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" } }),
+            JSON.stringify({
+                [TRIP]: {
+                    receivedAt: "2026-09-04T00:00:00.000Z",
+                    updatedAt: "2026-09-04T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-v1",
+                },
+            }),
         );
         await loadSync();
         const { encodeTripOriginProperties } = await import("$lib/infra/storage/trip-origins");
@@ -1305,12 +1627,22 @@ describe("sync: the share link rides in appProperties", () => {
 
     it("preserves a pending local untracked tombstone when pulling a Drive copy with an older active origin", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         localStorage.setItem(
             "showmeway_trip_origins",
             JSON.stringify({
-                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-10T00:00:00.000Z", untracked: true, pendingPush: true },
+                [TRIP]: {
+                    receivedAt: "2026-09-01T00:00:00.000Z",
+                    updatedAt: "2026-09-10T00:00:00.000Z",
+                    untracked: true,
+                    pendingPush: true,
+                },
             }),
         );
         await loadSync();
@@ -1344,12 +1676,24 @@ describe("sync: the share link rides in appProperties", () => {
 
     it("skips flushing a stale pending origin push when Drive already carries a newer origin", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         localStorage.setItem(
             "showmeway_trip_origins",
             JSON.stringify({
-                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-02T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-stale-local", pendingPush: true },
+                [TRIP]: {
+                    receivedAt: "2026-09-01T00:00:00.000Z",
+                    updatedAt: "2026-09-02T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-stale-local",
+                    pendingPush: true,
+                },
             }),
         );
         await loadSync();
@@ -1362,12 +1706,20 @@ describe("sync: the share link rides in appProperties", () => {
             takenHash: "h-newer-drive",
         })!;
         const calls = createDriveStub({
-            list: [{ id: "file-1", name: "東京.yaml", modifiedTime: "2026-09-05T00:00:00.000Z", md5Checksum: "md5-1", appProperties: { contentHash: yamlFingerprint(YAML_A), ...newerDriveOrigin } }],
+            list: [
+                {
+                    id: "file-1",
+                    name: "東京.yaml",
+                    modifiedTime: "2026-09-05T00:00:00.000Z",
+                    md5Checksum: "md5-1",
+                    appProperties: { contentHash: yamlFingerprint(YAML_A), ...newerDriveOrigin },
+                },
+            ],
         });
 
         await sync.refreshFiles({ force: true });
 
-        expect(calls.some(c => c.method === "PATCH")).toBe(false);
+        expect(calls.some((c) => c.method === "PATCH")).toBe(false);
         const { tripOrigins } = await import("./trip-origin.svelte");
         expect(tripOrigins.takenHash(TRIP)).toBe("h-newer-drive");
         expect(tripOrigins.pendingPushIds()).toEqual([]);
@@ -1375,22 +1727,39 @@ describe("sync: the share link rides in appProperties", () => {
 
     it("keeps pendingPush if the local origin changes while pushTripOrigin is in flight", async () => {
         gdrive.saveTripSyncMap({
-            [TRIP]: { fileId: "file-1", remoteMd5: "md5-1", localHash: yamlFingerprint(YAML_A), remoteHash: yamlFingerprint(YAML_A) },
+            [TRIP]: {
+                fileId: "file-1",
+                remoteMd5: "md5-1",
+                localHash: yamlFingerprint(YAML_A),
+                remoteHash: yamlFingerprint(YAML_A),
+            },
         });
         localStorage.setItem(
             "showmeway_trip_origins",
             JSON.stringify({
-                [TRIP]: { receivedAt: "2026-09-01T00:00:00.000Z", updatedAt: "2026-09-02T00:00:00.000Z", id: LINK.id, key: LINK.key, takenHash: "h-v1" },
+                [TRIP]: {
+                    receivedAt: "2026-09-01T00:00:00.000Z",
+                    updatedAt: "2026-09-02T00:00:00.000Z",
+                    id: LINK.id,
+                    key: LINK.key,
+                    takenHash: "h-v1",
+                },
             }),
         );
         await loadSync();
         let releasePatch!: () => void;
         vi.stubGlobal(
             "fetch",
-            vi.fn(() =>
-                new Promise(resolve => {
-                    releasePatch = () => resolve({ ok: true, status: 200, json: () => Promise.resolve({ id: "file-1" }) });
-                })
+            vi.fn(
+                () =>
+                    new Promise((resolve) => {
+                        releasePatch = () =>
+                            resolve({
+                                ok: true,
+                                status: 200,
+                                json: () => Promise.resolve({ id: "file-1" }),
+                            });
+                    }),
             ),
         );
 

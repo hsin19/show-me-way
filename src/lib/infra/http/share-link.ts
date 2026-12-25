@@ -5,15 +5,8 @@
  * and had already drifted apart in the same commit.
  */
 
-import {
-    decodeShareToken,
-    type ShareLink,
-    ShareLinkError,
-} from "$lib/domain/share";
-import {
-    isEncryptedShareSupported,
-    openShareToken,
-} from "$lib/domain/share-crypto";
+import { decodeShareToken, type ShareLink, ShareLinkError } from "$lib/domain/share";
+import { isEncryptedShareSupported, openShareToken } from "$lib/domain/share-crypto";
 import { fetchHopBlob } from "./hop";
 
 /**
@@ -28,14 +21,18 @@ export async function resolveShareLink(link: ShareLink): Promise<string> {
     // The link itself is fine; this browser is not. Retryable so the hash survives
     // for the user to reopen it over https or in another browser.
     if (!isEncryptedShareSupported()) {
-        throw new ShareLinkError("此瀏覽器無法解開加密的分享連結，請改用 https 或其他瀏覽器開啟", { retryable: true });
+        throw new ShareLinkError("此瀏覽器無法解開加密的分享連結，請改用 https 或其他瀏覽器開啟", {
+            retryable: true,
+        });
     }
 
     const res = await fetchHopBlob(link.id);
     if (!res.ok) {
         throw res.reason === "gone"
             ? new ShareLinkError("這個分享連結已失效或過期")
-            : new ShareLinkError("目前無法取得分享的行程，請檢查網路後再試一次", { retryable: true });
+            : new ShareLinkError("目前無法取得分享的行程，請檢查網路後再試一次", {
+                  retryable: true,
+              });
     }
     return openShareToken(res.cipher, link.key);
 }

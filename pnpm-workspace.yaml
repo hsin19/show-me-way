@@ -1,7 +1,6 @@
 packages:
   - '.'
 allowBuilds:
-  dprint: false
   esbuild: true
   sharp: false
 catalog:

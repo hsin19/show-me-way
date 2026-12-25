@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import {
     type BlockNode,
     type InlineNode,
@@ -16,20 +12,22 @@ import {
 /** Compact view of a node tree, so expectations read like the source text. */
 function shape(text: string): string {
     const walk = (nodes: InlineNode[]): string =>
-        nodes.map(n => {
-            switch (n.type) {
-                case "text":
-                    return n.value;
-                case "code":
-                    return `code(${n.value})`;
-                case "strong":
-                    return `B(${walk(n.children)})`;
-                case "em":
-                    return `I(${walk(n.children)})`;
-                case "link":
-                    return `A(${walk(n.children)}→${n.href})`;
-            }
-        }).join("");
+        nodes
+            .map((n) => {
+                switch (n.type) {
+                    case "text":
+                        return n.value;
+                    case "code":
+                        return `code(${n.value})`;
+                    case "strong":
+                        return `B(${walk(n.children)})`;
+                    case "em":
+                        return `I(${walk(n.children)})`;
+                    case "link":
+                        return `A(${walk(n.children)}→${n.href})`;
+                }
+            })
+            .join("");
     return walk(parseInline(text));
 }
 
@@ -45,8 +43,9 @@ describe("parseInline", () => {
     });
 
     it("parses a link and shows only its label", () => {
-        expect(shape("詳見 [官方售票頁](https://alcatrazcitycruises.com/tickets/)，記得先訂"))
-            .toBe("詳見 A(官方售票頁→https://alcatrazcitycruises.com/tickets/)，記得先訂");
+        expect(shape("詳見 [官方售票頁](https://alcatrazcitycruises.com/tickets/)，記得先訂")).toBe(
+            "詳見 A(官方售票頁→https://alcatrazcitycruises.com/tickets/)，記得先訂",
+        );
     });
 
     it("keeps a link glued to Chinese with no spaces", () => {
@@ -54,8 +53,9 @@ describe("parseInline", () => {
     });
 
     it("parses bold, italic and code", () => {
-        expect(shape('包包 **5"×9"×1" 以內**，*建議*先量 `12.75in`'))
-            .toBe('包包 B(5"×9"×1" 以內)，I(建議)先量 code(12.75in)');
+        expect(shape('包包 **5"×9"×1" 以內**，*建議*先量 `12.75in`')).toBe(
+            '包包 B(5"×9"×1" 以內)，I(建議)先量 code(12.75in)',
+        );
     });
 
     it("nests emphasis inside a link label", () => {
@@ -63,8 +63,9 @@ describe("parseInline", () => {
     });
 
     it("does not nest a link inside a link", () => {
-        expect(shape("[a [b](https://x.com) c](https://y.com)"))
-            .toBe("A(a [b](https://x.com) c→https://y.com)");
+        expect(shape("[a [b](https://x.com) c](https://y.com)")).toBe(
+            "A(a [b](https://x.com) c→https://y.com)",
+        );
     });
 
     it("nests strong inside em, not just em inside strong", () => {
@@ -99,7 +100,9 @@ describe("parseInline", () => {
 
     it("does not let a code span or a link target close an enclosing emphasis", () => {
         expect(shape("**注意 `a**b` 結束**")).toBe("B(注意 code(a**b) 結束)");
-        expect(shape("*見 [連結](https://a.com/*x*) 後*")).toBe("I(見 A(連結→https://a.com/*x*) 後)");
+        expect(shape("*見 [連結](https://a.com/*x*) 後*")).toBe(
+            "I(見 A(連結→https://a.com/*x*) 後)",
+        );
     });
 
     it("honors backslash escapes", () => {
@@ -108,15 +111,20 @@ describe("parseInline", () => {
     });
 
     it("keeps a link whose href contains balanced parentheses", () => {
-        expect(shape("[東京](https://en.wikipedia.org/wiki/Tokyo_(city))"))
-            .toBe("A(東京→https://en.wikipedia.org/wiki/Tokyo_(city))");
+        expect(shape("[東京](https://en.wikipedia.org/wiki/Tokyo_(city))")).toBe(
+            "A(東京→https://en.wikipedia.org/wiki/Tokyo_(city))",
+        );
     });
 
     it("strips the escapes from an href, not just from the label", () => {
         // The escape exists so an UNbalanced paren can go in a URL; leaving the
         // backslashes in sends the reader somewhere else entirely.
         expect(parseInline("[標籤](https://a.com/p\\(1\\))")).toEqual([
-            { type: "link", href: "https://a.com/p(1)", children: [{ type: "text", value: "標籤" }] },
+            {
+                type: "link",
+                href: "https://a.com/p(1)",
+                children: [{ type: "text", value: "標籤" }],
+            },
         ]);
     });
 
@@ -128,7 +136,9 @@ describe("parseInline", () => {
 
     it("leaves a link with an unsafe href as literal text", () => {
         expect(shape("[點我](javascript:alert(1))")).toBe("[點我](javascript:alert(1))");
-        expect(shape("[點我](data:text/html;base64,AAA)")).toBe("[點我](data:text/html;base64,AAA)");
+        expect(shape("[點我](data:text/html;base64,AAA)")).toBe(
+            "[點我](data:text/html;base64,AAA)",
+        );
     });
 
     it("leaves a link with an empty label or href as literal text", () => {
@@ -149,9 +159,19 @@ describe("parseInline", () => {
 
 /** Blocks in the same compact notation as `shape`, one per line, lines of a paragraph or item joined by ⏎. */
 function blocks(text: string): string[] {
-    const walk = (nodes: InlineNode[]): string => nodes.map(n => (n.type === "text" || n.type === "code" ? n.value : n.type === "link" ? `A(${walk(n.children)}→${n.href})` : `${n.type === "strong" ? "B" : "I"}(${walk(n.children)})`)).join("");
+    const walk = (nodes: InlineNode[]): string =>
+        nodes
+            .map((n) =>
+                n.type === "text" || n.type === "code"
+                    ? n.value
+                    : n.type === "link"
+                      ? `A(${walk(n.children)}→${n.href})`
+                      : `${n.type === "strong" ? "B" : "I"}(${walk(n.children)})`,
+            )
+            .join("");
     const lines = (list: InlineNode[][]) => list.map(walk).join("⏎");
-    const list = (block: ListBlock): string => `${block.ordered ? `ol@${block.start}` : "ul"}: ${block.items.map(item => lines(item.lines) + (item.sublist ? ` [${list(item.sublist)}]` : "")).join(" | ")}`;
+    const list = (block: ListBlock): string =>
+        `${block.ordered ? `ol@${block.start}` : "ul"}: ${block.items.map((item) => lines(item.lines) + (item.sublist ? ` [${list(item.sublist)}]` : "")).join(" | ")}`;
     return parseMarkdown(text).map((block: BlockNode) => {
         switch (block.type) {
             case "paragraph":
@@ -178,7 +198,11 @@ describe("parseMarkdown", () => {
     });
 
     it("reads headings, lists and rules the way a model writes them, without blank lines between", () => {
-        expect(blocks("### 1. 國際長途飛行\n* **去程**：約 13.5 小時\n* **回程**：約 6.75 小時\n---\n2. 搭火車\n3. 搭船")).toEqual([
+        expect(
+            blocks(
+                "### 1. 國際長途飛行\n* **去程**：約 13.5 小時\n* **回程**：約 6.75 小時\n---\n2. 搭火車\n3. 搭船",
+            ),
+        ).toEqual([
             "h3: 1. 國際長途飛行",
             "ul: B(去程)：約 13.5 小時 | B(回程)：約 6.75 小時",
             "hr",
@@ -187,19 +211,29 @@ describe("parseMarkdown", () => {
     });
 
     it("nests an indented item one level under the item above, and continues an item with an indented line", () => {
-        expect(blocks("- 羅馬\n  - 競技場\n  先寄行李\n- 佛羅倫斯")).toEqual(["ul: 羅馬 [ul: 競技場⏎先寄行李] | 佛羅倫斯"]);
+        expect(blocks("- 羅馬\n  - 競技場\n  先寄行李\n- 佛羅倫斯")).toEqual([
+            "ul: 羅馬 [ul: 競技場⏎先寄行李] | 佛羅倫斯",
+        ]);
         // The shape gemini-3.6-flash wrote for 五漁村's rainy-day options.
-        expect(blocks("* **搭火車串村**\n  村落之間多在隧道\n  * **品嚐白酒**\n  * **海景咖啡館**\n* **教堂巡禮**")).toEqual([
+        expect(
+            blocks(
+                "* **搭火車串村**\n  村落之間多在隧道\n  * **品嚐白酒**\n  * **海景咖啡館**\n* **教堂巡禮**",
+            ),
+        ).toEqual([
             "ul: B(搭火車串村)⏎村落之間多在隧道 [ul: B(品嚐白酒) | B(海景咖啡館)] | B(教堂巡禮)",
         ]);
     });
 
     it("keeps nesting one level deep, folding anything deeper into the nested list", () => {
-        expect(blocks("1. 去程\n   - 桃園\n     - T2 報到\n2. 回程")).toEqual(["ol@1: 去程 [ul: 桃園 | T2 報到] | 回程"]);
+        expect(blocks("1. 去程\n   - 桃園\n     - T2 報到\n2. 回程")).toEqual([
+            "ol@1: 去程 [ul: 桃園 | T2 報到] | 回程",
+        ]);
     });
 
     it("parses inline Markdown inside every block, unsafe links included", () => {
-        expect(blocks("- [官網](https://example.com)\n- [惡意](javascript:alert(1))")).toEqual(["ul: A(官網→https://example.com) | [惡意](javascript:alert(1))"]);
+        expect(blocks("- [官網](https://example.com)\n- [惡意](javascript:alert(1))")).toEqual([
+            "ul: A(官網→https://example.com) | [惡意](javascript:alert(1))",
+        ]);
     });
 
     it("leaves tables and quotes as literal paragraph text", () => {
@@ -215,12 +249,16 @@ describe("sanitizeHref", () => {
     });
 
     it("gives a bare domain an https scheme", () => {
-        expect(sanitizeHref("www.example.com/ex-reserve")).toBe("https://www.example.com/ex-reserve");
+        expect(sanitizeHref("www.example.com/ex-reserve")).toBe(
+            "https://www.example.com/ex-reserve",
+        );
         expect(sanitizeHref("example.com")).toBe("https://example.com");
     });
 
     it("keeps a port on a bare domain instead of reading it as a scheme", () => {
-        expect(sanitizeHref("booking.example.com:8443/x")).toBe("https://booking.example.com:8443/x");
+        expect(sanitizeHref("booking.example.com:8443/x")).toBe(
+            "https://booking.example.com:8443/x",
+        );
     });
 
     it("accepts an internationalized bare domain", () => {

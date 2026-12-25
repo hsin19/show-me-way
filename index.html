@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-TW">
     <head>
         <meta charset="UTF-8" />
@@ -17,15 +17,17 @@
              arriving one frame late is invisible; a literal drifting out of sync
              with app.css is not. -->
         <script>
-        try {
-            var pref = localStorage.getItem("showmeway_theme");
-            if (pref !== "dark" && pref !== "light") pref = "system";
-            var dark = pref === "dark"
-                || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-            document.documentElement.dataset.theme = dark ? "dark" : "light";
-        } catch (e) {
-            document.documentElement.dataset.theme = "dark";
-        }
+            try {
+                var pref = localStorage.getItem("showmeway_theme");
+                if (pref !== "dark" && pref !== "light") pref = "system";
+                var dark =
+                    pref === "dark" ||
+                    (pref === "system" &&
+                        window.matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.dataset.theme = dark ? "dark" : "light";
+            } catch (e) {
+                document.documentElement.dataset.theme = "dark";
+            }
         </script>
 
         <!-- PWA & Mobile Web Capabilities -->

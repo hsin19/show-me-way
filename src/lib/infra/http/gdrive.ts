@@ -112,10 +112,12 @@ export interface TripSyncRecord {
 export type TripSyncMap = Record<string, TripSyncRecord>;
 
 function isValidGoogleUser(value: unknown): value is GoogleUser {
-    return !!value
-        && typeof value === "object"
-        && typeof (value as GoogleUser).email === "string"
-        && typeof (value as GoogleUser).name === "string";
+    return (
+        !!value &&
+        typeof value === "object" &&
+        typeof (value as GoogleUser).email === "string" &&
+        typeof (value as GoogleUser).name === "string"
+    );
 }
 
 export function loadGdriveUser(): GoogleUser | null {
@@ -155,7 +157,11 @@ export function loadTripSyncMap(): TripSyncMap {
         const out: TripSyncMap = {};
         for (const [tripId, value] of Object.entries(parsed as Record<string, unknown>)) {
             // A record without a fileId names no Drive file, so it can only mislead.
-            if (value && typeof value === "object" && typeof (value as TripSyncRecord).fileId === "string") {
+            if (
+                value &&
+                typeof value === "object" &&
+                typeof (value as TripSyncRecord).fileId === "string"
+            ) {
                 out[tripId] = value as TripSyncRecord;
             }
         }
@@ -197,12 +203,12 @@ export function getCachedAccessToken(): string | null {
         if (!raw) return null;
         const data: unknown = JSON.parse(raw);
         if (
-            data
-            && typeof data === "object"
-            && "token" in data
-            && "expiresAt" in data
-            && typeof (data as CachedTokenData).token === "string"
-            && typeof (data as CachedTokenData).expiresAt === "number"
+            data &&
+            typeof data === "object" &&
+            "token" in data &&
+            "expiresAt" in data &&
+            typeof (data as CachedTokenData).token === "string" &&
+            typeof (data as CachedTokenData).expiresAt === "number"
         ) {
             const cached = data as CachedTokenData;
             // 60-second buffer before actual token expiration
@@ -246,8 +252,11 @@ let gisLoadPromise: Promise<void> | null = null;
 
 /** Whether GIS is in, which a sign-in popup needs before the tap that opens it (see `loadGoogleSignIn`). */
 export function isGoogleSignInLoaded(): boolean {
-    return typeof window !== "undefined"
-        && typeof (window as unknown as { google?: { accounts?: { oauth2?: unknown; }; }; }).google?.accounts?.oauth2 !== "undefined";
+    return (
+        typeof window !== "undefined" &&
+        typeof (window as unknown as { google?: { accounts?: { oauth2?: unknown } } }).google
+            ?.accounts?.oauth2 !== "undefined"
+    );
 }
 
 /**
@@ -322,27 +331,29 @@ const POPUP_CLOSED_GRACE_MS = 2000;
 export async function requestGoogleAccessToken(
     clientId: string,
     prompt: GoogleAuthPrompt = "",
-): Promise<{ token: string; expiresIn: number; }> {
+): Promise<{ token: string; expiresIn: number }> {
     const cached = getCachedAccessToken();
     if (cached && !CACHE_BYPASSING_PROMPTS.includes(prompt)) {
         return { token: cached, expiresIn: 3600 };
     }
 
-    const google = (window as unknown as {
-        google?: {
-            accounts?: {
-                oauth2?: {
-                    initTokenClient: (config: {
-                        client_id: string;
-                        scope: string;
-                        prompt?: string;
-                        callback: (resp: TokenResponse) => void;
-                        error_callback?: (err: unknown) => void;
-                    }) => { requestAccessToken: (opts?: { prompt?: string; }) => void; };
+    const google = (
+        window as unknown as {
+            google?: {
+                accounts?: {
+                    oauth2?: {
+                        initTokenClient: (config: {
+                            client_id: string;
+                            scope: string;
+                            prompt?: string;
+                            callback: (resp: TokenResponse) => void;
+                            error_callback?: (err: unknown) => void;
+                        }) => { requestAccessToken: (opts?: { prompt?: string }) => void };
+                    };
                 };
             };
-        };
-    }).google;
+        }
+    ).google;
 
     // Not loaded here: from this point to the popup has to stay inside the caller's tap.
     const oauth2 = google?.accounts?.oauth2;
@@ -358,7 +369,9 @@ export async function requestGoogleAccessToken(
                 prompt,
                 callback: (resp: TokenResponse) => {
                     if (resp.error) {
-                        reject(new Error(`Google 登入失敗: ${resp.error_description || resp.error}`));
+                        reject(
+                            new Error(`Google 登入失敗: ${resp.error_description || resp.error}`),
+                        );
                         return;
                     }
                     if (!resp.access_token) {
@@ -369,7 +382,9 @@ export async function requestGoogleAccessToken(
                     // the Drive checkbox. Without this the token caches for an hour and
                     // the UI reports 已連線 while every Drive call comes back 403.
                     if (resp.scope && !resp.scope.split(" ").includes(GDRIVE_SCOPE_DRIVE_FILE)) {
-                        reject(new Error("未取得 Google 雲端硬碟權限，請在授權畫面允許存取雲端硬碟"));
+                        reject(
+                            new Error("未取得 Google 雲端硬碟權限，請在授權畫面允許存取雲端硬碟"),
+                        );
                         return;
                     }
                     const expiresIn = resp.expires_in ?? 3599;
@@ -378,7 +393,7 @@ export async function requestGoogleAccessToken(
                 },
                 error_callback: (err: unknown) => {
                     const error = new Error(`Google 登入發生錯誤: ${String(err)}`);
-                    if ((err as { type?: unknown; } | null)?.type === "popup_closed") {
+                    if ((err as { type?: unknown } | null)?.type === "popup_closed") {
                         setTimeout(() => reject(error), POPUP_CLOSED_GRACE_MS);
                         return;
                     }
@@ -399,7 +414,7 @@ export async function fetchGoogleUserInfo(token: string): Promise<GoogleUser> {
         headers: { Authorization: `Bearer ${token}` },
     });
     assertDriveOk(res, "無法取得 Google 使用者資訊");
-    const data = await res.json() as { email?: string; name?: string; picture?: string; };
+    const data = (await res.json()) as { email?: string; name?: string; picture?: string };
     if (!data.email) {
         throw new Error("取得 Google 帳號失敗：未包含 Email 資訊");
     }
@@ -416,11 +431,14 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
     if (cachedFolderId) {
         // Verify it exists
         try {
-            const checkRes = await fetch(`https://www.googleapis.com/drive/v3/files/${cachedFolderId}?fields=id,trashed`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            const checkRes = await fetch(
+                `https://www.googleapis.com/drive/v3/files/${cachedFolderId}?fields=id,trashed`,
+                {
+                    headers: { Authorization: `Bearer ${token}` },
+                },
+            );
             if (checkRes.ok) {
-                const folderData = await checkRes.json() as { id?: string; trashed?: boolean; };
+                const folderData = (await checkRes.json()) as { id?: string; trashed?: boolean };
                 if (folderData.id && !folderData.trashed) {
                     return folderData.id;
                 }
@@ -442,7 +460,7 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
     // trip created from then on would land in a tree beside the user's existing ones.
     assertDriveOk(searchRes, "無法搜尋 Google Drive 資料夾");
 
-    const searchData = await searchRes.json() as { files?: { id: string; }[]; };
+    const searchData = (await searchRes.json()) as { files?: { id: string }[] };
     const found = Array.isArray(searchData.files) ? searchData.files[0] : undefined;
     if (found) {
         saveGdriveFolderId(found.id);
@@ -453,7 +471,7 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
     const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
         method: "POST",
         headers: {
-            "Authorization": `Bearer ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -464,7 +482,7 @@ export async function findOrCreateAppFolder(token: string): Promise<string> {
 
     assertDriveOk(createRes, `無法在 Google Drive 建立 ${GDRIVE_FOLDER_NAME} 資料夾`);
 
-    const created = await createRes.json() as { id: string; };
+    const created = (await createRes.json()) as { id: string };
     saveGdriveFolderId(created.id);
     return created.id;
 }
@@ -488,7 +506,10 @@ interface RawDriveFile {
 }
 
 /** Fetch metadata of a single Google Drive file */
-export async function fetchCloudTripMeta(token: string, fileId: string): Promise<CloudTripFile | null> {
+export async function fetchCloudTripMeta(
+    token: string,
+    fileId: string,
+): Promise<CloudTripFile | null> {
     const url = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name,modifiedTime,size,md5Checksum,trashed,appProperties`;
     const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
@@ -496,7 +517,7 @@ export async function fetchCloudTripMeta(token: string, fileId: string): Promise
     // 404 is the "remote copy is gone" signal `planCloudSync` re-creates the file from.
     if (res.status === 404) return null;
     assertDriveOk(res, "無法讀取雲端檔案資訊");
-    const f = await res.json() as RawDriveFile;
+    const f = (await res.json()) as RawDriveFile;
     if (!f.id || !f.name) return null;
     // A binned file still answers files.get with 200, but listCloudTrips filters it out
     // and Drive accepts writes to it — so reporting it as live would keep syncing a trip
@@ -511,8 +532,12 @@ export async function fetchCloudTripMeta(token: string, fileId: string): Promise
         startDate: f.appProperties?.startDate,
         md5Checksum: f.md5Checksum,
         contentHash: f.appProperties?.contentHash,
-        shareLink: decodeShareLinkProperties(f.appProperties?.shareLink, f.appProperties?.shareLinkAt) ?? undefined,
-        tripOrigin: decodeTripOriginProperties(f.appProperties?.originLink, f.appProperties?.originState) ?? undefined,
+        shareLink:
+            decodeShareLinkProperties(f.appProperties?.shareLink, f.appProperties?.shareLinkAt) ??
+            undefined,
+        tripOrigin:
+            decodeTripOriginProperties(f.appProperties?.originLink, f.appProperties?.originState) ??
+            undefined,
     };
 }
 
@@ -532,15 +557,18 @@ export async function fetchCloudTripMeta(token: string, fileId: string): Promise
 export async function listCloudTrips(token: string): Promise<CloudTripFile[]> {
     const rootId = await findOrCreateAppFolder(token);
     const foldersQuery = `${queryLiteral(rootId)} in parents and mimeType = '${FOLDER_MIME_TYPE}' and trashed = false`;
-    const foldersRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(foldersQuery)}&fields=files(id)&pageSize=1000`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const foldersRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(foldersQuery)}&fields=files(id)&pageSize=1000`,
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
     assertDriveOk(foldersRes, "無法讀取 Google Drive 行程列表");
-    const folders = ((await foldersRes.json()) as { files?: { id: string; }[]; }).files ?? [];
+    const folders = ((await foldersRes.json()) as { files?: { id: string }[] }).files ?? [];
     if (folders.length === 0) return [];
 
-    const mimeTypes = TRIP_MIME_TYPES.map(type => `mimeType = '${type}'`).join(" or ");
-    const query = `(${folders.map(folder => `${queryLiteral(folder.id)} in parents`).join(" or ")}) and (${mimeTypes}) and trashed = false`;
+    const mimeTypes = TRIP_MIME_TYPES.map((type) => `mimeType = '${type}'`).join(" or ");
+    const query = `(${folders.map((folder) => `${queryLiteral(folder.id)} in parents`).join(" or ")}) and (${mimeTypes}) and trashed = false`;
     const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,modifiedTime,size,md5Checksum,appProperties)&orderBy=modifiedTime+desc&pageSize=1000`;
 
     const res = await fetch(url, {
@@ -549,12 +577,17 @@ export async function listCloudTrips(token: string): Promise<CloudTripFile[]> {
 
     assertDriveOk(res, "無法讀取 Google Drive 行程列表");
 
-    const data = await res.json() as { files?: RawDriveFile[]; };
+    const data = (await res.json()) as { files?: RawDriveFile[] };
     if (!Array.isArray(data.files)) return [];
 
     return data.files
-        .filter((f): f is RawDriveFile & { id: string; name: string; modifiedTime: string; } => typeof f.id === "string" && typeof f.name === "string" && typeof f.modifiedTime === "string")
-        .map(f => ({
+        .filter(
+            (f): f is RawDriveFile & { id: string; name: string; modifiedTime: string } =>
+                typeof f.id === "string" &&
+                typeof f.name === "string" &&
+                typeof f.modifiedTime === "string",
+        )
+        .map((f) => ({
             id: f.id,
             name: f.name.replace(/\.ya?ml$/i, ""),
             modifiedTime: f.modifiedTime,
@@ -563,8 +596,16 @@ export async function listCloudTrips(token: string): Promise<CloudTripFile[]> {
             startDate: f.appProperties?.startDate,
             md5Checksum: f.md5Checksum,
             contentHash: f.appProperties?.contentHash,
-            shareLink: decodeShareLinkProperties(f.appProperties?.shareLink, f.appProperties?.shareLinkAt) ?? undefined,
-            tripOrigin: decodeTripOriginProperties(f.appProperties?.originLink, f.appProperties?.originState) ?? undefined,
+            shareLink:
+                decodeShareLinkProperties(
+                    f.appProperties?.shareLink,
+                    f.appProperties?.shareLinkAt,
+                ) ?? undefined,
+            tripOrigin:
+                decodeTripOriginProperties(
+                    f.appProperties?.originLink,
+                    f.appProperties?.originState,
+                ) ?? undefined,
         }));
 }
 
@@ -580,17 +621,20 @@ function queryLiteral(value: string): string {
 
 async function tripFolderFor(token: string, tripId: string, name: string): Promise<string> {
     const query = `mimeType = '${FOLDER_MIME_TYPE}' and trashed = false and appProperties has { key='showmewayTripId' and value=${queryLiteral(tripId)} }`;
-    const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&orderBy=createdTime`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const searchRes = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&orderBy=createdTime`,
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
     assertDriveOk(searchRes, "無法搜尋行程的雲端資料夾");
-    const found = ((await searchRes.json()) as { files?: { id: string; }[]; }).files?.[0];
+    const found = ((await searchRes.json()) as { files?: { id: string }[] }).files?.[0];
     if (found) return found.id;
 
     const res = await fetch("https://www.googleapis.com/drive/v3/files", {
         method: "POST",
         headers: {
-            "Authorization": `Bearer ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -601,7 +645,7 @@ async function tripFolderFor(token: string, tripId: string, name: string): Promi
         }),
     });
     assertDriveOk(res, "無法建立行程的雲端資料夾");
-    const created = await res.json() as { id: string; };
+    const created = (await res.json()) as { id: string };
     return created.id;
 }
 
@@ -622,7 +666,11 @@ function tripOriginProperties(origin: TripOrigin | null): Record<string, string 
     };
 }
 
-function buildMultipartBody(boundary: string, metadata: Record<string, unknown>, content: string): string {
+function buildMultipartBody(
+    boundary: string,
+    metadata: Record<string, unknown>,
+    content: string,
+): string {
     return [
         `--${boundary}`,
         "Content-Type: application/json; charset=UTF-8",
@@ -647,7 +695,12 @@ export async function uploadOrUpdateCloudTrip(
     token: string,
     tripName: string,
     yamlContent: string,
-    options: { fileId?: string; tripId?: string; shareLink?: ShareLinkRecord | null; tripOrigin?: TripOrigin | null; } = {},
+    options: {
+        fileId?: string;
+        tripId?: string;
+        shareLink?: ShareLinkRecord | null;
+        tripOrigin?: TripOrigin | null;
+    } = {},
 ): Promise<CloudTripFile> {
     const boundary = `-------ShowMeWayBoundary${Date.now()}`;
     const fileName = `${tripName.trim() || "未命名行程"}.yaml`;
@@ -689,10 +742,18 @@ export async function uploadOrUpdateCloudTrip(
         metadata = { name: fileName, appProperties };
         errorMessage = "無法更新 Google Drive 行程檔案";
     } else {
-        const parentFolderId = options.tripId ? await tripFolderFor(token, options.tripId, tripFolderName(tripName, startDate)) : await findOrCreateAppFolder(token);
+        const parentFolderId = options.tripId
+            ? await tripFolderFor(token, options.tripId, tripFolderName(tripName, startDate))
+            : await findOrCreateAppFolder(token);
         method = "POST";
-        url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size,md5Checksum,appProperties";
-        metadata = { name: fileName, parents: [parentFolderId], mimeType: TRIP_MIME_TYPE, appProperties };
+        url =
+            "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size,md5Checksum,appProperties";
+        metadata = {
+            name: fileName,
+            parents: [parentFolderId],
+            mimeType: TRIP_MIME_TYPE,
+            appProperties,
+        };
         errorMessage = "無法上傳行程至 Google Drive";
     }
 
@@ -700,7 +761,7 @@ export async function uploadOrUpdateCloudTrip(
     const res = await fetch(url, {
         method,
         headers: {
-            "Authorization": `Bearer ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": `multipart/related; boundary=${boundary}`,
         },
         body,
@@ -708,7 +769,7 @@ export async function uploadOrUpdateCloudTrip(
 
     assertDriveOk(res, errorMessage);
 
-    const data = await res.json() as RawDriveFile;
+    const data = (await res.json()) as RawDriveFile;
     if (!data.id) throw new Error(`${errorMessage}：沒有拿到檔案 ID`);
     return {
         id: data.id,
@@ -729,30 +790,37 @@ export async function uploadOrUpdateCloudTrip(
  */
 export async function uploadAttachment(
     token: string,
-    trip: { id: string; name: string; start: string; },
-    attachment: { date: string; sourceName: string; content: Blob; label?: string; },
-): Promise<{ fileId: string; label: string; fileName: string; }> {
+    trip: { id: string; name: string; start: string },
+    attachment: { date: string; sourceName: string; content: Blob; label?: string },
+): Promise<{ fileId: string; label: string; fileName: string }> {
     const extension = /\.[^./]+$/.exec(attachment.sourceName)?.[0] ?? "";
     if (/^\.ya?ml$/i.test(extension)) throw new Error("YAML 檔不能當附件：雲端會把它當成一份行程");
-    const label = attachment.label?.trim() || attachment.sourceName.slice(0, attachment.sourceName.length - extension.length);
+    const label =
+        attachment.label?.trim() ||
+        attachment.sourceName.slice(0, attachment.sourceName.length - extension.length);
     const fileName = `${attachment.date.slice(2).replaceAll("-", "")} ${label}${extension}`;
     const folderId = await tripFolderFor(token, trip.id, tripFolderName(trip.name, trip.start));
 
-    const session = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json; charset=UTF-8",
-            ...(attachment.content.type ? { "X-Upload-Content-Type": attachment.content.type } : {}),
+    const session = await fetch(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",
+        {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json; charset=UTF-8",
+                ...(attachment.content.type
+                    ? { "X-Upload-Content-Type": attachment.content.type }
+                    : {}),
+            },
+            body: JSON.stringify({ name: fileName, parents: [folderId] }),
         },
-        body: JSON.stringify({ name: fileName, parents: [folderId] }),
-    });
+    );
     assertDriveOk(session, "無法上傳附件到 Google Drive");
     const location = session.headers.get("Location");
     if (!location) throw new Error("無法上傳附件到 Google Drive：沒有拿到上傳位址");
     const res = await fetch(location, { method: "PUT", body: attachment.content });
     assertDriveOk(res, "無法上傳附件到 Google Drive");
-    const data = await res.json() as { id?: string; };
+    const data = (await res.json()) as { id?: string };
     if (!data.id) throw new Error("無法上傳附件到 Google Drive：沒有拿到檔案 ID");
     return { fileId: data.id, label, fileName };
 }
@@ -766,7 +834,7 @@ async function patchAppProperties(
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
         method: "PATCH",
         headers: {
-            "Authorization": `Bearer ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
         },
         body: JSON.stringify({ appProperties }),
@@ -779,7 +847,11 @@ async function patchAppProperties(
  * a link changes nothing in the YAML, so it must not cost an upload of the whole trip (or
  * disturb the content hash the sync decision is read from).
  */
-export async function updateCloudShareLink(token: string, fileId: string, record: ShareLinkRecord | null): Promise<void> {
+export async function updateCloudShareLink(
+    token: string,
+    fileId: string,
+    record: ShareLinkRecord | null,
+): Promise<void> {
     await patchAppProperties(token, fileId, shareLinkProperties(record), "無法更新雲端的分享連結");
 }
 
@@ -787,7 +859,11 @@ export async function updateCloudShareLink(token: string, fileId: string, record
  * Writes or clears the upstream share-link origin on the recipient's own Drive file without
  * touching the YAML — used when settling an offer without changing content, or untracking.
  */
-export async function updateCloudTripOrigin(token: string, fileId: string, origin: TripOrigin | null): Promise<void> {
+export async function updateCloudTripOrigin(
+    token: string,
+    fileId: string,
+    origin: TripOrigin | null,
+): Promise<void> {
     await patchAppProperties(token, fileId, tripOriginProperties(origin), "無法更新雲端的分享來源");
 }
 
@@ -800,7 +876,11 @@ export async function updateCloudTripOrigin(token: string, fileId: string, origi
  * Another device may already have put a replacement there, which the id check leaves alone.
  * Reports whether it cleared.
  */
-export async function clearDeadShareLink(token: string, fileId: string, linkId: string): Promise<boolean> {
+export async function clearDeadShareLink(
+    token: string,
+    fileId: string,
+    linkId: string,
+): Promise<boolean> {
     const current = await fetchCloudTripMeta(token, fileId);
     if (current?.shareLink?.id !== linkId) return false;
     await updateCloudShareLink(token, fileId, null);
@@ -822,7 +902,10 @@ export async function downloadCloudTripYaml(token: string, fileId: string): Prom
  * A Drive copy together with its metadata, for adopting a file nothing is bound to yet. The
  * metadata may be older than the bytes, never newer.
  */
-export async function fetchCloudTrip(token: string, fileId: string): Promise<{ yaml: string; remoteFile: CloudTripFile | null; }> {
+export async function fetchCloudTrip(
+    token: string,
+    fileId: string,
+): Promise<{ yaml: string; remoteFile: CloudTripFile | null }> {
     // Metadata first, not in parallel: a write landing in between then pairs new bytes with
     // an older md5, which at worst raises a pull or a conflict nobody needed. The other way
     // round pairs old bytes with the new md5, and the record would call that write taken.
@@ -841,7 +924,7 @@ export async function trashDriveFile(token: string, fileId: string): Promise<voi
     const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
         method: "PATCH",
         headers: {
-            "Authorization": `Bearer ${token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
         },
         body: JSON.stringify({ trashed: true }),

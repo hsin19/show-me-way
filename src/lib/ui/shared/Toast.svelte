@@ -1,25 +1,26 @@
 <script lang="ts">
-import { prefersReducedMotion } from "$lib/domain/utils";
-import {
-    dismissToast,
-    runToastAction,
-    toast,
-} from "$lib/stores/toast.svelte";
-import CheckCircle from "@lucide/svelte/icons/check-circle";
-import Download from "@lucide/svelte/icons/download";
-import RefreshCw from "@lucide/svelte/icons/refresh-cw";
-import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-import X from "@lucide/svelte/icons/x";
-import { flip } from "svelte/animate";
-import { fly } from "svelte/transition";
+    import { prefersReducedMotion } from "$lib/domain/utils";
+    import { dismissToast, runToastAction, toast } from "$lib/stores/toast.svelte";
+    import CheckCircle from "@lucide/svelte/icons/check-circle";
+    import Download from "@lucide/svelte/icons/download";
+    import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+    import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+    import X from "@lucide/svelte/icons/x";
+    import { flip } from "svelte/animate";
+    import { fly } from "svelte/transition";
 
-const ICONS = { success: CheckCircle, update: RefreshCw, download: Download, error: TriangleAlert };
+    const ICONS = {
+        success: CheckCircle,
+        update: RefreshCw,
+        download: Download,
+        error: TriangleAlert,
+    };
 
-// `fly` and `flip` are JS transitions, so app.css's prefers-reduced-motion rule
-// does not reach them. Asked per transition, not once at init, so flipping the OS
-// setting takes effect on the next toast.
-const MOVE_MS = 220;
-const moveMs = () => (prefersReducedMotion() ? 0 : MOVE_MS);
+    // `fly` and `flip` are JS transitions, so app.css's prefers-reduced-motion rule
+    // does not reach them. Asked per transition, not once at init, so flipping the OS
+    // setting takes effect on the next toast.
+    const MOVE_MS = 220;
+    const moveMs = () => (prefersReducedMotion() ? 0 : MOVE_MS);
 </script>
 
 <!-- Newest at the bottom, older ones pushed up, which is how the never-expiring
@@ -48,7 +49,9 @@ const moveMs = () => (prefersReducedMotion() ? 0 : MOVE_MS);
             animate:flip={{ duration: moveMs() }}
             in:fly={{ y: 12, duration: moveMs() }}
             out:fly={{ y: 12, duration: moveMs() }}
-            class="max-w-full {item.kind === 'error' ? 'bg-danger text-danger-contrast' : 'bg-accent text-accent-contrast'} font-bold text-xs py-2.5 px-5 rounded-full shadow-lg shadow-lift flex items-center gap-1.5"
+            class="max-w-full {item.kind === 'error'
+                ? 'bg-danger text-danger-contrast'
+                : 'bg-accent text-accent-contrast'} font-bold text-xs py-2.5 px-5 rounded-full shadow-lg shadow-lift flex items-center gap-1.5"
         >
             <Icon size={14} class="stroke-[3] shrink-0" aria-hidden="true" />
             {item.message}
@@ -56,7 +59,8 @@ const moveMs = () => (prefersReducedMotion() ? 0 : MOVE_MS);
                 <button
                     onclick={() => runToastAction(item.id)}
                     class="
-                        pointer-events-auto min-w-[44px] min-h-[44px] -my-3.5 {item.persist || item.showDismiss
+                        pointer-events-auto min-w-[44px] min-h-[44px] -my-3.5 {item.persist ||
+                    item.showDismiss
                         ? ''
                         : '-mr-4'} pl-2 pr-3.5 flex items-center justify-center font-black underline underline-offset-2 cursor-pointer
                     "

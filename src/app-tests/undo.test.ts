@@ -1,18 +1,7 @@
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    checklist,
-    launchApp,
-    navTab,
-} from "./harness";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
+import { checklist, launchApp, navTab } from "./harness";
 
 // 刪除／復原流程：TripStore.deleteWithUndo 會先 persist、再以帶「復原」動作的
 // toast（role=status，4500ms 窗口）提供 undo，undo 透過 insertAtClamped 把快照
@@ -21,11 +10,17 @@ import {
 
 // 種子項目夾在中間：刪第一個分不出「放回原位」和「一律插到最前」，刪最後一個分不出
 // 它和「一律附加到最後」。
-const THREE_TODOS_YAML = FIXTURE_YAML.replace("  - text: 測試待辦項目\n", "  - text: 第一個待辦\n  - text: 測試待辦項目\n  - text: 最後一個待辦\n");
+const THREE_TODOS_YAML = FIXTURE_YAML.replace(
+    "  - text: 測試待辦項目\n",
+    "  - text: 第一個待辦\n  - text: 測試待辦項目\n  - text: 最後一個待辦\n",
+);
 
 const seededItem = () => screen.getByRole("checkbox", { name: "測試待辦項目" });
 
-const todoOrder = () => within(checklist("待辦事項")).getAllByRole("checkbox").map(box => box.closest("label")?.textContent.trim());
+const todoOrder = () =>
+    within(checklist("待辦事項"))
+        .getAllByRole("checkbox")
+        .map((box) => box.closest("label")?.textContent.trim());
 
 test("清單項目刪除後可復原並保留原本位置", async () => {
     // 前提檢查：fixture 改了 todo 的寫法後這支測試若沒跟著改，就不再是刪中間那一筆。
@@ -39,7 +34,9 @@ test("清單項目刪除後可復原並保留原本位置", async () => {
 
     // 刪除種子項目（列內的垃圾桶按鈕 aria-label 是「刪除項目」）
     await user.click(within(seededItem().closest("li")!).getByRole("button", { name: "刪除項目" }));
-    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "測試待辦項目" })).toBeNull());
+    await waitFor(() =>
+        expect(screen.queryByRole("checkbox", { name: "測試待辦項目" })).toBeNull(),
+    );
     // 刪除本身就要寫回：復原會再 persist 一次，只看復原後的結果會把一個漏存的刪除蓋過去。
     expect(window.localStorage.getItem("showmeway_user_yaml")).not.toContain("測試待辦項目");
 

@@ -1,15 +1,6 @@
-import {
-    encodeShareToken,
-    ShareLinkError,
-} from "$lib/domain/share";
+import { encodeShareToken, ShareLinkError } from "$lib/domain/share";
 import { sealShareToken } from "$lib/domain/share-crypto";
-import {
-    afterEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { resolveShareLink } from "./share-link";
 
 const YAML = "trip:\n  name: 測試\n";
@@ -19,7 +10,14 @@ function stubFetchStatus(status: number, body: unknown = { error: "x" }) {
     const text = JSON.stringify(body);
     vi.stubGlobal(
         "fetch",
-        vi.fn(() => Promise.resolve({ ok: status >= 200 && status < 300, status, text: () => Promise.resolve(text), json: () => Promise.resolve(body) })),
+        vi.fn(() =>
+            Promise.resolve({
+                ok: status >= 200 && status < 300,
+                status,
+                text: () => Promise.resolve(text),
+                json: () => Promise.resolve(body),
+            }),
+        ),
     );
 }
 
@@ -41,12 +39,16 @@ describe("resolveShareLink", () => {
     it("decodes an inline link without touching the network", async () => {
         const fetchMock = vi.fn();
         vi.stubGlobal("fetch", fetchMock);
-        expect(await resolveShareLink({ kind: "inline", token: await encodeShareToken(YAML) })).toBe(YAML);
+        expect(
+            await resolveShareLink({ kind: "inline", token: await encodeShareToken(YAML) }),
+        ).toBe(YAML);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("wraps a corrupt inline token in a non-retryable error with zh-TW copy", async () => {
-        const err = await rejection(resolveShareLink({ kind: "inline", token: "not-a-real-deflate-stream" }));
+        const err = await rejection(
+            resolveShareLink({ kind: "inline", token: "not-a-real-deflate-stream" }),
+        );
         expect(err.retryable).toBe(false);
         expect(err.message).toBe("分享連結內容無效");
     });
@@ -54,19 +56,28 @@ describe("resolveShareLink", () => {
     it("fetches, decrypts and returns the YAML for a short link", async () => {
         const sealed = await sealShareToken(YAML);
         stubFetchStatus(200, { payload: sealed.payload });
-        expect(await resolveShareLink({ kind: "short", id: "abcd1234", key: sealed.key })).toBe(YAML);
+        expect(await resolveShareLink({ kind: "short", id: "abcd1234", key: sealed.key })).toBe(
+            YAML,
+        );
     });
 
     it("is retryable when hop cannot be reached — the caller must keep the link", async () => {
-        vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
-        const err = await rejection(resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+        );
+        const err = await rejection(
+            resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }),
+        );
         expect(err.retryable).toBe(true);
         expect(err.message).toContain("請檢查網路");
     });
 
     it("is terminal when hop says the blob is gone", async () => {
         stubFetchStatus(404);
-        const err = await rejection(resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }));
+        const err = await rejection(
+            resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }),
+        );
         expect(err.retryable).toBe(false);
         expect(err.message).toBe("這個分享連結已失效或過期");
     });
@@ -78,7 +89,9 @@ describe("resolveShareLink", () => {
         const sealed = await sealShareToken(YAML);
         const other = await sealShareToken(YAML);
         stubFetchStatus(200, { payload: sealed.payload });
-        const err = await rejection(resolveShareLink({ kind: "short", id: "abcd1234", key: other.key }));
+        const err = await rejection(
+            resolveShareLink({ kind: "short", id: "abcd1234", key: other.key }),
+        );
         expect(err.retryable).toBe(false);
         expect(err.message).toBe("分享連結內容無效");
     });
@@ -89,7 +102,9 @@ describe("resolveShareLink", () => {
         const fetchMock = vi.fn();
         vi.stubGlobal("fetch", fetchMock);
         vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
-        const err = await rejection(resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }));
+        const err = await rejection(
+            resolveShareLink({ kind: "short", id: "abcd1234", key: KEY22 }),
+        );
         expect(err.retryable).toBe(true);
         expect(fetchMock).not.toHaveBeenCalled();
     });

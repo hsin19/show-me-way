@@ -1,7 +1,4 @@
-import {
-    serializeToYaml,
-    validateYaml,
-} from "$lib/domain/trip";
+import { serializeToYaml, validateYaml } from "$lib/domain/trip";
 
 // Minimal itinerary, in the exact bytes the app itself stores — its canonical form — so a
 // seeded slot, a fake Drive file and a seeded sync record all hash what the app would
@@ -14,7 +11,8 @@ import {
 // the in-process app tests; both derive variants from it by string replacement, so the
 // lines they target are the serializer's: 4-space `title:` under a day, 8-space `desc:`
 // as an event's last key, `packing: []` last.
-export const FIXTURE_YAML = serializeToYaml(validateYaml(`trip:
+export const FIXTURE_YAML = serializeToYaml(
+    validateYaml(`trip:
   name: 測試行程
   id: t-fixture
   hotels: []
@@ -37,4 +35,5 @@ days:
         desc: 第二天的測試事件
 todo:
   - text: 測試待辦項目
-`));
+`),
+);

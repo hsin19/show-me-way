@@ -2,8 +2,8 @@
   "yaml.schemas": {
     "./schema/showmeway-schema.json": ["itinerary.yaml", "itinerary.local.yaml", "itinerary*.yaml"]
   },
-  "cSpell.words": [
-    "gdrive"
-  ],
+  "oxc.enable.oxlint": false,
+  "oxc.fmt.disableNestedConfig": true,
+  "cSpell.words": ["gdrive"],
   "js/ts.preferences.importModuleSpecifier": "non-relative"
 }

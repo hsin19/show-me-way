@@ -1,21 +1,8 @@
-import {
-    type ItineraryDocument,
-    MARKDOWN_PATHS,
-} from "$lib/domain/trip-schema";
+import { type ItineraryDocument, MARKDOWN_PATHS } from "$lib/domain/trip-schema";
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    waitFor,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    firstDayChip,
-    launchApp,
-    navTab,
-} from "./harness";
+import { screen, waitFor } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
+import { firstDayChip, launchApp, navTab } from "./harness";
 
 // Inline Markdown in itinerary prose (src/lib/domain/markdown.ts, rendered by
 // RichText.svelte). The parsing rules have unit coverage; what these show is that
@@ -26,16 +13,15 @@ import {
 //
 // No page-error assertions: an error escaping a component fails the whole vitest run.
 
-const MD_YAML = FIXTURE_YAML
-    .replace(
-        "        desc: 第一天的測試事件",
-        [
-            "        desc: '第一天的測試事件，詳見[官方售票頁](https://example.com/tickets)與 **粗體提醒**'",
-            "        bullets:",
-            "          - '包包限制 `12\"×12\"`，*斜體*說明'",
-            "          - '[惡意連結](javascript:alert(1)) 不可點'",
-        ].join("\n"),
-    );
+const MD_YAML = FIXTURE_YAML.replace(
+    "        desc: 第一天的測試事件",
+    [
+        "        desc: '第一天的測試事件，詳見[官方售票頁](https://example.com/tickets)與 **粗體提醒**'",
+        "        bullets:",
+        "          - '包包限制 `12\"×12\"`，*斜體*說明'",
+        "          - '[惡意連結](javascript:alert(1)) 不可點'",
+    ].join("\n"),
+);
 
 /** Launches on `yaml` and opens day 1, whose event carries the prose under test. */
 async function openDayOne(yaml: string) {
@@ -61,10 +47,18 @@ test("行程敘述的 Markdown 連結只顯示標籤，粗體成為真正的 str
     expect(screen.getByText("斜體").tagName).toBe("EM");
 });
 
-type Full<T> = T extends (infer U)[] ? Full<U>[] : T extends object ? { [K in keyof T]-?: Full<T[K]>; } : T;
+type Full<T> = T extends (infer U)[]
+    ? Full<U>[]
+    : T extends object
+      ? { [K in keyof T]-?: Full<T[K]> }
+      : T;
 
 /** Every text field of an event or a hotel holding its own path in bold. */
-function boldEntry(at: string, start: string, end: string): Full<ItineraryDocument>["days"][number]["timeline"][number] & { start: string; end: string; } {
+function boldEntry(
+    at: string,
+    start: string,
+    end: string,
+): Full<ItineraryDocument>["days"][number]["timeline"][number] & { start: string; end: string } {
     const bold = (field: string) => `**${at}.${field}**`;
     const place = { localName: "場所", mapLink: "https://maps.app.goo.gl/x" };
     return {
@@ -81,14 +75,32 @@ function boldEntry(at: string, start: string, end: string): Full<ItineraryDocume
         stops: [{ ...place, name: bold("stops[].name") }],
         links: [{ label: bold("links[].label"), url: "https://example.com" }],
         attachments: [{ label: bold("attachments[].label"), fileId: "f" }],
-        alternatives: [{ ...place, title: bold("alternatives[].title"), note: bold("alternatives[].note") }],
+        alternatives: [
+            { ...place, title: bold("alternatives[].title"), note: bold("alternatives[].note") },
+        ],
     };
 }
 
 // `Full` makes a field added to the schema a type error here until this trip carries it.
 const EVERY_FIELD: Full<ItineraryDocument> = {
-    trip: { name: "**trip.name**", id: "t-fixture", lang: "ja", mapProvider: "google", city: "", hotels: [boldEntry("trip.hotels[]", "2099-01-01", "2099-01-02")], attachments: [{ label: "**trip.attachments[].label**", fileId: "f" }] },
-    days: [{ date: "2099-01-01", title: "**days[].title**", pace: "**days[].pace**", city: "", timeline: [boldEntry("days[].timeline[]", "2099-01-01T09:00", "2099-01-01T10:00")] }],
+    trip: {
+        name: "**trip.name**",
+        id: "t-fixture",
+        lang: "ja",
+        mapProvider: "google",
+        city: "",
+        hotels: [boldEntry("trip.hotels[]", "2099-01-01", "2099-01-02")],
+        attachments: [{ label: "**trip.attachments[].label**", fileId: "f" }],
+    },
+    days: [
+        {
+            date: "2099-01-01",
+            title: "**days[].title**",
+            pace: "**days[].pace**",
+            city: "",
+            timeline: [boldEntry("days[].timeline[]", "2099-01-01T09:00", "2099-01-01T10:00")],
+        },
+    ],
     todo: [{ text: "**todo[].text**", checked: false }],
     packing: [{ text: "**packing[].text**", checked: false }],
 };
@@ -96,8 +108,10 @@ const EVERY_FIELD: Full<ItineraryDocument> = {
 test("畫成 Markdown 的欄位，就是 schema 說支援 Markdown 的那些", async () => {
     const rendered = new Set<string>();
     async function readScreen() {
-        for (const toggle of screen.queryAllByRole("button", { name: /備案地點/ })) await user.click(toggle);
-        for (const { textContent } of document.querySelectorAll("strong")) if (/^(trip|days|todo|packing)\b/.test(textContent)) rendered.add(textContent);
+        for (const toggle of screen.queryAllByRole("button", { name: /備案地點/ }))
+            await user.click(toggle);
+        for (const { textContent } of document.querySelectorAll("strong"))
+            if (/^(trip|days|todo|packing)\b/.test(textContent)) rendered.add(textContent);
     }
     // JSON is YAML.
     const { user } = await launchApp(JSON.stringify(EVERY_FIELD));
@@ -109,7 +123,10 @@ test("畫成 Markdown 的欄位，就是 schema 說支援 Markdown 的那些", a
     await screen.findByText("todo[].text");
     await readScreen();
 
-    expect([...rendered].sort(), "用 <RichText> 的欄位要在 trip-schema.ts 的說明裡帶 MARKDOWN_HINT，沒用的不能帶：trip:validate 和給 Gemini 的規則都照 schema 走").toEqual([...MARKDOWN_PATHS].sort());
+    expect(
+        [...rendered].sort(),
+        "用 <RichText> 的欄位要在 trip-schema.ts 的說明裡帶 MARKDOWN_HINT，沒用的不能帶：trip:validate 和給 Gemini 的規則都照 schema 走",
+    ).toEqual([...MARKDOWN_PATHS].sort());
 });
 
 test("javascript: 連結不會成為可點連結，整段維持字面文字", async () => {
@@ -120,10 +137,12 @@ test("javascript: 連結不會成為可點連結，整段維持字面文字", as
 });
 
 test("裸網址不再自動變成連結", async () => {
-    await openDayOne(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        "        desc: '第一天的測試事件 https://example.com/bare'",
-    ));
+    await openDayOne(
+        FIXTURE_YAML.replace(
+            "        desc: 第一天的測試事件",
+            "        desc: '第一天的測試事件 https://example.com/bare'",
+        ),
+    );
 
     await screen.findByText("第一天的測試事件 https://example.com/bare");
     expect(screen.queryByRole("link", { name: /example\.com/ })).toBeNull();
@@ -132,40 +151,46 @@ test("裸網址不再自動變成連結", async () => {
 test("links 與 mapLink 的 javascript: 目標不會進到 DOM", async () => {
     // 這兩個 href 跟 Markdown 連結來自同一份匯入的 YAML，所以走同一道
     // sanitizeHref：links 的整顆 chip 消失，mapLink 則退回 localName 搜尋。
-    await openDayOne(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        [
+    await openDayOne(
+        FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
-            "        localName: テスト場所",
-            "        mapLink: 'javascript:alert(1)'",
-            "        links:",
-            "          - label: 惡意チップ",
-            "            url: 'javascript:alert(2)'",
-            "          - label: 正常官網",
-            "            url: 'https://example.com/ok'",
-        ].join("\n"),
-    ));
+            [
+                "        desc: 第一天的測試事件",
+                "        localName: テスト場所",
+                "        mapLink: 'javascript:alert(1)'",
+                "        links:",
+                "          - label: 惡意チップ",
+                "            url: 'javascript:alert(2)'",
+                "          - label: 正常官網",
+                "            url: 'https://example.com/ok'",
+            ].join("\n"),
+        ),
+    );
 
     const ok = await screen.findByRole("link", { name: "正常官網" });
     expect(ok.getAttribute("href")).toBe("https://example.com/ok");
     expect(screen.queryByRole("link", { name: "惡意チップ" })).toBeNull();
     expect(document.querySelectorAll("a[href^='javascript:']")).toHaveLength(0);
     // Map chip 仍在，只是改用 localName 搜尋，而不是那個被拒絕的 mapLink。
-    expect(screen.getByRole("link", { name: "Map" }).getAttribute("href")).toMatch(/^https:\/\/www\.google\.com\/maps\/search/);
+    expect(screen.getByRole("link", { name: "Map" }).getAttribute("href")).toMatch(
+        /^https:\/\/www\.google\.com\/maps\/search/,
+    );
 });
 
 test("links 的 tel: / mailto: 仍可用，chip 換成電話、信封圖示，也不開新分頁", async () => {
-    await openDayOne(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        [
+    await openDayOne(
+        FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
-            "        links:",
-            "          - label: 訂位電話",
-            "            url: 'tel:+81312345678'",
-            "          - label: 客服信箱",
-            "            url: 'mailto:help@example.com'",
-        ].join("\n"),
-    ));
+            [
+                "        desc: 第一天的測試事件",
+                "        links:",
+                "          - label: 訂位電話",
+                "            url: 'tel:+81312345678'",
+                "          - label: 客服信箱",
+                "            url: 'mailto:help@example.com'",
+            ].join("\n"),
+        ),
+    );
 
     // 改用白名單後，不能把電話、信箱的 chip 弄不見。
     const tel = await screen.findByRole("link", { name: "訂位電話" });
@@ -180,52 +205,62 @@ test("links 的 tel: / mailto: 仍可用，chip 換成電話、信封圖示，�
 });
 
 test("附件連到 Drive 的檢視頁，fileId 怎麼寫都只落在網址路徑裡", async () => {
-    await openDayOne(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        [
+    await openDayOne(
+        FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
-            "        attachments:",
-            "          - label: 電子票",
-            "            fileId: 1juB6WFuxH-cCvKaMGW_M4CBRs-cVyA1n",
-            "          - label: 怪檔",
-            "            fileId: 'x/../../?q=1#h'",
-        ].join("\n"),
-    ));
+            [
+                "        desc: 第一天的測試事件",
+                "        attachments:",
+                "          - label: 電子票",
+                "            fileId: 1juB6WFuxH-cCvKaMGW_M4CBRs-cVyA1n",
+                "          - label: 怪檔",
+                "            fileId: 'x/../../?q=1#h'",
+            ].join("\n"),
+        ),
+    );
 
     const ticket = await screen.findByRole("link", { name: "電子票" });
-    expect(ticket.getAttribute("href")).toBe("https://drive.google.com/file/d/1juB6WFuxH-cCvKaMGW_M4CBRs-cVyA1n/view");
+    expect(ticket.getAttribute("href")).toBe(
+        "https://drive.google.com/file/d/1juB6WFuxH-cCvKaMGW_M4CBRs-cVyA1n/view",
+    );
     expect(ticket.getAttribute("target")).toBe("_blank");
-    expect(screen.getByRole("link", { name: "怪檔" }).getAttribute("href")).toBe("https://drive.google.com/file/d/x%2F..%2F..%2F%3Fq%3D1%23h/view");
+    expect(screen.getByRole("link", { name: "怪檔" }).getAttribute("href")).toBe(
+        "https://drive.google.com/file/d/x%2F..%2F..%2F%3Fq%3D1%23h/view",
+    );
 });
 
 test("整趟行程的附件在總覽頁列出，同樣連到 Drive", async () => {
-    await launchApp(FIXTURE_YAML.replace(
-        "  hotels: []",
-        [
+    await launchApp(
+        FIXTURE_YAML.replace(
             "  hotels: []",
-            "  attachments:",
-            "    - label: 保險 英文證明",
-            "      fileId: f-insurance",
-        ].join("\n"),
-    ));
+            [
+                "  hotels: []",
+                "  attachments:",
+                "    - label: 保險 英文證明",
+                "      fileId: f-insurance",
+            ].join("\n"),
+        ),
+    );
 
     const insurance = await screen.findByRole("link", { name: "保險 英文證明" });
     expect(insurance.getAttribute("href")).toBe("https://drive.google.com/file/d/f-insurance/view");
 });
 
 test("用 | 寫成多行的說明會排成段落與條列", async () => {
-    await openDayOne(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        [
-            "        desc: |-",
-            "          先寄行李再出發：",
-            "          - 櫃台在 **B1**",
-            "          - 寄到 18:00",
-        ].join("\n"),
-    ));
+    await openDayOne(
+        FIXTURE_YAML.replace(
+            "        desc: 第一天的測試事件",
+            [
+                "        desc: |-",
+                "          先寄行李再出發：",
+                "          - 櫃台在 **B1**",
+                "          - 寄到 18:00",
+            ].join("\n"),
+        ),
+    );
 
     const items = await screen.findAllByRole("listitem");
-    expect(items.map(item => item.textContent)).toEqual(["櫃台在 B1", "寄到 18:00"]);
+    expect(items.map((item) => item.textContent)).toEqual(["櫃台在 B1", "寄到 18:00"]);
     expect(screen.getByText("B1").tagName).toBe("STRONG");
     screen.getByText("先寄行李再出發：");
 });
@@ -233,14 +268,14 @@ test("用 | 寫成多行的說明會排成段落與條列", async () => {
 test("links 缺少 url 時在載入這關就被擋下，而不是渲染時炸掉", async () => {
     // 開機路徑把訊息收斂成一句通用文案（確切訊息由 src/lib/domain/trip.test.ts 斷言），這裡要證的
     // 是「擋在 validateYaml，不是讓 undefined 走到 sanitizeLinkHref」。
-    await launchApp(FIXTURE_YAML.replace(
-        "        desc: 第一天的測試事件",
-        [
+    await launchApp(
+        FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
-            "        links:",
-            "          - label: 官網",
-        ].join("\n"),
-    ));
+            ["        desc: 第一天的測試事件", "        links:", "          - label: 官網"].join(
+                "\n",
+            ),
+        ),
+    );
 
     await screen.findByText("無法載入或解析行程資料。請開啟設定確認 YAML 語法。");
 });
@@ -249,9 +284,10 @@ test("事件缺少 desc、待辦缺少 text 時只是空白，不會讓整頁掛
     // 兩個欄位在 normalizeTripData 都是選填，缺了只該少一行字。改用 parser 之後
     // 一旦拋錯就會連整個日程面板／準備頁一起帶走。
     const { user } = await openDayOne(
-        FIXTURE_YAML
-            .replace("        desc: 第一天的測試事件\n", "")
-            .replace("  - text: 測試待辦項目", "  - checked: false"),
+        FIXTURE_YAML.replace("        desc: 第一天的測試事件\n", "").replace(
+            "  - text: 測試待辦項目",
+            "  - checked: false",
+        ),
     );
     await screen.findByText("測試事件一");
 

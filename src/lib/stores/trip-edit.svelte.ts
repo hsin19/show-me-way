@@ -1,8 +1,5 @@
 import { eventStartMinutes } from "$lib/domain/timeline";
-import {
-    serializeToYaml,
-    type TripData,
-} from "$lib/domain/trip";
+import { serializeToYaml, type TripData } from "$lib/domain/trip";
 import {
     attachmentIds,
     eventIssue,
@@ -11,11 +8,7 @@ import {
     settleEvent,
     tidyDraft,
 } from "$lib/domain/trip-edit";
-import {
-    daysBetweenIso,
-    formatDayDate,
-    isCalendarDate,
-} from "$lib/domain/utils";
+import { daysBetweenIso, formatDayDate, isCalendarDate } from "$lib/domain/utils";
 import { SvelteMap } from "svelte/reactivity";
 import { gdriveSync } from "./gdrive.svelte";
 import { showErrorToast } from "./toast.svelte";
@@ -84,10 +77,16 @@ class TripEditStore {
             firstError ??= `${where}：${issue}`;
         };
         if (!draft.trip.name.trim()) flag(draft.trip, "行程名稱不能空白", "總覽");
-        for (const hotel of draft.trip.hotels) flag(hotel, hotelIssue(hotel), `住宿「${hotel.title || "未命名"}」`);
+        for (const hotel of draft.trip.hotels)
+            flag(hotel, hotelIssue(hotel), `住宿「${hotel.title || "未命名"}」`);
         for (const day of draft.days) {
             if (!day.title.trim()) flag(day, "這天的標題不能空白", formatDayDate(day.date));
-            for (const event of day.timeline) flag(event, eventIssue(event), `${formatDayDate(day.date)}「${event.title || "未命名事件"}」`);
+            for (const event of day.timeline)
+                flag(
+                    event,
+                    eventIssue(event),
+                    `${formatDayDate(day.date)}「${event.title || "未命名事件"}」`,
+                );
         }
         if (firstError) {
             showErrorToast(firstError);
@@ -101,7 +100,7 @@ class TripEditStore {
             return;
         }
         const linked = attachmentIds(draft);
-        this.close(this.uploads.filter(fileId => !linked.has(fileId)));
+        this.close(this.uploads.filter((fileId) => !linked.has(fileId)));
     }
 
     noteUpload(fileId: string): void {
@@ -123,26 +122,44 @@ class TripEditStore {
             showErrorToast(`行程最長 ${MAX_TRIP_DAYS} 天，請確認日期有沒有打錯`);
             return false;
         }
-        const dropped = draft.days.filter(day => day.date < start || day.date > end);
+        const dropped = draft.days.filter((day) => day.date < start || day.date > end);
         const events = dropped.reduce((count, day) => count + day.timeline.length, 0);
-        if (events > 0 && !confirm(`會拿掉 ${dropped.map(day => formatDayDate(day.date)).join("、")} 這 ${dropped.length} 天，連同上面的 ${events} 個事件。確定嗎？`)) return false;
+        if (
+            events > 0 &&
+            !confirm(
+                `會拿掉 ${dropped.map((day) => formatDayDate(day.date)).join("、")} 這 ${dropped.length} 天，連同上面的 ${events} 個事件。確定嗎？`,
+            )
+        )
+            return false;
         draft.days = resizeDays(draft.days, start, end);
         return true;
     }
 
     /** Leaves edit mode without saving, after asking when that would lose an edit. */
     discard(): void {
-        const question = this.uploads.length > 0 ? "要放棄這次的修改嗎？這次上傳的附件也會從 Drive 刪掉。" : "要放棄這次的修改嗎？";
+        const question =
+            this.uploads.length > 0
+                ? "要放棄這次的修改嗎？這次上傳的附件也會從 Drive 刪掉。"
+                : "要放棄這次的修改嗎？";
         if (this.dirty && !confirm(question)) return;
         this.close(this.uploads);
     }
 
     /** Events added, or whose start changed, go where their time says; the rest keep the order they were given. */
     private settleRetimed(draft: TripData, data: TripData): void {
-        const before = new Map(data.days.flatMap(day => day.timeline.map(event => [event._id, eventStartMinutes(event, day.date)])));
+        const before = new Map(
+            data.days.flatMap((day) =>
+                day.timeline.map((event) => [event._id, eventStartMinutes(event, day.date)]),
+            ),
+        );
         for (const day of draft.days) {
-            const retimed = day.timeline.filter(event => !before.has(event._id) || before.get(event._id) !== eventStartMinutes(event, day.date));
-            for (const event of retimed) settleEvent(day.timeline, day.timeline.indexOf(event), day.date);
+            const retimed = day.timeline.filter(
+                (event) =>
+                    !before.has(event._id) ||
+                    before.get(event._id) !== eventStartMinutes(event, day.date),
+            );
+            for (const event of retimed)
+                settleEvent(day.timeline, day.timeline.indexOf(event), day.date);
         }
     }
 

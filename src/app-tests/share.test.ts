@@ -1,22 +1,9 @@
 import { hopBaseUrl } from "$lib/config";
 import { encodeShareToken } from "$lib/domain/share";
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    type AppPage,
-    createPage,
-    navTab,
-    openTripManagement,
-    status,
-} from "./harness";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
+import { type AppPage, createPage, navTab, openTripManagement, status } from "./harness";
 
 // Share-link flows (src/lib/domain/share.ts + maybeImportSharedItinerary in src/lib/stores/trip.svelte.ts):
 // a `#s=<token>` hash carries a whole compressed itinerary. An unrecognised trip is
@@ -32,8 +19,7 @@ import {
 // the imported trip from the seeded one. The id has to differ too: this stands for
 // someone else's trip, and sharing the seed's id would land on the replace-mine flow
 // these tests are not about.
-const SHARED_YAML = FIXTURE_YAML
-    .replace("id: t-fixture", "id: t-shared")
+const SHARED_YAML = FIXTURE_YAML.replace("id: t-fixture", "id: t-shared")
     .replace("name: 測試行程", "name: 分享行程")
     .replaceAll("2099-01-01", "2099-02-01")
     .replaceAll("2099-01-02", "2099-02-02")
@@ -68,7 +54,9 @@ test("分享連結匯入：接受後成為新行程，原行程保留可切回",
     await page.goto(`/#s=${token}`);
 
     await waitFor(() => expect(status().textContent).toContain("已匯入"));
-    expect(page.dialogs).toEqual(["偵測到分享的行程，要匯入為新行程嗎？（目前行程會保留，可隨時切回）"]);
+    expect(page.dialogs).toEqual([
+        "偵測到分享的行程，要匯入為新行程嗎？（目前行程會保留，可隨時切回）",
+    ]);
     await screen.findByRole("heading", { level: 2, name: "分享行程" });
     // clearShareHash：匯入後網址不再帶 token，重新整理不會再跳提示
     expect(page.url()).not.toContain("#s=");
@@ -122,14 +110,20 @@ test("無效的分享 token：提示內容無效並照常載入原行程", async
 });
 
 /** 每個本機行程的 trip.id：active 一個，加上停放中的每一個。 */
-function localTripIds(): { active: string | null; parked: (string | null)[]; } {
+function localTripIds(): { active: string | null; parked: (string | null)[] } {
     const idOf = (yaml: string | null) => yaml?.match(/^\s+id:\s*(\S+)/m)?.[1] ?? null;
-    const parked = JSON.parse(window.localStorage.getItem("showmeway_profiles") ?? "[]") as { yaml: string; }[];
-    return { active: idOf(window.localStorage.getItem("showmeway_user_yaml")), parked: parked.map(p => idOf(p.yaml)) };
+    const parked = JSON.parse(window.localStorage.getItem("showmeway_profiles") ?? "[]") as {
+        yaml: string;
+    }[];
+    return {
+        active: idOf(window.localStorage.getItem("showmeway_user_yaml")),
+        parked: parked.map((p) => idOf(p.yaml)),
+    };
 }
 
 function backupCount(): number {
-    return (JSON.parse(window.localStorage.getItem("showmeway_yaml_backups") ?? "[]") as unknown[]).length;
+    return (JSON.parse(window.localStorage.getItem("showmeway_yaml_backups") ?? "[]") as unknown[])
+        .length;
 }
 
 /**
@@ -138,7 +132,10 @@ function backupCount(): number {
  */
 function ageLocalCopy(): void {
     const yaml = window.localStorage.getItem("showmeway_user_yaml")!;
-    window.localStorage.setItem("showmeway_user_yaml", yaml.replace("title: 測試區域一", "title: 舊版區域一"));
+    window.localStorage.setItem(
+        "showmeway_user_yaml",
+        yaml.replace("title: 測試區域一", "title: 舊版區域一"),
+    );
 }
 
 /**
@@ -151,7 +148,8 @@ async function expectLinkVersionOnScreen(): Promise<void> {
 }
 
 // 第一問就得是覆蓋：以為自己在另存副本而按下確定的人，原本那份就被蓋掉了。
-const REPLACE_QUESTION = "「測試行程」你已經有這趟行程了。要用連結裡的版本覆蓋原本那份嗎？（可以復原）";
+const REPLACE_QUESTION =
+    "「測試行程」你已經有這趟行程了。要用連結裡的版本覆蓋原本那份嗎？（可以復原）";
 const COPY_QUESTION = "那要另外匯入成一份副本嗎？原本那份會保留。";
 
 /** 總覽 hero 卡標題旁的 ⋯ →「分享行程」。 */
@@ -264,13 +262,19 @@ test("分享行程按鈕：連結裡的版本和本機一樣時不問也不寫�
 // 改成在 test 內用 page.route 掛上 hop 的假伺服器（後掛的 route 優先於 harness 的擋法）。
 
 /** `sent` 是 hop 收到的每一個請求：方法、網址、header、內容各一行。 */
-type HopStore = { uploaded: string; puts: { auth: string | null; url: string; }[]; sent: string[]; };
+type HopStore = { uploaded: string; puts: { auth: string | null; url: string }[]; sent: string[] };
 
 // 真正的 hop 由 hono/cors 放行的方法與 header，加上瀏覽器本來就不 preflight 的那幾個。
 // 超出這些的請求到不了 hop：瀏覽器在 preflight 就讓 fetch 失敗。攔在 fetch 這一層沒有
 // 瀏覽器替我們擋，所以假 hop 自己照做 —— app 多帶一個 hop 不認的 header，在這裡就會壞。
 const HOP_CORS_METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE"];
-const HOP_CORS_HEADERS = ["authorization", "content-type", "accept", "accept-language", "content-language"];
+const HOP_CORS_HEADERS = [
+    "authorization",
+    "content-type",
+    "accept",
+    "accept-language",
+    "content-language",
+];
 
 const BLOB_ID = "abcd1234";
 
@@ -279,21 +283,40 @@ const BLOB_ID = "abcd1234";
  * 加解密，完全不需要伺服器。PUT 同樣覆寫存起來的 body，並記下帶來的 bearer。
  * 後掛的 route 蓋過先掛的，所以收件端換一組 opts 重掛一次就等於另一個分頁自己的 route。
  */
-function mockHop(page: AppPage, store: HopStore, opts: { getFails?: boolean; corrupt?: boolean; } = {}): void {
-    page.route(`${hopBaseUrl()}/`, async request => {
+function mockHop(
+    page: AppPage,
+    store: HopStore,
+    opts: { getFails?: boolean; corrupt?: boolean } = {},
+): void {
+    page.route(`${hopBaseUrl()}/`, async (request) => {
         // happy-dom 的 Headers 保留 app 寫的大小寫，規格上應該是小寫。
-        const unlisted = [...request.headers.keys()].filter(name => !HOP_CORS_HEADERS.includes(name.toLowerCase()));
-        if (!HOP_CORS_METHODS.includes(request.method) || unlisted.length > 0) throw new TypeError(`blocked by hop's CORS: ${request.method} ${unlisted.join(", ")}`);
+        const unlisted = [...request.headers.keys()].filter(
+            (name) => !HOP_CORS_HEADERS.includes(name.toLowerCase()),
+        );
+        if (!HOP_CORS_METHODS.includes(request.method) || unlisted.length > 0)
+            throw new TypeError(`blocked by hop's CORS: ${request.method} ${unlisted.join(", ")}`);
         const body = await request.text();
-        store.sent.push([request.method, request.url, ...[...request.headers].map(([name, value]) => `${name}: ${value}`), body].join("\n"));
+        store.sent.push(
+            [
+                request.method,
+                request.url,
+                ...[...request.headers].map(([name, value]) => `${name}: ${value}`),
+                body,
+            ].join("\n"),
+        );
         const { pathname } = new URL(request.url);
         if (request.method === "POST" && pathname === "/api/v1/blobs") {
             store.uploaded = body;
-            return Response.json({ id: BLOB_ID, editToken: "edit-token", expiresAt: Date.now() + 365 * 86400_000 });
+            return Response.json({
+                id: BLOB_ID,
+                editToken: "edit-token",
+                expiresAt: Date.now() + 365 * 86400_000,
+            });
         }
         // 真的 hop 只在它發出去的 id 底下有東西。不看路徑的假 hop，會讓把整段 `<id>.<key>`
         // 當成 id 送出去的 app 照樣拿到密文 —— 那時金鑰已經到了 hop 手上。
-        if (pathname !== `/api/v1/blobs/${BLOB_ID}`) return new Response("not found", { status: 404 });
+        if (pathname !== `/api/v1/blobs/${BLOB_ID}`)
+            return new Response("not found", { status: 404 });
         if (request.method === "PUT") {
             store.uploaded = body;
             store.puts.push({ auth: request.headers.get("authorization"), url: request.url });
@@ -456,7 +479,9 @@ test("收件端手動檢查：提示出現後本機也改過，按「更新」�
     await renameTripInEditor(page, "本機改的行程");
     await page.user.click(screen.getByRole("button", { name: "更新" }));
 
-    const strip = await screen.findByRole("alertdialog", { name: /這台裝置也改過，請選擇要保留哪一份/ });
+    const strip = await screen.findByRole("alertdialog", {
+        name: /這台裝置也改過，請選擇要保留哪一份/,
+    });
     await page.user.click(within(strip).getByRole("button", { name: /兩份都留/ }));
     await page.user.click(await screen.findByRole("button", { name: "兩份都留" }));
 
@@ -532,7 +557,9 @@ test("有分享連結的行程：刪除與重置的確認框說明連結不會�
     await page.user.click(expander());
 
     await page.user.click(await screen.findByRole("button", { name: "刪除行程 測試行程" }));
-    screen.getByText(/要刪除行程「測試行程」嗎？此動作無法復原。分享連結不會因此失效，拿到連結的人仍可開啟最後一版/);
+    screen.getByText(
+        /要刪除行程「測試行程」嗎？此動作無法復原。分享連結不會因此失效，拿到連結的人仍可開啟最後一版/,
+    );
     await page.user.click(screen.getByRole("button", { name: "取消" }));
 
     await page.user.click(screen.getByRole("button", { name: "App 設定" }));
@@ -548,7 +575,9 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
 
     // 寄件端先勾選自己的待辦項目：分享連結應維持「已是最新」，且更新後不會把勾選送給收件端。
     await page.user.click(navTab("工具"));
-    const senderTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    const senderTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
+        name: /測試待辦項目/,
+    });
     await page.user.click(senderTodo);
     await waitFor(() => expect(senderTodo.checked).toBe(true));
     await openTripManagement(page.user);
@@ -569,7 +598,9 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
 
     // 收件端自己勾了待辦項目。
     await page.user.click(navTab("工具"));
-    const receiverTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    const receiverTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
+        name: /測試待辦項目/,
+    });
     expect(receiverTodo.checked).toBe(false);
     await page.user.click(receiverTodo);
     await waitFor(() => expect(receiverTodo.checked).toBe(true));
@@ -591,7 +622,9 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     // 收件端原本勾的待辦項目必須完整保留！
     await page.user.click(navTab("工具"));
     await page.user.click(screen.getByRole("button", { name: "準備" }));
-    const afterTodo = await screen.findByRole<HTMLInputElement>("checkbox", { name: /測試待辦項目/ });
+    const afterTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
+        name: /測試待辦項目/,
+    });
     expect(afterTodo.checked).toBe(true);
 
     // 停止追蹤：切回行程管理按「停止追蹤」並確認後，移除「來自分享」與「分享來源」列。

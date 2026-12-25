@@ -4,15 +4,7 @@ import { createLocalStorageStub } from "$lib/testing/stubs";
 // thing that should. Every test therefore re-imports it through
 // `vi.resetModules()`; `toast.svelte` is pulled in from the same fresh graph so
 // the store under test is the one `showPwaInstallToast` actually writes to.
-
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type PwaModule = typeof import("./pwa-install.svelte");
 type ToastModule = typeof import("./toast.svelte");
@@ -51,7 +43,7 @@ function createInstallEvent(outcome: "accepted" | "dismissed" = "accepted") {
     };
 }
 
-function stubWindow(options?: { standalone?: boolean; }) {
+function stubWindow(options?: { standalone?: boolean }) {
     const win = createWindowStub(options);
     vi.stubGlobal("window", win);
     return win;

@@ -24,37 +24,41 @@ export const PERSISTENT_LINK_TTL_SECONDS = 365 * 86400;
 const TIMEOUT_MS = 10_000;
 
 export type HopFetchResult =
-    | { ok: true; cipher: string; }
+    | { ok: true; cipher: string }
     /**
      * `gone` is terminal — the caller may drop the link. It is an allowlist (404 and
      * 410 only), because the caller acts on it by clearing the URL hash that holds
      * the only copy of the decryption key: anything not proven dead is `network`,
      * worth a retry, and must leave the link alone.
      */
-    | { ok: false; reason: "gone" | "network"; };
+    | { ok: false; reason: "gone" | "network" };
 
 export type HopCreateResult =
     /** `expiresAt` is epoch ms, or null when hop did not say. */
-    | { ok: true; id: string; editToken: string; expiresAt: number | null; }
-    | { ok: false; };
+    { ok: true; id: string; editToken: string; expiresAt: number | null } | { ok: false };
 
 export type HopUpdateResult =
-    | { ok: true; expiresAt: number | null; }
+    | { ok: true; expiresAt: number | null }
     /**
      * `gone` and `unauthorized` both mean this id can never be updated again by us —
      * the blob expired or was deleted, or the token we hold is not its token — so the
      * caller should mint a new link. `network` is worth a retry with the same link.
      */
-    | { ok: false; reason: "gone" | "unauthorized" | "network"; };
+    | { ok: false; reason: "gone" | "unauthorized" | "network" };
 
-export type HopDeleteResult = { ok: true; } | { ok: false; reason: "gone" | "unauthorized" | "network"; };
+export type HopDeleteResult =
+    | { ok: true }
+    | { ok: false; reason: "gone" | "unauthorized" | "network" };
 
 /**
  * Upload ciphertext, returning the short id and the `editToken` that later authorizes
  * `updateHopBlob` / `deleteHopBlob`. `ttlSeconds` overrides hop's default lifetime;
  * hop clamps it to its own range.
  */
-export async function createHopBlob(payload: string, ttlSeconds?: number): Promise<HopCreateResult> {
+export async function createHopBlob(
+    payload: string,
+    ttlSeconds?: number,
+): Promise<HopCreateResult> {
     // Refuse locally rather than letting the server answer 413: the caller can offer
     // the inline link instead, which is a real fallback, not an error message.
     if (!payload || payload.length > MAX_TOKEN_CHARS) return { ok: false };
@@ -70,7 +74,11 @@ export async function createHopBlob(payload: string, ttlSeconds?: number): Promi
         });
         if (!res.ok) return { ok: false };
 
-        const data = await res.json() as { id?: unknown; editToken?: unknown; expiresAt?: unknown; };
+        const data = (await res.json()) as {
+            id?: unknown;
+            editToken?: unknown;
+            expiresAt?: unknown;
+        };
         if (typeof data.id !== "string" || !data.id) return { ok: false };
         return {
             ok: true,
@@ -105,19 +113,28 @@ function ownerFailure(status: number): "gone" | "unauthorized" | "network" {
  * own key (`resealShareToken`) or every holder of the link loses the ability to open
  * it. Only the ciphertext and the editToken travel; the key is never an argument here.
  */
-export async function updateHopBlob(id: string, editToken: string, payload: string, ttlSeconds?: number): Promise<HopUpdateResult> {
-    if (!payload || payload.length > MAX_TOKEN_CHARS || !editToken) return { ok: false, reason: "network" };
+export async function updateHopBlob(
+    id: string,
+    editToken: string,
+    payload: string,
+    ttlSeconds?: number,
+): Promise<HopUpdateResult> {
+    if (!payload || payload.length > MAX_TOKEN_CHARS || !editToken)
+        return { ok: false, reason: "network" };
 
     try {
-        const res = await fetch(`${hopBaseUrl()}/api/v1/blobs/${encodeURIComponent(id)}${ttlQuery(ttlSeconds)}`, {
-            method: "PUT",
-            headers: { "Content-Type": "text/plain", ...ownerHeaders(editToken) },
-            body: payload,
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
+        const res = await fetch(
+            `${hopBaseUrl()}/api/v1/blobs/${encodeURIComponent(id)}${ttlQuery(ttlSeconds)}`,
+            {
+                method: "PUT",
+                headers: { "Content-Type": "text/plain", ...ownerHeaders(editToken) },
+                body: payload,
+                signal: AbortSignal.timeout(TIMEOUT_MS),
+            },
+        );
         if (!res.ok) return { ok: false, reason: ownerFailure(res.status) };
 
-        const data = await res.json() as { expiresAt?: unknown; };
+        const data = (await res.json()) as { expiresAt?: unknown };
         return { ok: true, expiresAt: typeof data.expiresAt === "number" ? data.expiresAt : null };
     } catch {
         return { ok: false, reason: "network" };
@@ -162,7 +179,7 @@ export async function fetchHopBlob(id: string): Promise<HopFetchResult> {
         const text = await res.text();
         if (text.length > MAX_TOKEN_CHARS * 2) return { ok: false, reason: "network" };
 
-        const data = JSON.parse(text) as { payload?: unknown; };
+        const data = JSON.parse(text) as { payload?: unknown };
         if (typeof data.payload !== "string" || !data.payload) {
             return { ok: false, reason: "network" };
         }

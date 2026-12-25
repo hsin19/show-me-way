@@ -1,16 +1,7 @@
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    screen,
-    within,
-} from "@testing-library/dom";
-import {
-    type UserEvent,
-    userEvent,
-} from "@testing-library/user-event";
-import {
-    afterEach,
-    vi,
-} from "vite-plus/test";
+import { screen, within } from "@testing-library/dom";
+import { type UserEvent, userEvent } from "@testing-library/user-event";
+import { afterEach, vi } from "vite-plus/test";
 
 // The in-process counterpart of the Playwright fixtures: the whole App mounted into
 // happy-dom, driven only through the DOM, with the network and the device replaced at
@@ -27,7 +18,10 @@ await import("../App.svelte");
 const ORIGIN = "http://localhost:8046";
 // A Vite glob rather than `node:fs`: the src tsconfig has no node types. The personal
 // itinerary is left out, so the fallback chain always lands on the bundled template.
-const PUBLIC_FILES: Record<string, string> = import.meta.glob(["/public/**/*.{yaml,json}", "!/public/itinerary.local.yaml"], { query: "?raw", import: "default", eager: true });
+const PUBLIC_FILES: Record<string, string> = import.meta.glob(
+    ["/public/**/*.{yaml,json}", "!/public/itinerary.local.yaml"],
+    { query: "?raw", import: "default", eager: true },
+);
 
 // The spec marks `animation.finished` handled when `cancel()` rejects it, so a browser
 // stays quiet when svelte cancels an outro; happy-dom does not, and every cancelled
@@ -44,7 +38,9 @@ Element.prototype.animate = function (this: Element, ...args: Parameters<Element
 // The real console, taken before any page spies on it: each `createPage` installs fresh
 // spies, and one that called through to a previous spy would recurse.
 const CONSOLE_LEVELS = ["log", "info", "warn", "error", "debug"] as const;
-const realConsole = Object.fromEntries(CONSOLE_LEVELS.map(level => [level, console[level].bind(console)])) as Record<typeof CONSOLE_LEVELS[number], (...args: unknown[]) => void>;
+const realConsole = Object.fromEntries(
+    CONSOLE_LEVELS.map((level) => [level, console[level].bind(console)]),
+) as Record<(typeof CONSOLE_LEVELS)[number], (...args: unknown[]) => void>;
 
 // Timers outlive the unmount of the app that armed them: a debounce set in one test
 // would fire in the next, against that test's localStorage. Everything scheduled while
@@ -67,7 +63,10 @@ globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
 }) as typeof setInterval;
 
 /** As a browser's fetch does: a request whose signal aborts rejects then, whatever the server is still doing. */
-function abortable<T>(signal: AbortSignal | null | undefined, response: T | Promise<T>): Promise<T> {
+function abortable<T>(
+    signal: AbortSignal | null | undefined,
+    response: T | Promise<T>,
+): Promise<T> {
     if (!signal) return Promise.resolve(response);
     if (signal.aborted) return Promise.reject(signal.reason as Error);
     return new Promise<T>((resolve, reject) => {
@@ -156,7 +155,8 @@ function closeApp(): void {
     mountIntervals.clear();
     document.body.innerHTML = "";
     document.title = "";
-    for (const { name } of [...document.documentElement.attributes]) document.documentElement.removeAttribute(name);
+    for (const { name } of [...document.documentElement.attributes])
+        document.documentElement.removeAttribute(name);
 }
 
 afterEach(closeApp);
@@ -173,7 +173,15 @@ function toRequest(input: RequestInfo | URL, init?: RequestInit): Request {
 }
 
 function messageText(args: unknown[]): string {
-    return args.map(arg => (arg instanceof Error ? String(arg) : typeof arg === "string" ? arg : JSON.stringify(arg))).join(" ");
+    return args
+        .map((arg) =>
+            arg instanceof Error
+                ? String(arg)
+                : typeof arg === "string"
+                  ? arg
+                  : JSON.stringify(arg),
+        )
+        .join(" ");
 }
 
 /**
@@ -188,15 +196,17 @@ export function createPage(options: PageOptions = {}): AppPage {
     if (yaml !== null) window.localStorage.setItem("showmeway_user_yaml", yaml);
     window.localStorage.setItem("showmeway_pwa_install_dismissed", String(Date.now()));
 
-    const routes: { match: RouteMatcher; handler: RouteHandler; }[] = [];
+    const routes: { match: RouteMatcher; handler: RouteHandler }[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = toRequest(input, init);
         const url = new URL(request.url);
-        const route = routes.findLast(r => matches(r.match, url));
+        const route = routes.findLast((r) => matches(r.match, url));
         if (route) return await abortable(init?.signal ?? request.signal, route.handler(request));
         if (url.origin !== ORIGIN) throw new TypeError(`blocked: ${url.href}`);
         const body = PUBLIC_FILES[`/public${url.pathname}`];
-        return body === undefined ? new Response("not found", { status: 404 }) : new Response(body, { status: 200 });
+        return body === undefined
+            ? new Response("not found", { status: 404 })
+            : new Response(body, { status: 200 });
     });
 
     const answers: boolean[] = [];
@@ -223,13 +233,16 @@ export function createPage(options: PageOptions = {}): AppPage {
     Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
 
     const consoleMessages: string[] = [];
-    const consoleWaiters: { match: string | RegExp; resolve: (text: string) => void; }[] = [];
+    const consoleWaiters: { match: string | RegExp; resolve: (text: string) => void }[] = [];
     for (const level of CONSOLE_LEVELS) {
         vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
             const text = messageText(args);
             consoleMessages.push(text);
             for (const waiter of consoleWaiters.splice(0)) {
-                const hit = typeof waiter.match === "string" ? text.includes(waiter.match) : waiter.match.test(text);
+                const hit =
+                    typeof waiter.match === "string"
+                        ? text.includes(waiter.match)
+                        : waiter.match.test(text);
                 if (hit) realSetTimeout(() => waiter.resolve(text), 0);
                 else consoleWaiters.push(waiter);
             }
@@ -238,8 +251,14 @@ export function createPage(options: PageOptions = {}): AppPage {
     }
 
     let visibility: DocumentVisibilityState = "visible";
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
-    Object.defineProperty(document, "hidden", { configurable: true, get: () => visibility === "hidden" });
+    Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => visibility,
+    });
+    Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => visibility === "hidden",
+    });
     let online = true;
     Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
 
@@ -250,7 +269,8 @@ export function createPage(options: PageOptions = {}): AppPage {
         dialogs,
         copiedText: () => copied,
         consoleMessages,
-        waitForConsole: match => new Promise(resolve => consoleWaiters.push({ match, resolve })),
+        waitForConsole: (match) =>
+            new Promise((resolve) => consoleWaiters.push({ match, resolve })),
         fill: async (field, text) => {
             await user.clear(field);
             await user.paste(text);
@@ -265,11 +285,11 @@ export function createPage(options: PageOptions = {}): AppPage {
             return page.goto(`${pathname}${search}${hash}`);
         },
         url: () => window.location.href,
-        setVisibility: state => {
+        setVisibility: (state) => {
             visibility = state;
             document.dispatchEvent(new Event("visibilitychange"));
         },
-        setOnline: next => {
+        setOnline: (next) => {
             online = next;
             window.dispatchEvent(new Event(next ? "online" : "offline"));
         },

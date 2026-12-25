@@ -1,13 +1,6 @@
 import { appStorage } from "$lib/infra/storage/app-storage";
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     initTheme,
     readThemePref,
@@ -25,10 +18,11 @@ const LIGHT_CHROME = "#ece5d8";
 /** Fake `prefers-color-scheme: dark` list whose `matches` can be flipped, and
  *  whose registered change listener can be fired by hand. */
 function createMediaStub(matches: boolean) {
-    const listeners: ((event: { matches: boolean; }) => void)[] = [];
+    const listeners: ((event: { matches: boolean }) => void)[] = [];
     const mql = {
         matches,
-        addEventListener: (_type: string, fn: (event: { matches: boolean; }) => void) => void listeners.push(fn),
+        addEventListener: (_type: string, fn: (event: { matches: boolean }) => void) =>
+            void listeners.push(fn),
     };
     return {
         mql,
@@ -78,7 +72,9 @@ describe("theme store", () => {
         vi.stubGlobal("getComputedStyle", () => ({
             getPropertyValue: (prop: string) =>
                 prop === "--color-bg-main"
-                    ? (dom.document.documentElement.dataset.theme === "light" ? LIGHT_CHROME : DARK_CHROME)
+                    ? dom.document.documentElement.dataset.theme === "light"
+                        ? LIGHT_CHROME
+                        : DARK_CHROME
                     : "",
         }));
     }
@@ -143,12 +139,12 @@ describe("theme store", () => {
             expect(theme.pref).toBe("light");
             expect(theme.resolved).toBe("light");
             expect(dom.document.documentElement.dataset.theme).toBe("light");
-            expect(dom.metas.map(m => m.content)).toEqual([LIGHT_CHROME, LIGHT_CHROME]);
+            expect(dom.metas.map((m) => m.content)).toEqual([LIGHT_CHROME, LIGHT_CHROME]);
 
             setThemePref("dark");
             expect(theme.resolved).toBe("dark");
             expect(dom.document.documentElement.dataset.theme).toBe("dark");
-            expect(dom.metas.map(m => m.content)).toEqual([DARK_CHROME, DARK_CHROME]);
+            expect(dom.metas.map((m) => m.content)).toEqual([DARK_CHROME, DARK_CHROME]);
         });
 
         it("選 system 時解析成當下的系統外觀", () => {
@@ -189,7 +185,7 @@ describe("theme store", () => {
             media.emit(false);
             expect(theme.resolved).toBe("light");
             expect(dom.document.documentElement.dataset.theme).toBe("light");
-            expect(dom.metas.map(m => m.content)).toEqual([LIGHT_CHROME, LIGHT_CHROME]);
+            expect(dom.metas.map((m) => m.content)).toEqual([LIGHT_CHROME, LIGHT_CHROME]);
         });
 
         it("pref 為明確值時，系統切換不影響畫面", () => {

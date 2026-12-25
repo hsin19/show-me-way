@@ -58,7 +58,7 @@ class TripOriginStore {
     }
 
     /** The link to re-read for updates, or null for a slot that has none to re-read. */
-    linkFor(profileId: string): { id: string; key: string; } | null {
+    linkFor(profileId: string): { id: string; key: string } | null {
         const origin = this.forTrip(profileId);
         return origin?.id && origin.key ? { id: origin.id, key: origin.key } : null;
     }
@@ -102,7 +102,7 @@ class TripOriginStore {
      * what was taken. Personal progress (`checked` / `status`) is stripped before hashing so
      * ticking checklists locally never reads as a divergence from the sender.
      */
-    markShared(profileId: string, link: { id: string; key: string; } | null, yaml: string): void {
+    markShared(profileId: string, link: { id: string; key: string } | null, yaml: string): void {
         if (this.isOwnLink(profileId, link?.id)) return;
         const now = new Date().toISOString();
         this.write({
@@ -122,7 +122,7 @@ class TripOriginStore {
      * given, replaces the one being watched: a reopened link may be one the sender recreated
      * under a new id.
      */
-    recordTaken(profileId: string, yaml: string, link?: { id: string; key: string; }): void {
+    recordTaken(profileId: string, yaml: string, link?: { id: string; key: string }): void {
         this.recordTakenHash(profileId, sharedYamlFingerprint(yaml), link);
     }
 
@@ -130,8 +130,8 @@ class TripOriginStore {
     recordTakenHash(
         profileId: string,
         takenHash: string,
-        link?: { id: string; key: string; },
-        options?: { pendingPush?: boolean; },
+        link?: { id: string; key: string },
+        options?: { pendingPush?: boolean },
     ): void {
         if (this.isOwnLink(profileId, link?.id)) {
             this.forget(profileId);
@@ -219,13 +219,17 @@ class TripOriginStore {
             ...this.origins,
             [profileId]: {
                 receivedAt: existing.receivedAt,
-                updatedAt: incomingNewer ? (incoming.updatedAt ?? incoming.receivedAt) : (existing.updatedAt ?? existing.receivedAt),
+                updatedAt: incomingNewer
+                    ? (incoming.updatedAt ?? incoming.receivedAt)
+                    : (existing.updatedAt ?? existing.receivedAt),
                 ...(incoming.id && incoming.key
                     ? { id: incoming.id, key: incoming.key }
                     : existing.id && existing.key
-                    ? { id: existing.id, key: existing.key }
-                    : {}),
-                takenHash: incomingNewer ? (incoming.takenHash ?? existing.takenHash) : (existing.takenHash ?? incoming.takenHash),
+                      ? { id: existing.id, key: existing.key }
+                      : {}),
+                takenHash: incomingNewer
+                    ? (incoming.takenHash ?? existing.takenHash)
+                    : (existing.takenHash ?? incoming.takenHash),
             },
         });
     }
@@ -236,7 +240,11 @@ class TripOriginStore {
      * Leaves the slot untouched when Drive carried no origin, and preserves a local untracked
      * tombstone unless Drive carries a strictly newer active origin and no untrack push is pending.
      */
-    replaceFromRemote(profileId: string, remoteOrigin: TripOrigin | undefined, extraOwnShareId?: string): void {
+    replaceFromRemote(
+        profileId: string,
+        remoteOrigin: TripOrigin | undefined,
+        extraOwnShareId?: string,
+    ): void {
         if (!remoteOrigin || this.isOwnLink(profileId, remoteOrigin.id, extraOwnShareId)) return;
         const existing = this.origins[profileId];
         if (existing?.untracked) {

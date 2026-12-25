@@ -62,7 +62,7 @@ export function writeCachedJson(key: string, value: unknown): void {
 /** A snapshot, so the caller can remove keys while walking the result. */
 export function cachedKeysWithPrefix(prefix: string): string[] {
     try {
-        return appStorage.names().filter(name => name.startsWith(prefix));
+        return appStorage.names().filter((name) => name.startsWith(prefix));
     } catch (e) {
         console.warn("Failed to enumerate cached data", e);
         return [];

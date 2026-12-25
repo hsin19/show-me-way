@@ -30,15 +30,8 @@ import {
     serializeSharedYaml,
     sharedYamlFingerprint,
 } from "$lib/domain/trip-progress";
-import {
-    getTodayIsoString,
-    insertAtClamped,
-    yamlFingerprint,
-} from "$lib/domain/utils";
-import {
-    fetchDefaultYamlText,
-    fetchItinerary,
-} from "$lib/infra/http/itinerary-loader";
+import { getTodayIsoString, insertAtClamped, yamlFingerprint } from "$lib/domain/utils";
+import { fetchDefaultYamlText, fetchItinerary } from "$lib/infra/http/itinerary-loader";
 import { resolveShareLink } from "$lib/infra/http/share-link";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import {
@@ -51,26 +44,11 @@ import {
     switchToProfile,
     tripNameFromYaml,
 } from "$lib/infra/storage/profiles";
-import {
-    backupCurrentYaml,
-    getYamlBackup,
-    USER_YAML_KEY,
-} from "$lib/infra/storage/yaml-storage";
-import {
-    type Placement,
-    type PlaceQuestion,
-    placeTrip,
-} from "$lib/services/place-trip";
-import {
-    addTrip,
-    writeActiveTrip,
-    type Written,
-} from "$lib/services/save-trip";
+import { backupCurrentYaml, getYamlBackup, USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
+import { type Placement, type PlaceQuestion, placeTrip } from "$lib/services/place-trip";
+import { addTrip, writeActiveTrip, type Written } from "$lib/services/save-trip";
 import { SvelteMap } from "svelte/reactivity";
-import {
-    gdriveSync,
-    type SyncOptions,
-} from "./gdrive.svelte";
+import { gdriveSync, type SyncOptions } from "./gdrive.svelte";
 import { settingsDraft } from "./settings-draft.svelte";
 import { shareLinks } from "./share-link.svelte";
 import {
@@ -108,11 +86,11 @@ const SHARED_CHECK_TTL_MS = 10 * 60_000;
 /** What became of YAML handed to the active slot. */
 export type LandOutcome =
     /** Written and reloaded; `yaml` is exactly what storage now holds. */
-    | { kind: "landed"; yaml: string; }
+    | { kind: "landed"; yaml: string }
     /** Failed validation, so nothing was written. `yaml` is what to put in front of the user to fix. */
-    | { kind: "invalid"; yaml: string; error: string; }
+    | { kind: "invalid"; yaml: string; error: string }
     /** Nothing was written — the user declined, the trip switched underneath, or storage refused — and whatever needed saying was toasted. */
-    | { kind: "aborted"; };
+    | { kind: "aborted" };
 
 /** A newer version of a received trip, waiting on the user. What 行程管理's strip renders. */
 export interface SharedUpdate {
@@ -128,7 +106,9 @@ export interface SharedUpdate {
 function askAboutLink(question: PlaceQuestion): boolean {
     switch (question.kind) {
         case "replace":
-            return confirm(`「${question.name}」你已經有這趟行程了。要用連結裡的版本覆蓋原本那份嗎？（可以復原）`);
+            return confirm(
+                `「${question.name}」你已經有這趟行程了。要用連結裡的版本覆蓋原本那份嗎？（可以復原）`,
+            );
         case "copy":
             return confirm("那要另外匯入成一份副本嗎？原本那份會保留。");
         case "add":
@@ -143,11 +123,18 @@ function askAboutLink(question: PlaceQuestion): boolean {
 function askAboutEditorYaml(question: PlaceQuestion): boolean {
     switch (question.kind) {
         case "replace":
-            return question.active || confirm(`「${question.name}」是這台裝置上已存的另一趟行程。要用編輯器裡的內容覆蓋那份嗎？（可以復原）`);
+            return (
+                question.active ||
+                confirm(
+                    `「${question.name}」是這台裝置上已存的另一趟行程。要用編輯器裡的內容覆蓋那份嗎？（可以復原）`,
+                )
+            );
         case "copy":
             return confirm("那要另存成一份副本嗎？原本那份會保留。");
         case "add":
-            return confirm("這份 YAML 和目前的行程不是同一趟（trip.id 不同或沒有），要另存成新行程嗎？目前行程會保留，可隨時切回。要改的是目前這趟的話，請保留它原本的 trip.id。");
+            return confirm(
+                "這份 YAML 和目前的行程不是同一趟（trip.id 不同或沒有），要另存成新行程嗎？目前行程會保留，可隨時切回。要改的是目前這趟的話，請保留它原本的 trip.id。",
+            );
     }
 }
 
@@ -159,7 +146,9 @@ function askAboutEditorYaml(question: PlaceQuestion): boolean {
 function askAboutCloudFile(question: PlaceQuestion): boolean {
     switch (question.kind) {
         case "replace":
-            return confirm(`「${question.name}」你已經有這趟行程了。要用雲端的這份覆蓋原本那份嗎？（可以復原）`);
+            return confirm(
+                `「${question.name}」你已經有這趟行程了。要用雲端的這份覆蓋原本那份嗎？（可以復原）`,
+            );
         case "copy":
             return confirm("那要另外載入成一份副本嗎？原本那份會保留。");
         case "add":
@@ -185,7 +174,7 @@ function stampReconnectPrompt(day: string | null): void {
 }
 
 /** A placement, or storage refused a write — no trip lost, though the active slot may have moved, so reload either way. */
-type PlaceOutcome = Placement | { kind: "failed"; };
+type PlaceOutcome = Placement | { kind: "failed" };
 
 export class TripStore {
     private shown = $state<TripData | null>(null);
@@ -219,8 +208,11 @@ export class TripStore {
      */
     sharedUpdateConflicts = $derived.by(() => {
         if (!this.sharedUpdate || !this.data) return false;
-        return settingsDraft.yaml !== null
-            || sharedYamlFingerprint(serializeToYaml(this.data)) !== tripOrigins.takenHash(this.sharedUpdate.profileId);
+        return (
+            settingsDraft.yaml !== null ||
+            sharedYamlFingerprint(serializeToYaml(this.data)) !==
+                tripOrigins.takenHash(this.sharedUpdate.profileId)
+        );
     });
     private lastSharedCheckAt = 0;
     /** Set by dismissing the prompt, cleared by the next foreground or explicit save. */
@@ -236,14 +228,16 @@ export class TripStore {
         settingsDraft.yaml = null;
     }
 
-    prepDone = $derived(this.data ? [...this.data.todo, ...this.data.packing].filter(i => i.checked).length : 0);
+    prepDone = $derived(
+        this.data ? [...this.data.todo, ...this.data.packing].filter((i) => i.checked).length : 0,
+    );
     prepTotal = $derived(this.data ? this.data.todo.length + this.data.packing.length : 0);
 
     /**
      * Remove `id` from a `_id`-keyed list, persist, and offer an undo toast that
      * reinserts it — reading the list fresh via `getList` both times.
      */
-    private deleteWithUndo<T extends { _id?: string; }>(
+    private deleteWithUndo<T extends { _id?: string }>(
         getList: () => T[] | null,
         setList: (next: T[]) => void,
         id: string,
@@ -251,11 +245,11 @@ export class TripStore {
     ) {
         const list = getList();
         if (!list) return;
-        const index = list.findIndex(i => i._id === id);
+        const index = list.findIndex((i) => i._id === id);
         const target = list[index];
         if (!target) return;
         const removed = { ...target };
-        setList(list.filter(i => i._id !== id));
+        setList(list.filter((i) => i._id !== id));
         this.persist();
         const profileIdAtDelete = ensureActiveProfileId();
         showToast({
@@ -287,7 +281,8 @@ export class TripStore {
             const profileId = ensureActiveProfileId();
             if (!this.linkBaselines.has(profileId)) this.linkCarriesStored(profileId);
             const stored = this.storedYaml();
-            if (stored !== null) shareLinks.ensureLocalBasis(profileId, sharedYamlFingerprint(stored));
+            if (stored !== null)
+                shareLinks.ensureLocalBasis(profileId, sharedYamlFingerprint(stored));
         } catch (err) {
             console.error("Failed to load trip data:", err);
             // Drop the previous trip too: with it still here, the tools tab keeps rendering it and the
@@ -328,7 +323,9 @@ export class TripStore {
                 return;
             }
             console.error("Failed to read shared itinerary:", err);
-            showErrorToast(err instanceof ShareLinkError ? err.message : "分享連結內容無效，已略過");
+            showErrorToast(
+                err instanceof ShareLinkError ? err.message : "分享連結內容無效，已略過",
+            );
             clearShareHash();
             return;
         } finally {
@@ -344,7 +341,7 @@ export class TripStore {
 
     toggleChecklistItem(list: "todo" | "packing", id: string) {
         if (!this.data) return;
-        const item = this.data[list].find(i => i._id === id);
+        const item = this.data[list].find((i) => i._id === id);
         if (!item) return;
         item.checked = !item.checked;
         this.persist();
@@ -363,11 +360,11 @@ export class TripStore {
     deleteChecklistItem(list: "todo" | "packing", id: string) {
         this.deleteWithUndo(
             () => this.data?.[list] ?? null,
-            next => {
+            (next) => {
                 if (this.data) this.data[list] = next;
             },
             id,
-            removed => {
+            (removed) => {
                 const text = removed.text ?? "";
                 const label = text.length > 10 ? `${text.slice(0, 10)}…` : text;
                 return `已刪除「${label}」`;
@@ -378,7 +375,7 @@ export class TripStore {
     setEventStatus(id: string, nextStatus: "done" | "skipped" | undefined) {
         if (!this.data) return;
         for (const day of this.data.days) {
-            const event = day.timeline.find(e => e._id === id);
+            const event = day.timeline.find((e) => e._id === id);
             if (!event) continue;
             if (nextStatus === undefined) delete event.status;
             else event.status = nextStatus;
@@ -515,16 +512,23 @@ export class TripStore {
             // Metadata only: the key and editToken must never ride along to a recipient. An
             // inline fallback that followed a link hop refused does take that one off.
             if (outcome.kind !== "inline") void gdriveSync.pushShareLink(profileId);
-            else if (outcome.deadLinkId) void gdriveSync.dropDeadShareLink(profileId, outcome.deadLinkId);
+            else if (outcome.deadLinkId)
+                void gdriveSync.dropDeadShareLink(profileId, outcome.deadLinkId);
             this.linkBaselines.set(profileId, yamlFingerprint(yaml));
-            const copyMsg = outcome.kind === "inline"
-                ? "分享連結已複製！這條網址含完整行程且較長，請直接傳送，不要貼到線上縮網址服務"
-                : outcome.kind === "updated"
-                ? `分享連結已更新並複製！${UPLOADED_NOTE}，原本的連結與 QR code 會顯示新版本`
-                : outcome.kind === "recreated"
-                ? `原本的分享連結已失效，已建立新連結並複製！${UPLOADED_NOTE}`
-                : `分享連結已複製！${UPLOADED_NOTE}，要做成 QR code 請用離線工具（別貼到線上產生器），之後再按一次就會更新同一條連結`;
-            await shareOrCopyToClipboard({ url: outcome.url }, outcome.url, copyMsg, outcome.kind === "inline" ? undefined : UPLOADED_NOTE);
+            const copyMsg =
+                outcome.kind === "inline"
+                    ? "分享連結已複製！這條網址含完整行程且較長，請直接傳送，不要貼到線上縮網址服務"
+                    : outcome.kind === "updated"
+                      ? `分享連結已更新並複製！${UPLOADED_NOTE}，原本的連結與 QR code 會顯示新版本`
+                      : outcome.kind === "recreated"
+                        ? `原本的分享連結已失效，已建立新連結並複製！${UPLOADED_NOTE}`
+                        : `分享連結已複製！${UPLOADED_NOTE}，要做成 QR code 請用離線工具（別貼到線上產生器），之後再按一次就會更新同一條連結`;
+            await shareOrCopyToClipboard(
+                { url: outcome.url },
+                outcome.url,
+                copyMsg,
+                outcome.kind === "inline" ? undefined : UPLOADED_NOTE,
+            );
         } catch (err) {
             console.error("Failed to build share link:", err);
             showErrorToast("無法產生分享連結，請稍後再試");
@@ -617,7 +621,7 @@ export class TripStore {
      */
     async checkForUpdates(openTripManagement: () => void): Promise<void> {
         await gdriveSync.refreshFiles();
-        if (!await this.promptCloudReconnect(openTripManagement)) {
+        if (!(await this.promptCloudReconnect(openTripManagement))) {
             this.promptCloudUpdate(openTripManagement);
             // Asked again against the listing just fetched: a prompt raised from an older one
             // stands aside for a cloud change that may since have turned out to be this
@@ -665,7 +669,7 @@ export class TripStore {
     }
 
     private async reconnectAndCheck(openTripManagement: () => void) {
-        if (!await gdriveSync.connect()) return;
+        if (!(await gdriveSync.connect())) return;
         // connect() has already started the listing; this joins that request.
         await gdriveSync.refreshFiles();
         this.promptCloudUpdate(openTripManagement);
@@ -688,20 +692,20 @@ export class TripStore {
         showToast(
             status === "pull"
                 ? {
-                    message: "雲端有這趟行程的新版本",
-                    actionLabel: "下載",
-                    onAction: () => void this.downloadCloudUpdate(profileId),
-                    kind: "download",
-                    persist: true,
-                    dedupeKey: CLOUD_UPDATE_PROMPT_KEY,
-                }
+                      message: "雲端有這趟行程的新版本",
+                      actionLabel: "下載",
+                      onAction: () => void this.downloadCloudUpdate(profileId),
+                      kind: "download",
+                      persist: true,
+                      dedupeKey: CLOUD_UPDATE_PROMPT_KEY,
+                  }
                 : {
-                    message: "雲端與本機都有修改，請選擇要保留哪一份",
-                    actionLabel: "處理",
-                    onAction: openTripManagement,
-                    persist: true,
-                    dedupeKey: CLOUD_UPDATE_PROMPT_KEY,
-                },
+                      message: "雲端與本機都有修改，請選擇要保留哪一份",
+                      actionLabel: "處理",
+                      onAction: openTripManagement,
+                      persist: true,
+                      dedupeKey: CLOUD_UPDATE_PROMPT_KEY,
+                  },
         );
     }
 
@@ -713,7 +717,10 @@ export class TripStore {
      * Background checks are rate-limited and silent on failure; a `manual` check from 行程管理
      * bypasses the cooldown and reports whether the trip is up to date or why the check failed.
      */
-    async checkSharedTripForUpdates(openTripManagement: () => void, options: { manual?: boolean; } = {}): Promise<void> {
+    async checkSharedTripForUpdates(
+        openTripManagement: () => void,
+        options: { manual?: boolean } = {},
+    ): Promise<void> {
         const manual = options.manual ?? false;
         const stored = this.storedYaml();
         if (!stored || (!manual && this.sharedUpdate)) return;
@@ -735,13 +742,23 @@ export class TripStore {
             parsed = validateYaml(await resolveShareLink({ kind: "short", ...link }));
         } catch (err) {
             console.warn("Failed to re-read the shared trip link:", err);
-            if (manual) showErrorToast(err instanceof ShareLinkError ? err.message : "無法檢查分享連結更新，請稍後再試");
+            if (manual)
+                showErrorToast(
+                    err instanceof ShareLinkError
+                        ? err.message
+                        : "無法檢查分享連結更新，請稍後再試",
+                );
             return;
         } finally {
             if (manual) this.checkingSharedUpdate = false;
         }
         // The user may have switched trips across the round trip, or reset / untracked this one.
-        if (!this.data || !isActiveProfile(profileId) || tripOrigins.linkFor(profileId)?.id !== link.id) return;
+        if (
+            !this.data ||
+            !isActiveProfile(profileId) ||
+            tripOrigins.linkFor(profileId)?.id !== link.id
+        )
+            return;
         if (!manual && this.sharedUpdate) return;
         // Measured as the slot's own trip, with personal progress stripped, so ticking
         // checklists on either side never reads as a change or a divergence.
@@ -766,27 +783,27 @@ export class TripStore {
         showToast(
             this.sharedUpdateConflicts
                 ? {
-                    message: `「${tripName}」的分享連結有新版本，這台裝置也改過`,
-                    actionLabel: "處理",
-                    onAction: openTripManagement,
-                    persist: true,
-                    dedupeKey: SHARED_UPDATE_PROMPT_KEY,
-                }
+                      message: `「${tripName}」的分享連結有新版本，這台裝置也改過`,
+                      actionLabel: "處理",
+                      onAction: openTripManagement,
+                      persist: true,
+                      dedupeKey: SHARED_UPDATE_PROMPT_KEY,
+                  }
                 : {
-                    message: `「${tripName}」的分享連結有新版本`,
-                    actionLabel: "更新",
-                    onAction: () => {
-                        if (!this.sharedUpdateConflicts) {
-                            void this.takeSharedUpdate();
-                            return;
-                        }
-                        openTripManagement();
-                        showToast("這台裝置也改過這趟行程，請選擇要保留哪一份");
-                    },
-                    kind: "download",
-                    persist: true,
-                    dedupeKey: SHARED_UPDATE_PROMPT_KEY,
-                },
+                      message: `「${tripName}」的分享連結有新版本`,
+                      actionLabel: "更新",
+                      onAction: () => {
+                          if (!this.sharedUpdateConflicts) {
+                              void this.takeSharedUpdate();
+                              return;
+                          }
+                          openTripManagement();
+                          showToast("這台裝置也改過這趟行程，請選擇要保留哪一份");
+                      },
+                      kind: "download",
+                      persist: true,
+                      dedupeKey: SHARED_UPDATE_PROMPT_KEY,
+                  },
         );
     }
 
@@ -794,7 +811,9 @@ export class TripStore {
     mergedSharedYaml(update: SharedUpdate, localYaml = this.storedYaml()): string {
         if (!localYaml) return update.yaml;
         try {
-            return serializeToYaml(carryPersonalProgress(validateYaml(localYaml), validateYaml(update.yaml)));
+            return serializeToYaml(
+                carryPersonalProgress(validateYaml(localYaml), validateYaml(update.yaml)),
+            );
         } catch {
             return update.yaml;
         }
@@ -818,7 +837,9 @@ export class TripStore {
     keepLocalOverSharedUpdate(): void {
         const update = this.sharedUpdate;
         if (!update) return;
-        tripOrigins.recordTakenHash(update.profileId, update.sharedHash, undefined, { pendingPush: true });
+        tripOrigins.recordTakenHash(update.profileId, update.sharedHash, undefined, {
+            pendingPush: true,
+        });
         this.clearSharedUpdate();
         // Local YAML did not change, so push (or queue if busy/offline) the settled hash to
         // the user's own Drive so their other devices do not re-offer this same version.
@@ -892,11 +913,12 @@ export class TripStore {
         const share = this.isLinkStale(profileId, yaml);
         if (!drive && !share) return;
         showToast({
-            message: drive && share
-                ? "行程有改動還沒同步到雲端與分享連結"
-                : drive
-                ? "行程有改動還沒上傳到 Google Drive"
-                : "行程有改動，分享連結還是舊版本",
+            message:
+                drive && share
+                    ? "行程有改動還沒同步到雲端與分享連結"
+                    : drive
+                      ? "行程有改動還沒上傳到 Google Drive"
+                      : "行程有改動，分享連結還是舊版本",
             actionLabel: drive && share ? "同步" : drive ? "上傳" : "更新連結",
             onAction: () => void this.publishPendingChanges(profileId),
             // The offer is the whole feature now that nothing uploads on its own, so it must
@@ -925,7 +947,8 @@ export class TripStore {
             if (!(this.data as TripData | null) || !isActiveProfile(profileId)) return;
         }
         const current = this.storedYaml();
-        if (current !== null && this.isLinkStale(profileId, current)) await this.republishShareLink(profileId);
+        if (current !== null && this.isLinkStale(profileId, current))
+            await this.republishShareLink(profileId);
     }
 
     /** Whether `profileId`'s share link is behind `yaml`'s shared itinerary content. */
@@ -937,7 +960,8 @@ export class TripStore {
             if (link.publishedHash === currentSharedHash) return false;
             // If local still matches what this device last aligned with, another device moved
             // the link ahead — never prompt to overwrite it with our older local copy.
-            if (link.localBasisHash !== undefined && currentSharedHash === link.localBasisHash) return false;
+            if (link.localBasisHash !== undefined && currentSharedHash === link.localBasisHash)
+                return false;
             return true;
         }
         const baseline = this.linkBaselines.get(profileId);
@@ -967,7 +991,8 @@ export class TripStore {
             }
             this.linkBaselines.set(profileId, yamlFingerprint(yaml));
             if (outcome.kind !== "inline") void gdriveSync.pushShareLink(profileId);
-            else if (outcome.deadLinkId) void gdriveSync.dropDeadShareLink(profileId, outcome.deadLinkId);
+            else if (outcome.deadLinkId)
+                void gdriveSync.dropDeadShareLink(profileId, outcome.deadLinkId);
             if (outcome.kind === "inline") {
                 // The link hop refused could not be replaced, so nothing holds this version.
                 showErrorToast("原本的分享連結已失效，暫時無法建立新連結，請稍後再按「分享行程」");
@@ -1084,9 +1109,17 @@ export class TripStore {
         // The bytes just downloaded, not the cached listing's checksum: a stale entry would
         // record an agreement matching no version and report a conflict nobody caused. Not
         // what was stored — a file this app did not write should read as a local edit.
-        if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged") this.linkCarriesStored(outcome.profileId);
+        if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged")
+            this.linkCarriesStored(outcome.profileId);
         if (outcome.kind === "added" && !outcome.copy) {
-            gdriveSync.adoptCloudTrip(outcome.profileId, fileId, pulled.yaml, pulled.md5, pulled.shareLink, pulled.tripOrigin);
+            gdriveSync.adoptCloudTrip(
+                outcome.profileId,
+                fileId,
+                pulled.yaml,
+                pulled.md5,
+                pulled.shareLink,
+                pulled.tripOrigin,
+            );
             // The listing may predate this version of the file, and a file this app did not
             // write — stored canonical, so a local edit — would read against it as a conflict.
             void gdriveSync.refreshFiles({ force: true });
@@ -1097,10 +1130,13 @@ export class TripStore {
             outcome.kind === "added"
                 ? `已從 Google Drive 載入「${fileName}」為新行程`
                 : outcome.kind === "replaced"
-                ? `已用 Google Drive 上的「${fileName}」更新行程，可在行程管理還原前一版`
-                : "這趟行程已經是雲端上的版本",
+                  ? `已用 Google Drive 上的「${fileName}」更新行程，可在行程管理還原前一版`
+                  : "這趟行程已經是雲端上的版本",
         );
-        return { kind: "landed", yaml: outcome.kind === "unchanged" ? this.storedYaml() ?? pulled.yaml : outcome.yaml };
+        return {
+            kind: "landed",
+            yaml: outcome.kind === "unchanged" ? (this.storedYaml() ?? pulled.yaml) : outcome.yaml,
+        };
     }
 
     async deleteCloudTrip(fileId: string) {
@@ -1142,7 +1178,11 @@ export class TripStore {
             parsed = validateYaml(yaml);
         } catch (err) {
             console.error("YAML validation failed:", err);
-            return { kind: "invalid", yaml, error: err instanceof Error ? err.message : "YAML 格式錯誤，請檢查縮排！" };
+            return {
+                kind: "invalid",
+                yaml,
+                error: err instanceof Error ? err.message : "YAML 格式錯誤，請檢查縮排！",
+            };
         }
         if (!this.guardActive(profileId)) return { kind: "aborted" };
         const written = this.replaceActiveTrip(parsed);
@@ -1170,23 +1210,39 @@ export class TripStore {
                 yaml = await resolveShareLink(link);
             } catch (err) {
                 console.error("Share link import failed:", err);
-                return { kind: "invalid", yaml: text, error: err instanceof Error ? err.message : "分享連結內容無效" };
+                return {
+                    kind: "invalid",
+                    yaml: text,
+                    error: err instanceof Error ? err.message : "分享連結內容無效",
+                };
             }
         }
         if (!this.guardActive(profileId)) return { kind: "aborted" };
-        const outcome = link ? this.landSharedTrip(yaml, link) : this.landEditorYaml(yaml, profileId);
-        if (outcome.kind === "invalid") return { kind: "invalid", yaml: text, error: outcome.error };
+        const outcome = link
+            ? this.landSharedTrip(yaml, link)
+            : this.landEditorYaml(yaml, profileId);
+        if (outcome.kind === "invalid")
+            return { kind: "invalid", yaml: text, error: outcome.error };
         if (outcome.kind === "declined") return { kind: "aborted" };
         await this.load();
         if (outcome.kind === "failed") return { kind: "aborted" };
-        return { kind: "landed", yaml: outcome.kind === "unchanged" ? this.storedYaml() ?? yaml : outcome.yaml };
+        return {
+            kind: "landed",
+            yaml: outcome.kind === "unchanged" ? (this.storedYaml() ?? yaml) : outcome.yaml,
+        };
     }
 
     private landEditorYaml(yaml: string, profileId: string): PlaceOutcome {
         const outcome = this.place(yaml, askAboutEditorYaml);
         // An empty slot takes the trip in place, and then nothing was kept beside it.
-        if (outcome.kind === "added" && outcome.profileId !== profileId) showToast(`已另存為新行程「${tripNameFromYaml(outcome.yaml)}」，原本的行程已保留`);
-        else if (outcome.kind === "added" || outcome.kind === "replaced" || outcome.kind === "unchanged") showToast("自訂 YAML 行程儲存成功！");
+        if (outcome.kind === "added" && outcome.profileId !== profileId)
+            showToast(`已另存為新行程「${tripNameFromYaml(outcome.yaml)}」，原本的行程已保留`);
+        else if (
+            outcome.kind === "added" ||
+            outcome.kind === "replaced" ||
+            outcome.kind === "unchanged"
+        )
+            showToast("自訂 YAML 行程儲存成功！");
         return outcome;
     }
 
@@ -1214,7 +1270,7 @@ export class TripStore {
     private place(
         yaml: string,
         ask: (question: PlaceQuestion) => boolean,
-        options?: { mergeIntoExisting?: (existing: TripData, incoming: TripData) => TripData; },
+        options?: { mergeIntoExisting?: (existing: TripData, incoming: TripData) => TripData },
     ): PlaceOutcome {
         if (!this.flushUnsaved()) return { kind: "failed" };
         const outgoing = getActiveProfileId();
@@ -1235,7 +1291,8 @@ export class TripStore {
         // against whatever is on screen when it is answered.
         if (outcome.profileId !== outgoing) this.dropOffers();
         else if (outcome.kind !== "unchanged") this.clearSyncPrompts();
-        if (outcome.kind !== "unchanged") this.notePendingPublish(outcome.profileId, { explicit: true });
+        if (outcome.kind !== "unchanged")
+            this.notePendingPublish(outcome.profileId, { explicit: true });
         return outcome;
     }
 
@@ -1250,9 +1307,12 @@ export class TripStore {
      */
     private landSharedTrip(yaml: string, link: ShareLink): PlaceOutcome {
         const credentials = link.kind === "short" ? { id: link.id, key: link.key } : null;
-        const outcome = this.place(yaml, askAboutLink, { mergeIntoExisting: carryPersonalProgress });
+        const outcome = this.place(yaml, askAboutLink, {
+            mergeIntoExisting: carryPersonalProgress,
+        });
         // Received, not edited here: like a pull, it is its sender's to put behind a link.
-        if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged") this.linkCarriesStored(outcome.profileId);
+        if (outcome.kind === "replaced" || outcome.kind === "added" || outcome.kind === "unchanged")
+            this.linkCarriesStored(outcome.profileId);
         if (outcome.kind === "replaced") {
             // The reopened link is now the version this slot has taken. Without this the
             // next background check would find the very bytes just landed "newer" than what
@@ -1267,15 +1327,23 @@ export class TripStore {
             // new id, and a watch left on the old one would fail quietly from here on.
             const previousLink = tripOrigins.linkFor(outcome.profileId);
             const stored = this.storedYaml();
-            if (stored !== null) tripOrigins.recordTaken(outcome.profileId, stored, credentials ?? undefined);
+            if (stored !== null)
+                tripOrigins.recordTaken(outcome.profileId, stored, credentials ?? undefined);
             const currentLink = tripOrigins.linkFor(outcome.profileId);
-            if (currentLink && (previousLink?.id !== currentLink.id || previousLink.key !== currentLink.key)) {
+            if (
+                currentLink &&
+                (previousLink?.id !== currentLink.id || previousLink.key !== currentLink.key)
+            ) {
                 void gdriveSync.pushTripOrigin(outcome.profileId);
             }
             showToast("這趟行程已經是連結裡的版本");
         }
         // What is here now came straight from the link, so an earlier offer from it is out of date.
-        if ((outcome.kind === "replaced" || outcome.kind === "unchanged") && this.sharedUpdate?.profileId === outcome.profileId) this.clearSharedUpdate();
+        if (
+            (outcome.kind === "replaced" || outcome.kind === "unchanged") &&
+            this.sharedUpdate?.profileId === outcome.profileId
+        )
+            this.clearSharedUpdate();
         return outcome;
     }
 
@@ -1285,7 +1353,11 @@ export class TripStore {
      * recorded only once they have landed: `commit` runs on `landed` and on nothing else, or the
      * record would claim a version this device never took.
      */
-    async syncWithCloud(profileId: string, yaml: string, options?: SyncOptions): Promise<LandOutcome | null> {
+    async syncWithCloud(
+        profileId: string,
+        yaml: string,
+        options?: SyncOptions,
+    ): Promise<LandOutcome | null> {
         // Whatever route got here answers the standing offer, so it stops standing.
         this.clearSyncPrompts();
         const res = await gdriveSync.sync(yaml, profileId, options);
@@ -1364,8 +1436,15 @@ export class TripStore {
         if (outcome.kind === "declined") return { kind: "aborted" };
         await this.load();
         if (outcome.kind === "failed") return { kind: "aborted" };
-        showToast(outcome.kind === "added" && outcome.profileId !== profileId ? `已將備份還原為新行程「${tripNameFromYaml(outcome.yaml)}」，原本的行程已保留` : "已還原備份的行程");
-        return { kind: "landed", yaml: outcome.kind === "unchanged" ? this.storedYaml() ?? yaml : outcome.yaml };
+        showToast(
+            outcome.kind === "added" && outcome.profileId !== profileId
+                ? `已將備份還原為新行程「${tripNameFromYaml(outcome.yaml)}」，原本的行程已保留`
+                : "已還原備份的行程",
+        );
+        return {
+            kind: "landed",
+            yaml: outcome.kind === "unchanged" ? (this.storedYaml() ?? yaml) : outcome.yaml,
+        };
     }
 
     /** 回復預設行程: drop the active slot's YAML so the bundled template loads. False when nothing changed. */

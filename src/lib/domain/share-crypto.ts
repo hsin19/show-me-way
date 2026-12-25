@@ -46,7 +46,7 @@ export type SealedShare = {
  * is exactly that.
  */
 export function isEncryptedShareSupported(): boolean {
-    return isShareSupported() && !!(globalThis as { crypto?: Partial<Crypto>; }).crypto?.subtle;
+    return isShareSupported() && !!(globalThis as { crypto?: Partial<Crypto> }).crypto?.subtle;
 }
 
 /**
@@ -78,9 +78,15 @@ async function encryptWithKey(yaml: string, rawKey: Uint8Array): Promise<string>
     const compressed = await compressText(yaml);
     const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
 
-    const key = await crypto.subtle.importKey("raw", rawKey as BufferSource, "AES-GCM", false, ["encrypt"]);
+    const key = await crypto.subtle.importKey("raw", rawKey as BufferSource, "AES-GCM", false, [
+        "encrypt",
+    ]);
     const ciphertext = new Uint8Array(
-        await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv as BufferSource }, key, compressed as BufferSource),
+        await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: iv as BufferSource },
+            key,
+            compressed as BufferSource,
+        ),
     );
 
     const packed = new Uint8Array(IV_BYTES + ciphertext.length);
@@ -112,7 +118,9 @@ export async function openShareToken(payload: string, rawKeyText: string): Promi
             throw new ShareLinkError("分享連結內容無效");
         }
 
-        const key = await crypto.subtle.importKey("raw", rawKey as BufferSource, "AES-GCM", false, ["decrypt"]);
+        const key = await crypto.subtle.importKey("raw", rawKey as BufferSource, "AES-GCM", false, [
+            "decrypt",
+        ]);
         const plain = new Uint8Array(
             await crypto.subtle.decrypt(
                 { name: "AES-GCM", iv: packed.subarray(0, IV_BYTES) as BufferSource },

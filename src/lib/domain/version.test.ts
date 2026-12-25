@@ -1,14 +1,6 @@
 import { REPO_URL } from "$lib/config";
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    APP_VERSION,
-    formatBuildDate,
-    versionCommitUrl,
-} from "./version";
+import { describe, expect, it } from "vite-plus/test";
+import { APP_VERSION, formatBuildDate, versionCommitUrl } from "./version";
 
 describe("formatBuildDate", () => {
     it("formats as YYYY-MM-DD in local time", () => {

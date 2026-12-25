@@ -8,10 +8,7 @@ import {
     type TimelineEvent,
     type TripData,
 } from "./trip";
-import {
-    addDaysIso,
-    daysBetweenIso,
-} from "./utils";
+import { addDaysIso, daysBetweenIso } from "./utils";
 
 /*
  * Edit mode works on a copy of the whole trip that the cards change in place: an input writes
@@ -49,7 +46,8 @@ const CLOCK_SPAN = /^(\d{1,2}):(\d{2})(?:\s*[-–~～]\s*(\d{1,2}):(\d{2}))?/;
 
 function clock(hours: string | undefined, minutes: string | undefined): string {
     // A time input holds no "25:30", the after-midnight notation, so that one is left to pick.
-    if (hours === undefined || minutes === undefined || Number(hours) > 23 || Number(minutes) > 59) return "";
+    if (hours === undefined || minutes === undefined || Number(hours) > 23 || Number(minutes) > 59)
+        return "";
     return `${hours.padStart(2, "0")}:${minutes}`;
 }
 
@@ -106,7 +104,8 @@ export function withClock(iso: string, value: string): string {
 export function eventIssue(event: TimelineEvent): string | null {
     if (!event.title.trim()) return "標題不能空白";
     if (timeModeOf(event) === "text") return event.time?.trim() ? null : "時間不能空白";
-    if (event.start !== undefined && event.end !== undefined && event.end < event.start) return "結束時間早於開始時間";
+    if (event.start !== undefined && event.end !== undefined && event.end < event.start)
+        return "結束時間早於開始時間";
     return null;
 }
 
@@ -143,13 +142,13 @@ export function settleEvent(timeline: TimelineEvent[], index: number, dayDate: s
     if (!event) return;
     const minutes = eventStartMinutes(event, dayDate);
     if (minutes === null) return;
-    const starts = timeline.map(other => eventStartMinutes(other, dayDate));
-    const previous = starts.slice(0, index).findLast(start => start !== null) ?? -Infinity;
-    const following = starts.slice(index + 1).find(start => start !== null) ?? Infinity;
+    const starts = timeline.map((other) => eventStartMinutes(other, dayDate));
+    const previous = starts.slice(0, index).findLast((start) => start !== null) ?? -Infinity;
+    const following = starts.slice(index + 1).find((start) => start !== null) ?? Infinity;
     if (minutes >= previous && minutes <= following) return;
     timeline.splice(index, 1);
     starts.splice(index, 1);
-    const later = starts.findIndex(start => (start ?? -1) > minutes);
+    const later = starts.findIndex((start) => (start ?? -1) > minutes);
     timeline.splice(later === -1 ? timeline.length : later, 0, event);
 }
 
@@ -159,12 +158,20 @@ export function settleEvent(timeline: TimelineEvent[], index: number, dayDate: s
  * `normalizeTripData` numbers them again on save.
  */
 export function resizeDays(days: DayItinerary[], start: string, end: string): DayItinerary[] {
-    const byDate = new Map(days.map(day => [day.date, day]));
+    const byDate = new Map(days.map((day) => [day.date, day]));
     const resized: DayItinerary[] = [];
     for (let date = start; date <= end; date = addDaysIso(date, 1)) {
-        resized.push(byDate.get(date) ?? { day: 0, date, title: DEFAULT_DAY_TITLE, timeline: [], pace: DEFAULT_PACE });
+        resized.push(
+            byDate.get(date) ?? {
+                day: 0,
+                date,
+                title: DEFAULT_DAY_TITLE,
+                timeline: [],
+                pace: DEFAULT_PACE,
+            },
+        );
     }
-    resized.forEach((day, index) => day.day = index + 1);
+    resized.forEach((day, index) => (day.day = index + 1));
     return resized;
 }
 
@@ -187,8 +194,13 @@ export function moveEventToDay(from: DayItinerary, index: number, to: DayItinera
 
 /** Every Drive file `trip` links to: its events', its hotels' and its own attachments. */
 export function attachmentIds(trip: TripData): Set<string> {
-    const entries = [...trip.days.flatMap(day => day.timeline), ...trip.trip.hotels];
-    return new Set([...entries.flatMap(entry => entry.attachments ?? []), ...(trip.trip.attachments ?? [])].map(attachment => attachment.fileId));
+    const entries = [...trip.days.flatMap((day) => day.timeline), ...trip.trip.hotels];
+    return new Set(
+        [
+            ...entries.flatMap((entry) => entry.attachments ?? []),
+            ...(trip.trip.attachments ?? []),
+        ].map((attachment) => attachment.fileId),
+    );
 }
 
 function isBlank(value: unknown): boolean {
@@ -216,7 +228,9 @@ function tidyLists(entry: TimelineEvent | HotelInfo): void {
     for (const key of LISTS) {
         const list = entry[key] as unknown[] | undefined;
         if (!list) continue;
-        const kept = list.filter(item => !(key === "links" ? isBlankLink(item as Link) : isBlank(item)));
+        const kept = list.filter(
+            (item) => !(key === "links" ? isBlankLink(item as Link) : isBlank(item)),
+        );
         if (kept.length === 0) delete entry[key];
         else if (kept.length < list.length) (entry as Record<string, unknown>)[key] = kept;
     }
@@ -224,20 +238,28 @@ function tidyLists(entry: TimelineEvent | HotelInfo): void {
 
 /** Nothing written in it but its place on the timeline: an event added and left empty. */
 function isUnwritten(entry: TimelineEvent | HotelInfo): boolean {
-    const links = entry.links?.filter(link => !isBlankLink(link));
-    return isBlank({ ...entry, links, _id: undefined, type: undefined, status: undefined, start: clockOf(entry.start), end: clockOf(entry.end) });
+    const links = entry.links?.filter((link) => !isBlankLink(link));
+    return isBlank({
+        ...entry,
+        links,
+        _id: undefined,
+        type: undefined,
+        status: undefined,
+        start: clockOf(entry.start),
+        end: clockOf(entry.end),
+    });
 }
 
 /** Drops blank list rows and entries added but never written in, before `draft` is checked and saved. */
 export function tidyDraft(draft: TripData): void {
     for (const day of draft.days) {
-        day.timeline = day.timeline.filter(event => !isUnwritten(event));
+        day.timeline = day.timeline.filter((event) => !isUnwritten(event));
         day.timeline.forEach(tidyLists);
     }
-    draft.trip.hotels = draft.trip.hotels.filter(hotel => !isUnwritten(hotel));
+    draft.trip.hotels = draft.trip.hotels.filter((hotel) => !isUnwritten(hotel));
     draft.trip.hotels.forEach(tidyLists);
     if (draft.trip.attachments) {
-        draft.trip.attachments = draft.trip.attachments.filter(item => !isBlank(item));
+        draft.trip.attachments = draft.trip.attachments.filter((item) => !isBlank(item));
         if (draft.trip.attachments.length === 0) delete draft.trip.attachments;
     }
 }

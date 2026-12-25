@@ -1,9 +1,5 @@
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
-import {
-    expect,
-    type Page,
-    test as base,
-} from "@playwright/test";
+import { expect, type Page, test as base } from "@playwright/test";
 
 export { FIXTURE_YAML };
 
@@ -22,10 +18,10 @@ const BASE_ORIGIN = "http://localhost:8046";
 export const test = base.extend({
     context: async ({ context }, use) => {
         await context.route(
-            url => url.origin !== BASE_ORIGIN,
-            route => route.abort(),
+            (url) => url.origin !== BASE_ORIGIN,
+            (route) => route.abort(),
         );
-        await context.addInitScript(key => {
+        await context.addInitScript((key) => {
             window.localStorage.setItem(key, String(Date.now()));
         }, "showmeway_pwa_install_dismissed");
         await use(context);
@@ -40,17 +36,22 @@ export { expect };
 // is absent — otherwise it would wipe the YAML the app persisted mid-test and
 // reload-persistence assertions could never pass.
 export async function seedItinerary(page: Page, yaml: string = FIXTURE_YAML): Promise<void> {
-    await page.addInitScript(([key, value]) => {
-        if (!window.localStorage.getItem(key)) {
-            window.localStorage.setItem(key, value);
-        }
-    }, ["showmeway_user_yaml", yaml] as const);
+    await page.addInitScript(
+        ([key, value]) => {
+            if (!window.localStorage.getItem(key)) {
+                window.localStorage.setItem(key, value);
+            }
+        },
+        ["showmeway_user_yaml", yaml] as const,
+    );
 }
 
 // 本機 dist/ 可能包含個人的 itinerary.local.yaml（gitignored）；強制 404 讓
 // 回退鏈一定跳過它，行為與乾淨的 CI 環境一致（page.route 優先於 context 層的攔截）。
 export async function stubMissingLocalItinerary(page: Page): Promise<void> {
-    await page.route("**/itinerary.local.yaml", route => route.fulfill({ status: 404, body: "not found" }));
+    await page.route("**/itinerary.local.yaml", (route) =>
+        route.fulfill({ status: 404, body: "not found" }),
+    );
 }
 
 /**
@@ -80,5 +81,5 @@ export async function captureClipboard(page: Page): Promise<void> {
 
 /** The last text the app copied on this page; empty until it copies something. */
 export function readCopiedText(page: Page): Promise<string> {
-    return page.evaluate(() => (window as unknown as { __copiedText: string; }).__copiedText);
+    return page.evaluate(() => (window as unknown as { __copiedText: string }).__copiedText);
 }

@@ -22,7 +22,7 @@ const TOAST_MS = 10000;
 
 interface BeforeInstallPromptEvent extends Event {
     prompt: () => Promise<void>;
-    userChoice: Promise<{ outcome: "accepted" | "dismissed"; }>;
+    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
@@ -46,15 +46,17 @@ export function setNavigateToAppSettings(callback: () => void): void {
 export function isStandaloneMode(): boolean {
     if (typeof window === "undefined") return false;
     return (
-        window.matchMedia("(display-mode: standalone)").matches
-        || (navigator as unknown as { standalone?: boolean; }).standalone === true
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as unknown as { standalone?: boolean }).standalone === true
     );
 }
 
 export function isIosDevice(): boolean {
     if (typeof window === "undefined") return false;
-    return /iPad|iPhone|iPod/.test(navigator.userAgent)
-        && !(window as unknown as { MSStream?: unknown; }).MSStream;
+    return (
+        /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+        !(window as unknown as { MSStream?: unknown }).MSStream
+    );
 }
 
 /**
@@ -133,7 +135,7 @@ export function initPwaInstallPrompt(onNavigateToAppSettings?: () => void): void
     initialized = true;
 
     // Chromium / Android: the browser offers to run the install dialog itself.
-    window.addEventListener("beforeinstallprompt", event => {
+    window.addEventListener("beforeinstallprompt", (event) => {
         event.preventDefault();
         setDeferredPrompt(event as BeforeInstallPromptEvent);
         if (!isInstallDismissedRecently()) showPwaInstallToast();

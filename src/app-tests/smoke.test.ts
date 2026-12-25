@@ -1,21 +1,6 @@
-import {
-    screen,
-    waitFor,
-    within,
-} from "@testing-library/dom";
-import {
-    expect,
-    onTestFinished,
-    test,
-    vi,
-} from "vite-plus/test";
-import {
-    checklist,
-    createPage,
-    firstDayChip,
-    launchApp,
-    navTab,
-} from "./harness";
+import { screen, waitFor, within } from "@testing-library/dom";
+import { expect, onTestFinished, test, vi } from "vite-plus/test";
+import { checklist, createPage, firstDayChip, launchApp, navTab } from "./harness";
 
 // Smoke suite: boots the whole App, walks the bottom tabs (行程/工具/AI — 準備/
 // 行程管理/App 設定 are sub-pages inside 工具) and the day strip, and verifies that
@@ -75,7 +60,12 @@ test("總覽：行程進行中時標出今天，點今天卡片回到當天", as
     // 只換掉 Date：Testing Library 的等待靠真的計時器在輪詢。
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 11, 12, 0) });
     onTestFinished(() => void vi.useRealTimers());
-    const days = ["10", "11", "12"].map((dd, i) => `  - date: '2026-10-${dd}'\n    title: 第${i + 1}天區域\n    timeline:\n      - time: '09:00'\n        title: 第${i + 1}天事件\n`).join("");
+    const days = ["10", "11", "12"]
+        .map(
+            (dd, i) =>
+                `  - date: '2026-10-${dd}'\n    title: 第${i + 1}天區域\n    timeline:\n      - time: '09:00'\n        title: 第${i + 1}天事件\n`,
+        )
+        .join("");
     const page = createPage({ yaml: `trip:\n  name: 今天測試\n  hotels: []\ndays:\n${days}` });
     await page.goto("/");
     const { user } = page;
@@ -86,8 +76,12 @@ test("總覽：行程進行中時標出今天，點今天卡片回到當天", as
     await screen.findByRole("heading", { level: 2, name: "今天測試" });
 
     // 日期列的 chip 本來就有標記；這裡要的是總覽清單裡的那一列。
-    const marked = screen.getAllByRole("button", { current: "date" }).map(button => button.textContent);
-    expect(marked.filter(text => text.includes("第2天區域") && text.includes("今天"))).toHaveLength(1);
+    const marked = screen
+        .getAllByRole("button", { current: "date" })
+        .map((button) => button.textContent);
+    expect(
+        marked.filter((text) => text.includes("第2天區域") && text.includes("今天")),
+    ).toHaveLength(1);
 
     // 中午時 09:00 的事件已經開始。
     const todayCard = screen.getByRole("button", { name: /^今天\s*・DAY 02/ });
@@ -101,7 +95,9 @@ test("事件打卡：標記完成並於重新載入後保留", async () => {
     await waitFor(firstDayChip);
 
     await user.click(firstDayChip());
-    await user.click(within(await waitFor(firstEventCard)).getByRole("button", { name: "標記為已完成" }));
+    await user.click(
+        within(await waitFor(firstEventCard)).getByRole("button", { name: "標記為已完成" }),
+    );
     await waitFor(() => within(firstEventCard()).getByRole("button", { name: "取消已完成標記" }));
 
     await reload();
@@ -117,7 +113,8 @@ test("清單：勾選與新增項目並於重新載入後保留", async () => {
     await screen.findByRole("heading", { name: "行前準備與打包" });
 
     // 勾選既有項目（<label> 包住的 <input type="checkbox">；可及名稱來自 label 文字）
-    const seededItem = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" });
+    const seededItem = () =>
+        screen.getByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" });
     expect(seededItem().checked).toBe(false);
     await user.click(seededItem());
     await waitFor(() => expect(seededItem().checked).toBe(true));
@@ -126,7 +123,9 @@ test("清單：勾選與新增項目並於重新載入後保留", async () => {
     // 一個自己沒 persist 的勾選會搭著新增一起存進去，看不出來。
     await reload();
     await user.click(navTab("工具"));
-    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" })).checked).toBe(true);
+    expect(
+        (await screen.findByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" })).checked,
+    ).toBe(true);
 
     // 新增一個項目（aria-label 是「待辦事項 — 新增項目」，em dash）。範圍限定在待辦事項
     // 這張卡：兩份清單共用同一個元件，加錯清單在整頁搜尋下照樣找得到。
@@ -135,7 +134,9 @@ test("清單：勾選與新增項目並於重新載入後保留", async () => {
 
     await reload();
     await user.click(navTab("工具"));
-    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" })).checked).toBe(true);
+    expect(
+        (await screen.findByRole<HTMLInputElement>("checkbox", { name: "測試待辦項目" })).checked,
+    ).toBe(true);
     within(checklist("待辦事項")).getByRole("checkbox", { name: "新增的測試項目" });
 });
 

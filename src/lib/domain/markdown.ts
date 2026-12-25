@@ -16,11 +16,11 @@
  */
 
 export type InlineNode =
-    | { type: "text"; value: string; }
-    | { type: "code"; value: string; }
-    | { type: "strong"; children: InlineNode[]; }
-    | { type: "em"; children: InlineNode[]; }
-    | { type: "link"; href: string; children: InlineNode[]; };
+    | { type: "text"; value: string }
+    | { type: "code"; value: string }
+    | { type: "strong"; children: InlineNode[] }
+    | { type: "em"; children: InlineNode[] }
+    | { type: "link"; href: string; children: InlineNode[] };
 
 /** Characters `\` may escape, so prose can contain a literal delimiter. */
 const ESCAPABLE = "\\`*[]()";
@@ -58,7 +58,7 @@ function isBareDomain(target: string): boolean {
     const labels = host.split(".");
     // A backslash is excluded with `@`: browsers fold it into `/` inside an
     // authority, so `\\evil.com` would resolve somewhere other than it reads.
-    if (labels.length < 2 || labels.some(label => !label || /[\\@]/.test(label))) return false;
+    if (labels.length < 2 || labels.some((label) => !label || /[\\@]/.test(label))) return false;
     return !/^\d+$/.test(labels[labels.length - 1] ?? "");
 }
 
@@ -68,7 +68,8 @@ function sanitize(raw: unknown, allowed: readonly string[]): string | null {
     if (typeof raw !== "string") return null;
     const href = raw.trim();
     if (!href || /\s/.test(href)) return null;
-    if (Array.from(href, ch => ch.charCodeAt(0)).some(code => code < 0x20 || code === 0x7f)) return null;
+    if (Array.from(href, (ch) => ch.charCodeAt(0)).some((code) => code < 0x20 || code === 0x7f))
+        return null;
 
     const scheme = SCHEME.exec(href)?.[1]?.toLowerCase();
     if (scheme) {
@@ -250,8 +251,8 @@ function parse(src: string, allowLink: boolean): InlineNode[] {
                         len === 1
                             ? { type: "em", children }
                             : len === 2
-                            ? { type: "strong", children }
-                            : { type: "em", children: [{ type: "strong", children }] },
+                              ? { type: "strong", children }
+                              : { type: "em", children: [{ type: "strong", children }] },
                     );
                     i = close + len;
                     continue;
@@ -292,10 +293,10 @@ export interface ListBlock {
 
 export type BlockNode =
     /** One entry per source line: a single newline is a line break, the way the text was typed. */
-    | { type: "paragraph"; lines: InlineNode[][]; }
-    | { type: "heading"; level: 1 | 2 | 3; children: InlineNode[]; }
-    | ({ type: "list"; } & ListBlock)
-    | { type: "rule"; };
+    | { type: "paragraph"; lines: InlineNode[][] }
+    | { type: "heading"; level: 1 | 2 | 3; children: InlineNode[] }
+    | ({ type: "list" } & ListBlock)
+    | { type: "rule" };
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const LIST_ITEM = /^(\s*)(?:[-*+]|(\d{1,9})[.)])\s+(.*)$/;
@@ -312,7 +313,7 @@ export function parseMarkdown(text: string | undefined): BlockNode[] {
     if (typeof text !== "string" || !text.trim()) return [];
     const blocks: BlockNode[] = [];
     let paragraph: InlineNode[][] | null = null;
-    let list: Extract<BlockNode, { type: "list"; }> | null = null;
+    let list: Extract<BlockNode, { type: "list" }> | null = null;
     let listIndent = 0;
     let lastItem: ListItem | null = null;
     for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
@@ -331,7 +332,11 @@ export function parseMarkdown(text: string | undefined): BlockNode[] {
         if (heading?.[1]) {
             paragraph = null;
             list = null;
-            blocks.push({ type: "heading", level: Math.min(heading[1].length, 3) as 1 | 2 | 3, children: parseInline(heading[2]) });
+            blocks.push({
+                type: "heading",
+                level: Math.min(heading[1].length, 3) as 1 | 2 | 3,
+                children: parseInline(heading[2]),
+            });
             continue;
         }
         const marker = LIST_ITEM.exec(line);

@@ -1,18 +1,6 @@
-import {
-    type Matcher,
-    screen,
-    waitFor,
-} from "@testing-library/dom";
-import {
-    expect,
-    test,
-} from "vite-plus/test";
-import {
-    createPage,
-    navTab,
-    type RouteHandler,
-    status,
-} from "./harness";
+import { type Matcher, screen, waitFor } from "@testing-library/dom";
+import { expect, test } from "vite-plus/test";
+import { createPage, navTab, type RouteHandler, status } from "./harness";
 
 // AI 聊天分頁（ChatPanel + gemini.ts）。Gemini 的兩個端點都用 page.route 接住（其餘
 // 外部來源一律被 harness 擋下）：GET /v1beta/models 回單頁模型清單（絕不可帶
@@ -26,35 +14,58 @@ const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/inter
 
 const ONE_MODEL = {
     models: [
-        { name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", supportedGenerationMethods: ["generateContent"] },
+        {
+            name: "models/gemini-2.5-flash",
+            displayName: "Gemini 2.5 Flash",
+            supportedGenerationMethods: ["generateContent"],
+        },
     ],
 };
 
 /** 模型呼叫 edit_itinerary 新增一個待辦：只送這一筆修改，不是整份行程。 */
 function addTodo(text: string, id = "c1") {
-    return { type: "function_call", id, name: "edit_itinerary", arguments: { edits: [{ op: "add_item", list: "todo", text }] } };
+    return {
+        type: "function_call",
+        id,
+        name: "edit_itinerary",
+        arguments: { edits: [{ op: "add_item", list: "todo", text }] },
+    };
 }
 
 function json(body: unknown, status = 200): Response {
-    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(body), {
+        status,
+        headers: { "Content-Type": "application/json" },
+    });
 }
 
 /** Gemini's answer to a key it does not accept, detail message included. */
 function invalidKey(): Response {
-    return json({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }, 400);
+    return json(
+        {
+            error: {
+                code: 400,
+                message: "API key not valid. Please pass a valid API key.",
+                status: "INVALID_ARGUMENT",
+            },
+        },
+        400,
+    );
 }
 
 /** Runs `respond` only for a request carrying `key` in its header, as Gemini checks it. */
 function keyed(key: string, respond: RouteHandler): RouteHandler {
-    return request => (request.headers.get("x-goog-api-key") === key ? respond(request) : invalidKey());
+    return (request) =>
+        request.headers.get("x-goog-api-key") === key ? respond(request) : invalidKey();
 }
 
 // A browser navigates on a submit nobody prevented, which reloads the app and drops the
 // chat mid-send; happy-dom only rewrites the URL, so a lost preventDefault on the key
 // form or the composer would pass. The app's handlers sit on the form and run first;
 // the throw fails the click that submitted.
-document.addEventListener("submit", event => {
-    if (!event.defaultPrevented) throw new Error("form submitted without preventDefault — a browser would reload the app");
+document.addEventListener("submit", (event) => {
+    if (!event.defaultPrevented)
+        throw new Error("form submitted without preventDefault — a browser would reload the app");
 });
 
 /**
@@ -71,7 +82,10 @@ const modelSelect = () => screen.getByLabelText("選擇 AI 模型");
 
 test("AI 聊天：儲存金鑰、AI 建議修改行程、套用後保留至重新載入", async () => {
     const page = createPage();
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     page.route(
         INTERACTIONS_URL,
         keyed("test-key", () =>
@@ -80,7 +94,8 @@ test("AI 聊天：儲存金鑰、AI 建議修改行程、套用後保留至重�
                     { type: "model_output", content: [{ type: "text", text: "已幫你加入待辦。" }] },
                     addTodo("換日幣"),
                 ],
-            })),
+            }),
+        ),
     );
     await page.goto("/");
     const { user } = page;
@@ -131,7 +146,10 @@ test("AI 聊天：儲存金鑰、AI 建議修改行程、套用後保留至重�
 test("AI 聊天：先套用後一則建議，再套用較早的那則，兩個修改都留著", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     let call = 0;
     page.route(
         INTERACTIONS_URL,
@@ -150,7 +168,9 @@ test("AI 聊天：先套用後一則建議，再套用較早的那則，兩個�
     await screen.findByRole("button", { name: "套用變更" });
     await page.fill(composer(), "加買轉接頭");
     await user.click(screen.getByRole("button", { name: "送出" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "套用變更" })).toHaveLength(2));
+    await waitFor(() =>
+        expect(screen.getAllByRole("button", { name: "套用變更" })).toHaveLength(2),
+    );
 
     // 先套用第二張，行程就跟第一張的快照不一樣了。套上去的是不是被按的那一張，從存檔看。
     await user.click(screen.getAllByRole("button", { name: "套用變更" })[1]!);
@@ -170,16 +190,36 @@ test("AI 聊天：先套用後一則建議，再套用較早的那則，兩個�
 test("AI 聊天：行程改過之後這則修改對不上了，就停下來說明，不套用", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     let call = 0;
     page.route(
         INTERACTIONS_URL,
         keyed("test-key", () => {
             call++;
-            const edits = call === 1
-                ? [{ op: "update_item", list: "todo", text: "測試待辦項目", yaml: "text: 換日幣" }]
-                : [{ op: "remove_item", list: "todo", text: "測試待辦項目" }];
-            return json({ steps: [{ type: "function_call", id: `c${call}`, name: "edit_itinerary", arguments: { edits } }] });
+            const edits =
+                call === 1
+                    ? [
+                          {
+                              op: "update_item",
+                              list: "todo",
+                              text: "測試待辦項目",
+                              yaml: "text: 換日幣",
+                          },
+                      ]
+                    : [{ op: "remove_item", list: "todo", text: "測試待辦項目" }];
+            return json({
+                steps: [
+                    {
+                        type: "function_call",
+                        id: `c${call}`,
+                        name: "edit_itinerary",
+                        arguments: { edits },
+                    },
+                ],
+            });
         }),
     );
     await page.goto("/");
@@ -191,26 +231,45 @@ test("AI 聊天：行程改過之後這則修改對不上了，就停下來說�
     await screen.findByRole("button", { name: "套用變更" });
     await page.fill(composer(), "刪掉那個待辦");
     await user.click(screen.getByRole("button", { name: "送出" }));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "套用變更" })).toHaveLength(2));
+    await waitFor(() =>
+        expect(screen.getAllByRole("button", { name: "套用變更" })).toHaveLength(2),
+    );
 
     await user.click(screen.getAllByRole("button", { name: "套用變更" })[0]!);
     await screen.findByText("已套用變更");
     // 第二張要刪的「測試待辦項目」已經被改名了。
     await user.click(screen.getByRole("button", { name: "套用變更" }));
-    expect((await screen.findByText(/這些修改對不上了/)).textContent).toContain("清單裡找不到「測試待辦項目」");
+    expect((await screen.findByText(/這些修改對不上了/)).textContent).toContain(
+        "清單裡找不到「測試待辦項目」",
+    );
     expect(window.localStorage.getItem("showmeway_user_yaml")).toContain("text: 換日幣");
 });
 
 test("AI 聊天：修改對不到行程時直接說明，不給套用按鈕", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     page.route(
         INTERACTIONS_URL,
         keyed("test-key", () =>
             json({
-                steps: [{ type: "function_call", id: "c1", name: "edit_itinerary", arguments: { edits: [{ op: "remove_event", date: "2099-01-01", title: "不存在的事件" }] } }],
-            })),
+                steps: [
+                    {
+                        type: "function_call",
+                        id: "c1",
+                        name: "edit_itinerary",
+                        arguments: {
+                            edits: [
+                                { op: "remove_event", date: "2099-01-01", title: "不存在的事件" },
+                            ],
+                        },
+                    },
+                ],
+            }),
+        ),
     );
     await page.goto("/");
     const { user } = page;
@@ -219,23 +278,36 @@ test("AI 聊天：修改對不到行程時直接說明，不給套用按鈕", as
     await page.fill(await screen.findByLabelText("輸入問題"), "刪掉那個行程");
     await user.click(screen.getByRole("button", { name: "送出" }));
 
-    await screen.findByText(/AI 給的修改無法套用。第 1 項修改（刪除事件）沒辦法套用：2099-01-01 找不到「不存在的事件」/);
+    await screen.findByText(
+        /AI 給的修改無法套用。第 1 項修改（刪除事件）沒辦法套用：2099-01-01 找不到「不存在的事件」/,
+    );
     expect(screen.queryByRole("button", { name: "套用變更" })).toBeNull();
 });
 
 test("AI 聊天：回覆裡的 Markdown 排成標題、條列與連結，提問照打的樣子顯示", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     page.route(
         INTERACTIONS_URL,
         keyed("test-key", () =>
             json({
-                steps: [{
-                    type: "model_output",
-                    content: [{ type: "text", text: "### 交通時間\n* **去程**：約 13.5 小時\n  * 華航 CI075\n* 報到看 [Etihad](https://www.etihad.com)\n* [惡意](javascript:alert(1))" }],
-                }],
-            })),
+                steps: [
+                    {
+                        type: "model_output",
+                        content: [
+                            {
+                                type: "text",
+                                text: "### 交通時間\n* **去程**：約 13.5 小時\n  * 華航 CI075\n* 報到看 [Etihad](https://www.etihad.com)\n* [惡意](javascript:alert(1))",
+                            },
+                        ],
+                    },
+                ],
+            }),
+        ),
     );
     await page.goto("/");
     const { user } = page;
@@ -248,8 +320,12 @@ test("AI 聊天：回覆裡的 Markdown 排成標題、條列與連結，提問�
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText("去程").tagName).toBe("STRONG");
     // 縮排的那項排在「去程」底下，不是跟它同一層。
-    expect(screen.getByText("華航 CI075").closest("ul")?.closest("li")?.textContent).toContain("去程");
-    expect(screen.getByRole("link", { name: "Etihad" }).getAttribute("href")).toBe("https://www.etihad.com");
+    expect(screen.getByText("華航 CI075").closest("ul")?.closest("li")?.textContent).toContain(
+        "去程",
+    );
+    expect(screen.getByRole("link", { name: "Etihad" }).getAttribute("href")).toBe(
+        "https://www.etihad.com",
+    );
     expect(document.querySelectorAll("a[href^='javascript:']")).toHaveLength(0);
     // 使用者自己打的字不當成 Markdown。
     screen.getByText("交通要多久？**很趕**嗎");
@@ -258,8 +334,20 @@ test("AI 聊天：回覆裡的 Markdown 排成標題、條列與連結，提問�
 test("AI 聊天：切到別的分頁再回來，對話和還沒送出的草稿都在；按開新對話才清掉", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
-    page.route(INTERACTIONS_URL, keyed("test-key", () => json({ steps: [{ type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] }] })));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
+    page.route(
+        INTERACTIONS_URL,
+        keyed("test-key", () =>
+            json({
+                steps: [
+                    { type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] },
+                ],
+            }),
+        ),
+    );
     await page.goto("/");
     const { user } = page;
 
@@ -287,16 +375,34 @@ test("AI 聊天：切到別的分頁再回來，對話和還沒送出的草稿�
 test("AI 聊天：下一輪送出的對話紀錄告訴模型它上一輪的修改有沒有套用，畫面上不顯示", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
-    const sent: { input: { type: string; content: { text: string; }[]; }[]; }[] = [];
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
+    const sent: { input: { type: string; content: { text: string }[] }[] }[] = [];
     page.route(
         INTERACTIONS_URL,
-        keyed("test-key", async request => {
-            sent.push(await request.json() as typeof sent[number]);
+        keyed("test-key", async (request) => {
+            sent.push((await request.json()) as (typeof sent)[number]);
             return json(
                 sent.length === 1
-                    ? { steps: [{ type: "model_output", content: [{ type: "text", text: "加好了。" }] }, addTodo("換日幣")] }
-                    : { steps: [{ type: "model_output", content: [{ type: "text", text: "還有呢？" }] }] },
+                    ? {
+                          steps: [
+                              {
+                                  type: "model_output",
+                                  content: [{ type: "text", text: "加好了。" }],
+                              },
+                              addTodo("換日幣"),
+                          ],
+                      }
+                    : {
+                          steps: [
+                              {
+                                  type: "model_output",
+                                  content: [{ type: "text", text: "還有呢？" }],
+                              },
+                          ],
+                      },
             );
         }),
     );
@@ -314,21 +420,30 @@ test("AI 聊天：下一輪送出的對話紀錄告訴模型它上一輪的修�
 
     const replayedReply = sent[1]!.input[1]!.content[0]!.text;
     expect(replayedReply).toContain("加好了。");
-    expect(replayedReply).toContain("（App 紀錄：修改提案為 add_item todo「換日幣」。使用者已套用，目前的行程資料已包含這些變更。）");
+    expect(replayedReply).toContain(
+        "（App 紀錄：修改提案為 add_item todo「換日幣」。使用者已套用，目前的行程資料已包含這些變更。）",
+    );
     expect(screen.queryByText(/App 紀錄/)).toBeNull();
 });
 
 test("AI 聊天：等回覆時切到別的分頁，請求照常跑完；切回來先看到等待中，回覆到了就出現", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     let release!: () => void;
-    const answered = new Promise<void>(resolve => (release = resolve));
+    const answered = new Promise<void>((resolve) => (release = resolve));
     page.route(
         INTERACTIONS_URL,
         keyed("test-key", async () => {
             await answered;
-            return json({ steps: [{ type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] }] });
+            return json({
+                steps: [
+                    { type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] },
+                ],
+            });
         }),
     );
     await page.goto("/");
@@ -352,8 +467,14 @@ test("AI 聊天：等回覆時切到別的分頁，請求照常跑完；切回�
 test("AI 聊天：等待中顯示正在做什麼；按中止就停，問題放回輸入框、不算錯誤", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
-    page.route(INTERACTIONS_URL, keyed("test-key", () => new Promise<Response>(() => {})));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
+    page.route(
+        INTERACTIONS_URL,
+        keyed("test-key", () => new Promise<Response>(() => {})),
+    );
     await page.goto("/");
     const { user } = page;
 
@@ -374,7 +495,10 @@ test("AI 聊天：Gemini 無法連線時顯示錯誤並保留提問", async () =
     // 模型清單必須 mock：抓不到會被當成金鑰不可用而擋掉整個分頁（見下一個測試）。
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
-    page.route(MODELS_URL_PREFIX, keyed("test-key", () => json(ONE_MODEL)));
+    page.route(
+        MODELS_URL_PREFIX,
+        keyed("test-key", () => json(ONE_MODEL)),
+    );
     // 第一次送出失敗（handler 拋錯＝連線中斷），重試後成功。
     let interactionCalls = 0;
     page.route(
@@ -382,7 +506,11 @@ test("AI 聊天：Gemini 無法連線時顯示錯誤並保留提問", async () =
         keyed("test-key", () => {
             interactionCalls++;
             if (interactionCalls === 1) throw new TypeError("Failed to fetch");
-            return json({ steps: [{ type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] }] });
+            return json({
+                steps: [
+                    { type: "model_output", content: [{ type: "text", text: "第二天去明洞。" }] },
+                ],
+            });
         }),
     );
     await page.goto("/");

@@ -1,12 +1,5 @@
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { appStorage } from "./app-storage";
 import {
     decodeShareLinkProperties,
@@ -51,7 +44,10 @@ describe("share-links storage", () => {
     // A record missing its token or key can only mislead the next publish into a PUT
     // that 401s, or into a link nobody can open.
     it("drops a malformed entry but keeps the rest", () => {
-        appStorage.set(SHARE_LINKS_KEY, JSON.stringify({ "p-1": RECORD, "p-2": { id: "x" }, "p-3": "nope" }));
+        appStorage.set(
+            SHARE_LINKS_KEY,
+            JSON.stringify({ "p-1": RECORD, "p-2": { id: "x" }, "p-3": "nope" }),
+        );
         expect(loadShareLinkMap()).toEqual({ "p-1": RECORD });
     });
 
@@ -71,7 +67,11 @@ describe("share-links storage", () => {
 
 describe("share-link Drive properties", () => {
     it("round-trips a record through the property pair, including publishedHash", () => {
-        const record: ShareLinkRecord = { ...RECORD, expiresAt: "2027-09-04T00:00:00.000Z", publishedHash: "3f2-1a2b3c4d5e6f7a8b" };
+        const record: ShareLinkRecord = {
+            ...RECORD,
+            expiresAt: "2027-09-04T00:00:00.000Z",
+            publishedHash: "3f2-1a2b3c4d5e6f7a8b",
+        };
         const encoded = encodeShareLinkProperties(record)!;
 
         expect(encoded.shareLink).toBe(`${record.id}.${record.key}.${record.editToken}`);
@@ -87,7 +87,9 @@ describe("share-link Drive properties", () => {
 
     it("keeps each property inside Drive's 124-byte cap, and refuses a record that cannot", () => {
         const encoded = encodeShareLinkProperties({ ...RECORD, editToken: "t".repeat(64) })!;
-        expect(new TextEncoder().encode(SHARE_LINK_PROPERTY + encoded.shareLink).length).toBeLessThanOrEqual(124);
+        expect(
+            new TextEncoder().encode(SHARE_LINK_PROPERTY + encoded.shareLink).length,
+        ).toBeLessThanOrEqual(124);
 
         expect(encodeShareLinkProperties({ ...RECORD, editToken: "t".repeat(200) })).toBeNull();
         // A dot is the separator, so a secret carrying one could not be read back.

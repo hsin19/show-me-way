@@ -1,40 +1,41 @@
 <script lang="ts">
-import { prefersReducedMotion } from "$lib/domain/utils";
-import { acquireScreenWakeLock } from "$lib/infra/pwa/wakelock";
-import { copyToClipboard } from "$lib/stores/toast.svelte";
-import type { EnlargedCard } from "$lib/ui/shared/enlarge";
-import X from "@lucide/svelte/icons/x";
-import { fade } from "svelte/transition";
+    import { prefersReducedMotion } from "$lib/domain/utils";
+    import { acquireScreenWakeLock } from "$lib/infra/pwa/wakelock";
+    import { copyToClipboard } from "$lib/stores/toast.svelte";
+    import type { EnlargedCard } from "$lib/ui/shared/enlarge";
+    import X from "@lucide/svelte/icons/x";
+    import { fade } from "svelte/transition";
 
-interface Props {
-    /** Null closes the overlay. Mounted once in App, so two cards can never stack. */
-    card: EnlargedCard | null;
-    onClose: () => void;
-}
-
-let { card, onClose }: Props = $props();
-
-const FADE_MS = 300;
-
-let dialogEl = $state<HTMLDivElement>();
-
-// The trigger gets its focus back on close; App owns the Escape key.
-let returnFocus: HTMLElement | null = null;
-$effect(() => {
-    if (card) {
-        returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialogEl?.focus();
-    } else {
-        returnFocus?.focus();
-        returnFocus = null;
+    interface Props {
+        /** Null closes the overlay. Mounted once in App, so two cards can never stack. */
+        card: EnlargedCard | null;
+        onClose: () => void;
     }
-});
 
-// The phone is being held up to someone; it must not lock mid-conversation.
-$effect(() => {
-    if (!card) return;
-    return acquireScreenWakeLock();
-});
+    let { card, onClose }: Props = $props();
+
+    const FADE_MS = 300;
+
+    let dialogEl = $state<HTMLDivElement>();
+
+    // The trigger gets its focus back on close; App owns the Escape key.
+    let returnFocus: HTMLElement | null = null;
+    $effect(() => {
+        if (card) {
+            returnFocus =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            dialogEl?.focus();
+        } else {
+            returnFocus?.focus();
+            returnFocus = null;
+        }
+    });
+
+    // The phone is being held up to someone; it must not lock mid-conversation.
+    $effect(() => {
+        if (!card) return;
+        return acquireScreenWakeLock();
+    });
 </script>
 
 {#if card}
@@ -43,7 +44,7 @@ $effect(() => {
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
         transition:fade={{ duration: prefersReducedMotion() ? 0 : FADE_MS }}
-        onoutrostart={e => e.currentTarget.classList.add("pointer-events-none")}
+        onoutrostart={(e) => e.currentTarget.classList.add("pointer-events-none")}
         onclick={onClose}
         class="fixed inset-0 bg-scrim z-[1000] flex items-center justify-center p-5"
     >
@@ -54,7 +55,7 @@ $effect(() => {
             aria-modal="true"
             aria-label="放大顯示：{data.title}"
             tabindex="-1"
-            onclick={(e => e.stopPropagation())}
+            onclick={(e) => e.stopPropagation()}
             class="panel border border-line-raised rounded-2xl w-full max-w-[400px] p-6 overscroll-contain"
         >
             <div class="flex justify-between items-center mb-6">

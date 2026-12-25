@@ -9,10 +9,7 @@
 // and never `localStorage.clear()`, which on the shared origin would take every other
 // project's data too.
 
-import {
-    clearWeatherCache,
-    weatherCacheKeys,
-} from "$lib/infra/http/weather";
+import { clearWeatherCache, weatherCacheKeys } from "$lib/infra/http/weather";
 import { appStorage } from "./app-storage";
 import { clearStorageCacheMemory } from "./storage-cache";
 import { yamlBackupKeys } from "./yaml-storage";
@@ -55,7 +52,7 @@ export function getStorageSummary(): StorageSummary {
     const apiCacheNames = weatherCacheKeys();
     const backupNames = yamlBackupKeys();
     const claimed = new Set([...apiCacheNames, ...backupNames]);
-    const otherNames = appStorage.names().filter(name => !claimed.has(name));
+    const otherNames = appStorage.names().filter((name) => !claimed.has(name));
 
     const apiCache = statsFor(apiCacheNames);
     const backups = statsFor(backupNames);
@@ -79,6 +76,6 @@ export function clearApiCache(): number {
  * parts of it straight back.
  */
 export function clearAppLocalStorage(): void {
-    appStorage.names().forEach(name => appStorage.remove(name));
+    appStorage.names().forEach((name) => appStorage.remove(name));
     clearStorageCacheMemory();
 }

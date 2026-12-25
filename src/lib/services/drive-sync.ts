@@ -13,10 +13,7 @@ import {
     type TripSyncRecord,
     uploadOrUpdateCloudTrip,
 } from "$lib/infra/http/gdrive";
-import {
-    tripIdFromYaml,
-    tripNameFromYaml,
-} from "$lib/infra/storage/profiles";
+import { tripIdFromYaml, tripNameFromYaml } from "$lib/infra/storage/profiles";
 import type { ShareLinkRecord } from "$lib/infra/storage/share-links";
 import type { TripOrigin } from "$lib/infra/storage/trip-origins";
 
@@ -32,7 +29,11 @@ export type SyncDecision = "push" | "pull" | "up_to_date" | "conflict";
  * version — which `contentHash` cannot, being a value this app writes and only refreshes
  * when it writes the file itself.
  */
-function remoteMoved(record: TripSyncRecord, remoteMd5: string | null, remoteHash: string | null): boolean | null {
+function remoteMoved(
+    record: TripSyncRecord,
+    remoteMd5: string | null,
+    remoteHash: string | null,
+): boolean | null {
     if (record.remoteMd5 && remoteMd5) return remoteMd5 !== record.remoteMd5;
     if (record.remoteHash && remoteHash) return remoteHash !== record.remoteHash;
     return null;
@@ -128,7 +129,7 @@ export function decideSyncAction(state: {
  * `push`, and anything the caller keeps in memory stops holding it at the next reload.
  */
 export function buildRebindRecord(
-    file: { id: string; md5Checksum?: string; contentHash?: string; },
+    file: { id: string; md5Checksum?: string; contentHash?: string },
     localHash: string,
 ): TripSyncRecord {
     const agreed = !!file.contentHash && file.contentHash === localHash;
@@ -170,14 +171,14 @@ export function rebindFor(
     tripId: string | null,
     localYaml: string,
     files: CloudTripFile[],
-): { record: TripSyncRecord; file: CloudTripFile; } | null {
+): { record: TripSyncRecord; file: CloudTripFile } | null {
     const bound = records[key];
-    if (bound && files.some(file => file.id === bound.fileId)) return null;
+    if (bound && files.some((file) => file.id === bound.fileId)) return null;
     if (!tripId) return null;
-    const taken = new Set(Object.values(records).map(record => record.fileId));
+    const taken = new Set(Object.values(records).map((record) => record.fileId));
     // Newest wins: `listCloudTrips` orders by modifiedTime, and duplicates sharing one trip
     // id are exactly what a missing rebind used to produce.
-    const file = files.find(candidate => candidate.tripId === tripId && !taken.has(candidate.id));
+    const file = files.find((candidate) => candidate.tripId === tripId && !taken.has(candidate.id));
     return file ? { record: buildRebindRecord(file, yamlFingerprint(localYaml)), file } : null;
 }
 
@@ -192,15 +193,22 @@ export interface CloudSyncPlan {
     decision: SyncDecision;
     /** The live remote; null when the trip has no file or its file is gone, which only `push` can follow. */
     remoteFile: CloudTripFile | null;
-    push: (shareLink: ShareLinkRecord | undefined, tripOrigin?: TripOrigin | null) => Promise<{ file: CloudTripFile; record: TripSyncRecord; }>;
+    push: (
+        shareLink: ShareLinkRecord | undefined,
+        tripOrigin?: TripOrigin | null,
+    ) => Promise<{ file: CloudTripFile; record: TripSyncRecord }>;
     /** Null without a live remote to take. */
-    pull: (() => Promise<{ yaml: string; record: TripSyncRecord; }>) | null;
+    pull: (() => Promise<{ yaml: string; record: TripSyncRecord }>) | null;
     /** For `up_to_date` proven by equal content, the agreement to store; null otherwise. */
     settled: TripSyncRecord | null;
 }
 
 /** Reads a trip's Drive copy live and decides the direction against `record`. Transfers nothing. */
-export async function planCloudSync(token: string, record: TripSyncRecord | null, localYaml: string): Promise<CloudSyncPlan> {
+export async function planCloudSync(
+    token: string,
+    record: TripSyncRecord | null,
+    localYaml: string,
+): Promise<CloudSyncPlan> {
     const remoteFile = record ? await fetchCloudTripMeta(token, record.fileId) : null;
     const localHash = yamlFingerprint(localYaml);
     const decision = decideSyncAction({
@@ -214,16 +222,21 @@ export async function planCloudSync(token: string, record: TripSyncRecord | null
         decision,
         remoteFile,
         push: async (shareLink, tripOrigin) => {
-            const file = await uploadOrUpdateCloudTrip(token, tripNameFromYaml(localYaml), localYaml, {
-                // A record whose Drive copy is gone has to create a new file rather than
-                // PATCH the id that just answered 404.
-                fileId: remoteFile?.id,
-                // The trip's own id out of the YAML: it is what another device, or this
-                // one after losing its local state, recognises the file by.
-                tripId: tripIdFromYaml(localYaml) ?? undefined,
-                shareLink,
-                tripOrigin,
-            });
+            const file = await uploadOrUpdateCloudTrip(
+                token,
+                tripNameFromYaml(localYaml),
+                localYaml,
+                {
+                    // A record whose Drive copy is gone has to create a new file rather than
+                    // PATCH the id that just answered 404.
+                    fileId: remoteFile?.id,
+                    // The trip's own id out of the YAML: it is what another device, or this
+                    // one after losing its local state, recognises the file by.
+                    tripId: tripIdFromYaml(localYaml) ?? undefined,
+                    shareLink,
+                    tripOrigin,
+                },
+            );
             // Fingerprinted from the bytes actually sent, not from whatever the editor
             // holds by now: a save that landed mid-upload is not in `localYaml`, and
             // recording the current content would mark that edit as sent.
@@ -231,9 +244,12 @@ export async function planCloudSync(token: string, record: TripSyncRecord | null
         },
         pull: remoteFile
             ? async () => {
-                const yaml = await downloadCloudTripYaml(token, remoteFile.id);
-                return { yaml, record: agreedRecord(remoteFile.id, yaml, remoteFile.md5Checksum) };
-            }
+                  const yaml = await downloadCloudTripYaml(token, remoteFile.id);
+                  return {
+                      yaml,
+                      record: agreedRecord(remoteFile.id, yaml, remoteFile.md5Checksum),
+                  };
+              }
             : null,
         // Both sides having moved to the same content decides as up_to_date, but leaves the
         // recorded base naming the copies they moved away from — the next real edit would
@@ -241,8 +257,9 @@ export async function planCloudSync(token: string, record: TripSyncRecord | null
         // proven content equality: up_to_date is also reached with the remote's movement
         // unknowable, and stamping an unverified base there is exactly what the checksums
         // exist to prevent.
-        settled: decision === "up_to_date" && remoteFile?.contentHash === localHash
-            ? agreedRecord(remoteFile.id, localYaml, remoteFile.md5Checksum)
-            : null,
+        settled:
+            decision === "up_to_date" && remoteFile?.contentHash === localHash
+                ? agreedRecord(remoteFile.id, localYaml, remoteFile.md5Checksum)
+                : null,
     };
 }

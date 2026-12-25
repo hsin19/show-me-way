@@ -42,13 +42,15 @@ export type TripOriginMap = Record<string, TripOrigin>;
 function isOrigin(value: unknown): value is TripOrigin {
     if (!value || typeof value !== "object") return false;
     const o = value as TripOrigin;
-    return typeof o.receivedAt === "string"
-        && (o.id === undefined || typeof o.id === "string")
-        && (o.key === undefined || typeof o.key === "string")
-        && (o.takenHash === undefined || typeof o.takenHash === "string")
-        && (o.updatedAt === undefined || typeof o.updatedAt === "string")
-        && (o.untracked === undefined || typeof o.untracked === "boolean")
-        && (o.pendingPush === undefined || typeof o.pendingPush === "boolean");
+    return (
+        typeof o.receivedAt === "string" &&
+        (o.id === undefined || typeof o.id === "string") &&
+        (o.key === undefined || typeof o.key === "string") &&
+        (o.takenHash === undefined || typeof o.takenHash === "string") &&
+        (o.updatedAt === undefined || typeof o.updatedAt === "string") &&
+        (o.untracked === undefined || typeof o.untracked === "boolean") &&
+        (o.pendingPush === undefined || typeof o.pendingPush === "boolean")
+    );
 }
 
 /** Unreadable or malformed storage yields {}; a malformed entry is dropped, not the map. */
@@ -102,7 +104,9 @@ function fromEpoch36(value: string | undefined): string | null {
  * per-property cap or carries malformed characters. Only `id` and `key` travel — never an
  * `editToken`, which a recipient does not hold.
  */
-export function encodeTripOriginProperties(origin: TripOrigin): { originLink: string; originState: string; } | null {
+export function encodeTripOriginProperties(
+    origin: TripOrigin,
+): { originLink: string; originState: string } | null {
     if (origin.untracked) {
         const originState = `${toEpoch36(origin.receivedAt)}.${toEpoch36(origin.updatedAt ?? origin.receivedAt)}.`;
         if (!fitsDriveProperty(ORIGIN_STATE_PROPERTY, originState)) return null;
@@ -114,12 +118,19 @@ export function encodeTripOriginProperties(origin: TripOrigin): { originLink: st
     const originLink = hasShort ? `${id}.${key}` : INLINE_MARKER;
     const takenHash = origin.takenHash && !origin.takenHash.includes(".") ? origin.takenHash : "";
     const originState = `${toEpoch36(origin.receivedAt)}.${toEpoch36(origin.updatedAt ?? origin.receivedAt)}.${takenHash}`;
-    if (!fitsDriveProperty(ORIGIN_LINK_PROPERTY, originLink) || !fitsDriveProperty(ORIGIN_STATE_PROPERTY, originState)) return null;
+    if (
+        !fitsDriveProperty(ORIGIN_LINK_PROPERTY, originLink) ||
+        !fitsDriveProperty(ORIGIN_STATE_PROPERTY, originState)
+    )
+        return null;
     return { originLink, originState };
 }
 
 /** Null unless `originLink` carries a valid short `id.key` pair, the inline marker, or an untracked tombstone. */
-export function decodeTripOriginProperties(originLink?: string, originState?: string): TripOrigin | null {
+export function decodeTripOriginProperties(
+    originLink?: string,
+    originState?: string,
+): TripOrigin | null {
     if (!originLink) return null;
     const [received, updated, takenHash] = (originState ?? "").split(".");
     const receivedAt = fromEpoch36(received) ?? new Date(0).toISOString();

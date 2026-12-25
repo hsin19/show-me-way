@@ -10,33 +10,35 @@
 /** Picks the leading glyph, and for `error` the colour. `update` is something to refresh: the PWA's new version, Drive's lapsed sign-in. */
 type ToastKind = "success" | "update" | "download" | "error";
 
-export type ToastInput = string | {
-    message: string;
-    actionLabel?: string;
-    onAction?: () => void;
-    kind?: ToastKind;
-    /** Stay until dismissed, and get a ✕. For a message that must not vanish unseen. */
-    persist?: boolean;
-    durationMs?: number;
-    /** A ✕ on a toast that still expires on its own. */
-    showDismiss?: boolean;
-    /**
-     * Fired when the toast leaves *without* its action being taken — the ✕, the
-     * expiry, the cap. Pressing the action does not count, and neither does being
-     * replaced by a same-`dedupeKey` toast; the install prompt hangs its 7-day
-     * cool-off on exactly that distinction.
-     */
-    onDismiss?: () => void;
-    /** At most one toast per key: a second one with the same key replaces the first. */
-    dedupeKey?: string;
-};
+export type ToastInput =
+    | string
+    | {
+          message: string;
+          actionLabel?: string;
+          onAction?: () => void;
+          kind?: ToastKind;
+          /** Stay until dismissed, and get a ✕. For a message that must not vanish unseen. */
+          persist?: boolean;
+          durationMs?: number;
+          /** A ✕ on a toast that still expires on its own. */
+          showDismiss?: boolean;
+          /**
+           * Fired when the toast leaves *without* its action being taken — the ✕, the
+           * expiry, the cap. Pressing the action does not count, and neither does being
+           * replaced by a same-`dedupeKey` toast; the install prompt hangs its 7-day
+           * cool-off on exactly that distinction.
+           */
+          onDismiss?: () => void;
+          /** At most one toast per key: a second one with the same key replaces the first. */
+          dedupeKey?: string;
+      };
 
 export interface ToastItem {
     /** Stable render key, and the handle `runToastAction` / `dismissToast` take. */
     id: number;
     message: string;
     kind: ToastKind;
-    action: { label: string; onAction: () => void; } | null;
+    action: { label: string; onAction: () => void } | null;
     /** No expiry — the renderer gives it a dismiss button instead. */
     persist: boolean;
     showDismiss: boolean;
@@ -74,15 +76,15 @@ export const toast = {
  * running the action, being replaced by a same-key toast — go through here.
  */
 function removeToast(id: number): void {
-    const found = items.find(item => item.id === id);
+    const found = items.find((item) => item.id === id);
     if (!found) return;
     if (found.timer !== null) clearTimeout(found.timer);
-    items = items.filter(item => item.id !== id);
+    items = items.filter((item) => item.id !== id);
 }
 
 /** Remove one toast and fire its `onDismiss`. Safe on an unknown id. */
 export function dismissToast(id: number): void {
-    const found = items.find(item => item.id === id);
+    const found = items.find((item) => item.id === id);
     if (!found) return;
     removeToast(id);
     found.onDismiss?.();
@@ -96,7 +98,10 @@ export function showErrorToast(message: string): void {
 /** Show a toast: a plain message, or an undo variant with a longer window. */
 export function showToast(input: ToastInput): void {
     const opts = typeof input === "string" ? { message: input } : input;
-    const action = opts.actionLabel && opts.onAction ? { label: opts.actionLabel, onAction: opts.onAction } : null;
+    const action =
+        opts.actionLabel && opts.onAction
+            ? { label: opts.actionLabel, onAction: opts.onAction }
+            : null;
     const persist = opts.persist ?? false;
     const showDismiss = opts.showDismiss ?? false;
     const dedupeKey = opts.dedupeKey ?? null;
@@ -106,7 +111,7 @@ export function showToast(input: ToastInput): void {
     // `dismissToast`: restating a notice is not the user declining it, and firing
     // `onDismiss` would report a dismissal that never happened.
     if (dedupeKey !== null) {
-        const previous = items.find(item => item.dedupeKey === dedupeKey);
+        const previous = items.find((item) => item.dedupeKey === dedupeKey);
         if (previous) removeToast(previous.id);
     }
     const id = ++seq;
@@ -128,7 +133,7 @@ export function showToast(input: ToastInput): void {
     // Persistent notices are exempt from the cap: a burst of confirmations must
     // not evict something the user still has to act on. One insert can only put
     // the stack one over, hence a single eviction.
-    const expiring = items.filter(item => !item.persist);
+    const expiring = items.filter((item) => !item.persist);
     const oldest = expiring[0];
     if (oldest && expiring.length > MAX_VISIBLE) dismissToast(oldest.id);
 }
@@ -139,37 +144,40 @@ export function showToast(input: ToastInput): void {
  * it, so `onDismiss` deliberately does not fire.
  */
 export function clearToastByKey(dedupeKey: string): void {
-    const found = items.find(item => item.dedupeKey === dedupeKey);
+    const found = items.find((item) => item.dedupeKey === dedupeKey);
     if (found) removeToast(found.id);
 }
 
 /** Run a toast's action and close it. Not a dismissal — the user engaged, so `onDismiss` does not fire. */
 export function runToastAction(id: number): void {
-    const onAction = items.find(item => item.id === id)?.action?.onAction;
+    const onAction = items.find((item) => item.id === id)?.action?.onAction;
     removeToast(id);
     onAction?.();
 }
 
 /** Copy text and report the outcome as a toast. Never throws. */
 export function copyToClipboard(text: string, successMsg = "已複製"): void {
-    navigator.clipboard.writeText(text).then(() => {
-        showToast(successMsg);
-    }).catch(() => {
-        // The Clipboard API is missing on older WebKit and in insecure contexts.
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.style.position = "fixed";
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-            // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to copy where the Clipboard API is missing.
-            document.execCommand("copy");
+    navigator.clipboard
+        .writeText(text)
+        .then(() => {
             showToast(successMsg);
-        } catch {
-            showErrorToast("複製失敗，請手動複製");
-        }
-        document.body.removeChild(textarea);
-    });
+        })
+        .catch(() => {
+            // The Clipboard API is missing on older WebKit and in insecure contexts.
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to copy where the Clipboard API is missing.
+                document.execCommand("copy");
+                showToast(successMsg);
+            } catch {
+                showErrorToast("複製失敗，請手動複製");
+            }
+            document.body.removeChild(textarea);
+        });
 }
 
 /**
@@ -185,7 +193,7 @@ export function copyToClipboard(text: string, successMsg = "已複製"): void {
  * message there, so fold the same note into that string.
  */
 export async function shareOrCopyToClipboard(
-    data: { url?: string; text?: string; title?: string; },
+    data: { url?: string; text?: string; title?: string },
     copyText: string,
     copyMsg: string,
     sharedMsg?: string,

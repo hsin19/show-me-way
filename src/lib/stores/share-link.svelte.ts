@@ -4,10 +4,7 @@
 // decision — update, recreate, fall back, or refuse — needs all three at once, and
 // TripStore is already the orchestration seam most likely to be stretched.
 
-import {
-    buildShareUrl,
-    buildShortShareUrl,
-} from "$lib/domain/share";
+import { buildShareUrl, buildShortShareUrl } from "$lib/domain/share";
 import {
     isEncryptedShareSupported,
     resealShareToken,
@@ -29,23 +26,23 @@ import {
 
 type PublishOutcome =
     /** First link for this trip. */
-    | { kind: "created"; url: string; }
+    | { kind: "created"; url: string }
     /** Same id and key as before; whoever holds the old link now gets this version. */
-    | { kind: "updated"; url: string; }
+    | { kind: "updated"; url: string }
     /** The old link had expired or been revoked, so a new one was minted — the old QR is dead. */
-    | { kind: "recreated"; url: string; }
+    | { kind: "recreated"; url: string }
     /**
      * No crypto, or hop unreachable with nothing to update: the inline `#s=` link, which
      * reaches no server. `deadLinkId` names a link hop refused on the way here when no
      * replacement could be minted — the trip's Drive file still offers it to other devices.
      */
-    | { kind: "inline"; url: string; deadLinkId?: string; }
+    | { kind: "inline"; url: string; deadLinkId?: string }
     /**
      * A link exists but hop could not be reached to update it. Nothing was minted: a
      * fresh link here would fork the audience across two ids, and the inline fallback
      * would hand the user a different URL than the one they already sent around.
      */
-    | { kind: "unreachable"; };
+    | { kind: "unreachable" };
 
 type RevokeOutcome = "revoked" | "unreachable";
 
@@ -77,7 +74,11 @@ class ShareLinkStore {
      */
     adopt(profileId: string, record: ShareLinkRecord, currentLocalSharedHash?: string) {
         const existing = this.forTrip(profileId);
-        if (existing?.id === record.id && existing.key === record.key && existing.editToken === record.editToken) {
+        if (
+            existing?.id === record.id &&
+            existing.key === record.key &&
+            existing.editToken === record.editToken
+        ) {
             const incomingNewer = Date.parse(record.updatedAt) > Date.parse(existing.updatedAt);
             const nextPublishedHash = incomingNewer
                 ? (record.publishedHash ?? existing.publishedHash)
@@ -89,9 +90,12 @@ class ShareLinkStore {
             if (nextBasis === undefined) {
                 nextBasis = currentLocalSharedHash ?? nextPublishedHash;
             } else if (
-                currentLocalSharedHash !== undefined
-                && ((incomingNewer && existing.publishedHash !== undefined && currentLocalSharedHash === existing.publishedHash)
-                    || (nextPublishedHash !== undefined && currentLocalSharedHash === nextPublishedHash))
+                currentLocalSharedHash !== undefined &&
+                ((incomingNewer &&
+                    existing.publishedHash !== undefined &&
+                    currentLocalSharedHash === existing.publishedHash) ||
+                    (nextPublishedHash !== undefined &&
+                        currentLocalSharedHash === nextPublishedHash))
             ) {
                 nextBasis = currentLocalSharedHash;
             }
@@ -102,7 +106,9 @@ class ShareLinkStore {
                 this.remember(profileId, {
                     ...existing,
                     updatedAt: incomingNewer ? record.updatedAt : existing.updatedAt,
-                    expiresAt: incomingNewer ? (record.expiresAt ?? existing.expiresAt) : (existing.expiresAt ?? record.expiresAt),
+                    expiresAt: incomingNewer
+                        ? (record.expiresAt ?? existing.expiresAt)
+                        : (existing.expiresAt ?? record.expiresAt),
                     publishedHash: nextPublishedHash,
                     localBasisHash: nextBasis,
                 });
@@ -111,7 +117,12 @@ class ShareLinkStore {
             }
             return;
         }
-        if (existing && existing.id !== record.id && Date.parse(record.createdAt) <= Date.parse(existing.createdAt)) return;
+        if (
+            existing &&
+            existing.id !== record.id &&
+            Date.parse(record.createdAt) <= Date.parse(existing.createdAt)
+        )
+            return;
         try {
             const basis = currentLocalSharedHash ?? record.publishedHash;
             this.remember(profileId, { ...record, ...(basis ? { localBasisHash: basis } : {}) });
@@ -154,11 +165,22 @@ class ShareLinkStore {
         let deadLinkId: string | undefined;
         if (existing) {
             const payload = await resealShareToken(yaml, existing.key);
-            const updated = await updateHopBlob(existing.id, existing.editToken, payload, PERSISTENT_LINK_TTL_SECONDS);
+            const updated = await updateHopBlob(
+                existing.id,
+                existing.editToken,
+                payload,
+                PERSISTENT_LINK_TTL_SECONDS,
+            );
             if (updated.ok) {
                 const url = buildShortShareUrl(existing.id, existing.key);
                 if (url) {
-                    this.remember(profileId, { ...existing, updatedAt: new Date().toISOString(), expiresAt: isoOrNull(updated.expiresAt), publishedHash, localBasisHash: publishedHash });
+                    this.remember(profileId, {
+                        ...existing,
+                        updatedAt: new Date().toISOString(),
+                        expiresAt: isoOrNull(updated.expiresAt),
+                        publishedHash,
+                        localBasisHash: publishedHash,
+                    });
                     return { kind: "updated", url };
                 }
             } else if (updated.reason === "network") {
@@ -175,14 +197,28 @@ class ShareLinkStore {
         const sealed = await sealShareToken(yaml);
         const created = await createHopBlob(sealed.payload, PERSISTENT_LINK_TTL_SECONDS);
         const url = created.ok ? buildShortShareUrl(created.id, sealed.key) : null;
-        if (!created.ok || !url) return { kind: "inline", url: await buildShareUrl(yaml), ...(deadLinkId ? { deadLinkId } : {}) };
+        if (!created.ok || !url)
+            return {
+                kind: "inline",
+                url: await buildShareUrl(yaml),
+                ...(deadLinkId ? { deadLinkId } : {}),
+            };
 
         const now = new Date().toISOString();
         // A link without an editToken can be minted but never updated: hop always returns
         // one, so an empty string means a hop this build does not understand. Do not
         // remember it — the next tap would find a record it cannot use and recreate anyway.
         if (created.editToken) {
-            this.remember(profileId, { id: created.id, key: sealed.key, editToken: created.editToken, createdAt: now, updatedAt: now, expiresAt: isoOrNull(created.expiresAt), publishedHash, localBasisHash: publishedHash });
+            this.remember(profileId, {
+                id: created.id,
+                key: sealed.key,
+                editToken: created.editToken,
+                createdAt: now,
+                updatedAt: now,
+                expiresAt: isoOrNull(created.expiresAt),
+                publishedHash,
+                localBasisHash: publishedHash,
+            });
         }
         return { kind: recreated ? "recreated" : "created", url };
     }

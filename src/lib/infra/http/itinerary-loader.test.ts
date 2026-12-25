@@ -2,22 +2,12 @@ import { validateYaml } from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import { USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
-import {
-    fetchDefaultYamlText,
-    fetchItinerary,
-} from "./itinerary-loader";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 // The bundled default template, read as raw text (the src tsconfig has no node
 // types, so a Vite `?raw` import stands in for readFileSync here).
 // eslint-disable-next-line no-restricted-imports -- public/ fixture sits outside src/lib
 import defaultTemplateYaml from "../../../../public/itinerary.yaml?raw";
+import { fetchDefaultYamlText, fetchItinerary } from "./itinerary-loader";
 
 // Minimal valid itinerary used as the fetched / stored YAML body.
 const minimalYaml = [
@@ -33,7 +23,8 @@ const minimalYaml = [
 
 // What the Vite dev server / SW answers for a MISSING public file: the SPA
 // fallback index.html with a 200 status — never a 404.
-const SPA_FALLBACK_HTML = "<!doctype html>\n<html><head><title>ShowMeWay</title></head><body></body></html>";
+const SPA_FALLBACK_HTML =
+    "<!doctype html>\n<html><head><title>ShowMeWay</title></head><body></body></html>";
 
 const LOCAL_URL = "./itinerary.local.yaml";
 const BUNDLED_URL = "./itinerary.yaml";
@@ -50,7 +41,8 @@ function stubFetch(plan: Record<string, () => Promise<Response>>) {
 }
 
 const okYaml = (body: string) => () => Promise.resolve(new Response(body, { status: 200 }));
-const okHtml = (body: string) => () => Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "text/html" } }));
+const okHtml = (body: string) => () =>
+    Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "text/html" } }));
 const notOk = (code: number) => () => Promise.resolve(new Response("nope", { status: code }));
 const networkError = () => Promise.reject(new TypeError("Failed to fetch"));
 
@@ -66,7 +58,7 @@ describe("fetchDefaultYamlText — 候選檔案 fallback", () => {
         });
         await expect(fetchDefaultYamlText()).resolves.toBe(minimalYaml);
         expect(mock).toHaveBeenCalledTimes(2);
-        expect(mock.mock.calls.map(c => c[0])).toEqual([LOCAL_URL, BUNDLED_URL]);
+        expect(mock.mock.calls.map((c) => c[0])).toEqual([LOCAL_URL, BUNDLED_URL]);
     });
 
     it("local 為真正的 YAML 時直接回傳，不再抓 bundled", async () => {

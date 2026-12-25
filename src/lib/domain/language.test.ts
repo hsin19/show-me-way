@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { getLanguageConfig } from "./language";
 
 describe("getLanguageConfig", () => {

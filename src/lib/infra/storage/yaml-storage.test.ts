@@ -1,15 +1,7 @@
 import { createLocalStorageStub } from "$lib/testing/stubs";
 // The backup ring behind the only undo in the app: every destructive overwrite of
 // showmeway_user_yaml snapshots the outgoing copy here first, newest first, max 5.
-
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { appStorage } from "./app-storage";
 import {
     backupCurrentYaml,
@@ -48,7 +40,7 @@ describe("backupCurrentYaml / listYamlBackups / getYamlBackup", () => {
         backupCurrentYaml();
 
         const backups = listYamlBackups();
-        expect(backups.map(b => b.yaml)).toEqual(["trip: B", "trip: A"]);
+        expect(backups.map((b) => b.yaml)).toEqual(["trip: B", "trip: A"]);
         expect(getYamlBackup(backups[0]!.savedAt)).toBe("trip: B");
         expect(getYamlBackup("no-such-stamp")).toBeNull();
     });

@@ -1,9 +1,4 @@
-import {
-    expect,
-    seedItinerary,
-    stubMissingLocalItinerary,
-    test,
-} from "./fixtures";
+import { expect, seedItinerary, stubMissingLocalItinerary, test } from "./fixtures";
 test.use({ viewport: { width: 390, height: 844 } });
 
 // syncToToday (App.svelte) jumps to today's day on load and again when the app
@@ -24,10 +19,13 @@ test.use({ viewport: { width: 390, height: 844 } });
 const NOW = new Date("2026-10-11T12:00:00+08:00");
 
 function tripYaml(eventTitle?: string): string {
-    const days = ["08", "09", "10", "11", "12", "13", "14"].map((dd, i) =>
-        `  - date: '2026-10-${dd}'\n    title: 區域${i + 1}\n    timeline:\n`
-        + `      - time: '00:30'\n        title: ${eventTitle ?? `第${i + 1}天事件`}\n`
-    ).join("");
+    const days = ["08", "09", "10", "11", "12", "13", "14"]
+        .map(
+            (dd, i) =>
+                `  - date: '2026-10-${dd}'\n    title: 區域${i + 1}\n    timeline:\n` +
+                `      - time: '00:30'\n        title: ${eventTitle ?? `第${i + 1}天事件`}\n`,
+        )
+        .join("");
     return `trip:\n  name: 今天定位測試\n  hotels: []\ndays:\n${days}`;
 }
 
@@ -47,7 +45,9 @@ test("開啟時自動定位到今天：面板、今天標記與 chip 進入視�
             // Today's edge is its own border recolored, so it has to differ from both
             // a selected chip's (transparent) and an idle one's.
             edge: marked ? getComputedStyle(marked).borderColor : null,
-            idleEdge: getComputedStyle(document.querySelector("button[data-day]:not([aria-current])")!).borderColor,
+            idleEdge: getComputedStyle(
+                document.querySelector("button[data-day]:not([aria-current])")!,
+            ).borderColor,
             srOnly: marked?.textContent.includes("今天") ?? false,
         };
     });
@@ -61,13 +61,17 @@ test("開啟時自動定位到今天：面板、今天標記與 chip 進入視�
 
     // Fully inside the scroller = it was scrolled into view. Polled: the row's scroll is not
     // guaranteed to have landed the instant the heading shows (seen once on a loaded runner).
-    await expect.poll(() =>
-        page.evaluate(() => {
-            const r = document.querySelector('button[data-day][aria-current="date"]')?.getBoundingClientRect();
-            const sr = document.querySelector("[data-pager-scroller]")!.getBoundingClientRect();
-            return !!r && r.left >= sr.left - 1 && r.right <= sr.right + 1;
-        })
-    ).toBe(true);
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const r = document
+                    .querySelector('button[data-day][aria-current="date"]')
+                    ?.getBoundingClientRect();
+                const sr = document.querySelector("[data-pager-scroller]")!.getBoundingClientRect();
+                return !!r && r.left >= sr.left - 1 && r.right <= sr.right + 1;
+            }),
+        )
+        .toBe(true);
 });
 
 // Mid-trip the overview's today card carries the current/next event, whose title is
@@ -77,7 +81,10 @@ test("開啟時自動定位到今天：面板、今天標記與 chip 進入視�
 test("行程進行中：今天卡片截斷過長的事件標題，切換行程與日期同一行", async ({ page }) => {
     await page.clock.install({ time: NOW });
     await stubMissingLocalItinerary(page);
-    await seedItinerary(page, tripYaml("聖母百花大教堂前往領主廣場沿途散步順道逛皮件小店與中央市場"));
+    await seedItinerary(
+        page,
+        tripYaml("聖母百花大教堂前往領主廣場沿途散步順道逛皮件小店與中央市場"),
+    );
     await page.goto("/");
 
     // Today's panel is the landing spot; the today card lives on the overview.

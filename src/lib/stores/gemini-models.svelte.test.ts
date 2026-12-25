@@ -1,4 +1,3 @@
-import { createLocalStorageStub } from "$lib/testing/stubs";
 // `createModelPicker` registers an `$effect`, so every test mounts it inside an
 // `$effect.root` and drives it with `flushSync` — the `.svelte.` infix in this
 // filename is what makes the plugin compile those runes.
@@ -8,15 +7,9 @@ import {
     loadGeminiModel,
 } from "$lib/infra/http/gemini";
 import { appStorage } from "$lib/infra/storage/app-storage";
+import { createLocalStorageStub } from "$lib/testing/stubs";
 import { flushSync } from "svelte";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createModelPicker } from "./gemini-models.svelte";
 
 function modelsResponse(names: string[]) {
@@ -24,7 +17,11 @@ function modelsResponse(names: string[]) {
         ok: true,
         json: () =>
             Promise.resolve({
-                models: names.map(name => ({ name: `models/${name}`, displayName: name, supportedGenerationMethods: ["generateContent"] })),
+                models: names.map((name) => ({
+                    name: `models/${name}`,
+                    displayName: name,
+                    supportedGenerationMethods: ["generateContent"],
+                })),
             }),
     };
 }
@@ -36,16 +33,18 @@ function stubModels(names: string[]) {
 }
 
 function settle(): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, 0));
+    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const roots: (() => void)[] = [];
 
 function mountPicker(getKey: () => string | null) {
     let picker!: ReturnType<typeof createModelPicker>;
-    roots.push($effect.root(() => {
-        picker = createModelPicker(getKey);
-    }));
+    roots.push(
+        $effect.root(() => {
+            picker = createModelPicker(getKey);
+        }),
+    );
     flushSync();
     return picker;
 }
@@ -81,7 +80,7 @@ describe("createModelPicker", () => {
 
         await settle();
         expect(picker.loading).toBe(false);
-        expect(picker.list.map(m => m.id)).toEqual(["gemma-9b-it", "gemini-2.5-flash"]);
+        expect(picker.list.map((m) => m.id)).toEqual(["gemma-9b-it", "gemini-2.5-flash"]);
         // pickDefaultModel, not list[0]: the descending sort puts gemma first.
         expect(picker.selected).toBe("gemini-2.5-flash");
         expect(loadGeminiModel()).toBe("gemini-2.5-flash");
@@ -132,7 +131,7 @@ describe("createModelPicker", () => {
                     ok: false,
                     status: 403,
                     json: () => Promise.resolve({ error: { message: "key revoked" } }),
-                })
+                }),
             ),
         );
         const picker = mountPicker(() => "key-a");
@@ -156,7 +155,7 @@ describe("createModelPicker", () => {
         await settle();
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(picker.error).toBeNull();
-        expect(picker.list.map(m => m.id)).toEqual(["gemini-2.5-flash"]);
+        expect(picker.list.map((m) => m.id)).toEqual(["gemini-2.5-flash"]);
     });
 
     it("reset() forgets the list, selection, and error", async () => {
@@ -186,7 +185,12 @@ describe("createModelPicker", () => {
     it("ignores a response that lands after the key changed", async () => {
         let grantFirst!: () => void;
         const fetchMock = vi.fn(() => Promise.resolve(modelsResponse(["gemini-key-b"])));
-        fetchMock.mockImplementationOnce(() => new Promise(resolve => (grantFirst = () => resolve(modelsResponse(["gemini-key-a"])))));
+        fetchMock.mockImplementationOnce(
+            () =>
+                new Promise(
+                    (resolve) => (grantFirst = () => resolve(modelsResponse(["gemini-key-a"]))),
+                ),
+        );
         vi.stubGlobal("fetch", fetchMock);
 
         let key = $state<string | null>("key-a");
@@ -194,16 +198,24 @@ describe("createModelPicker", () => {
         key = "key-b";
         flushSync();
         await settle();
-        expect(picker.list.map(m => m.id)).toEqual(["gemini-key-b"]);
+        expect(picker.list.map((m) => m.id)).toEqual(["gemini-key-b"]);
 
         grantFirst();
         await settle();
-        expect(picker.list.map(m => m.id)).toEqual(["gemini-key-b"]);
+        expect(picker.list.map((m) => m.id)).toEqual(["gemini-key-b"]);
     });
 
     it("ignores a response that lands after the component is gone", async () => {
         let grant!: () => void;
-        vi.stubGlobal("fetch", vi.fn(() => new Promise(resolve => (grant = () => resolve(modelsResponse(["gemini-2.5-flash"]))))));
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(
+                () =>
+                    new Promise(
+                        (resolve) => (grant = () => resolve(modelsResponse(["gemini-2.5-flash"]))),
+                    ),
+            ),
+        );
         const picker = mountPicker(() => "key-a");
         expect(picker.loading).toBe(true);
 

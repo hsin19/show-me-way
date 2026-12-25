@@ -1,12 +1,5 @@
 import { stubWindowTimers } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     dismissToast,
     runToastAction,
@@ -31,7 +24,7 @@ describe("toast stack", () => {
         vi.unstubAllGlobals();
     });
 
-    const messages = () => toast.items.map(item => item.message);
+    const messages = () => toast.items.map((item) => item.message);
 
     it("shows a plain message and auto-dismisses after 2500ms", () => {
         showToast("已複製");
@@ -276,17 +269,27 @@ describe("shareOrCopyToClipboard", () => {
         const share = vi.fn(() => Promise.resolve());
         vi.stubGlobal("navigator", { share });
 
-        await shareOrCopyToClipboard({ url: "https://example.com" }, "https://example.com", "copy msg");
+        await shareOrCopyToClipboard(
+            { url: "https://example.com" },
+            "https://example.com",
+            "copy msg",
+        );
 
         expect(share).toHaveBeenCalledWith({ url: "https://example.com" });
         expect(toast.items).toHaveLength(0);
     });
 
     it("stays silent (no toast, no copy) when the user declines the share sheet", async () => {
-        const share = vi.fn(() => Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+        const share = vi.fn(() =>
+            Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+        );
         vi.stubGlobal("navigator", { share });
 
-        await shareOrCopyToClipboard({ url: "https://example.com" }, "https://example.com", "copy msg");
+        await shareOrCopyToClipboard(
+            { url: "https://example.com" },
+            "https://example.com",
+            "copy msg",
+        );
 
         expect(toast.items).toHaveLength(0);
     });
@@ -296,13 +299,17 @@ describe("shareOrCopyToClipboard", () => {
         const writeText = vi.fn(() => Promise.resolve());
         vi.stubGlobal("navigator", { share, clipboard: { writeText } });
 
-        await shareOrCopyToClipboard({ url: "https://example.com" }, "https://example.com", "已複製連結");
+        await shareOrCopyToClipboard(
+            { url: "https://example.com" },
+            "https://example.com",
+            "已複製連結",
+        );
         // `copyToClipboard` reports success via a `.then()` on this same promise,
         // registered before this await — awaiting it lets that microtask run first.
         await writeText.mock.results[0]?.value;
 
         expect(writeText).toHaveBeenCalledWith("https://example.com");
-        expect(toast.items.map(item => item.message)).toEqual(["已複製連結"]);
+        expect(toast.items.map((item) => item.message)).toEqual(["已複製連結"]);
     });
 
     it("copies directly when the browser has no share API at all", async () => {
@@ -313,6 +320,6 @@ describe("shareOrCopyToClipboard", () => {
         await writeText.mock.results[0]?.value;
 
         expect(writeText).toHaveBeenCalledWith("今日行程");
-        expect(toast.items.map(item => item.message)).toEqual(["已複製今日行程"]);
+        expect(toast.items.map((item) => item.message)).toEqual(["已複製今日行程"]);
     });
 });

@@ -1,13 +1,7 @@
 // The refcount and sentinel are module-level and deliberately never reset, so
 // each test rebuilds the module graph via `vi.resetModules()` + a fresh import —
 // same pattern as pwa-install.svelte.test.ts.
-import {
-    afterEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createSentinel() {
     const sentinel = {
@@ -43,10 +37,10 @@ function createDocumentStub() {
 // microtasks (await + finally), and counting them here would couple the test to
 // the implementation's exact await depth.
 function settle(): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, 0));
+    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function setup(options: { supported?: boolean; } = {}) {
+async function setup(options: { supported?: boolean } = {}) {
     const doc = createDocumentStub();
     vi.stubGlobal("document", doc);
     const sentinels: ReturnType<typeof createSentinel>[] = [];
@@ -165,7 +159,9 @@ describe("acquireScreenWakeLock", () => {
         const { request, acquireScreenWakeLock } = await setup();
         const sentinel = createSentinel();
         let grant!: () => void;
-        request.mockImplementationOnce(() => new Promise(resolve => (grant = () => resolve(sentinel))));
+        request.mockImplementationOnce(
+            () => new Promise((resolve) => (grant = () => resolve(sentinel))),
+        );
 
         const release = acquireScreenWakeLock();
         release();

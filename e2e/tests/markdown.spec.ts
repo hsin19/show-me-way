@@ -1,9 +1,4 @@
-import {
-    expect,
-    FIXTURE_YAML,
-    seedItinerary,
-    test,
-} from "./fixtures";
+import { expect, FIXTURE_YAML, seedItinerary, test } from "./fixtures";
 
 // The one Markdown case that needs a real browser: a link inside a checklist row
 // must not tick the row, and that is the HTML spec's label activation (see
@@ -23,7 +18,11 @@ test("待辦項目的連結可點，且點下去不會把項目勾掉", async ({
     // 導覽上。必須註冊在 context 上（不是 page 上）—— popup 是另一個 page，只繼承
     // context 的 route；後註冊的優先，所以這裡的 200 蓋過 fixture 的 abort，
     // popup 才一定會成形，失敗時才會是斷言失敗而不是逾時。
-    await page.context().route("**/todo-form", route => route.fulfill({ status: 200, contentType: "text/html", body: "<p>form</p>" }));
+    await page
+        .context()
+        .route("**/todo-form", (route) =>
+            route.fulfill({ status: 200, contentType: "text/html", body: "<p>form</p>" }),
+        );
     await seedItinerary(page, MD_YAML);
     await page.goto("/");
     await page.locator("nav").getByRole("button", { name: "工具", exact: true }).click();

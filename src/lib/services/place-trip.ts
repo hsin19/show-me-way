@@ -5,12 +5,7 @@
 // The one decision every such arrival goes through: the caller supplies the words for the
 // questions and whatever follows the landing, never where it lands.
 
-import {
-    genTripId,
-    serializeToYaml,
-    type TripData,
-    validateYaml,
-} from "$lib/domain/trip";
+import { genTripId, serializeToYaml, type TripData, validateYaml } from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import {
     findLocalTripByTripId,
@@ -18,36 +13,33 @@ import {
     switchToProfile,
 } from "$lib/infra/storage/profiles";
 import { USER_YAML_KEY } from "$lib/infra/storage/yaml-storage";
-import {
-    addTrip,
-    writeActiveTrip,
-} from "./save-trip";
+import { addTrip, writeActiveTrip } from "./save-trip";
 
 /** What `placeTrip` needs the user to decide; the caller puts it into words for its own source. */
 export type PlaceQuestion =
     /** This device holds another version of the same trip, `name` — the active one or a parked one. Replace it? */
-    | { kind: "replace"; name: string; active: boolean; }
+    | { kind: "replace"; name: string; active: boolean }
     /** Asked once the replacement was turned down: keep both, the arrival as a copy? */
-    | { kind: "copy"; }
+    | { kind: "copy" }
     /** A trip this device does not hold, while another one is active. Add it as a trip of its own? */
-    | { kind: "add"; };
+    | { kind: "add" };
 
 export type Placement =
     /** Replaced this device's copy of that same trip, keeping its slot, id and Drive binding. */
-    | { kind: "replaced"; profileId: string; yaml: string; }
+    | { kind: "replaced"; profileId: string; yaml: string }
     /** Exactly the version this device already holds; switched to it, wrote nothing. */
-    | { kind: "unchanged"; profileId: string; }
+    | { kind: "unchanged"; profileId: string }
     /**
      * Landed as a trip of its own: in a new slot with the previously active one parked, or
      * in the active slot itself when that held no trip, keeping its `profileId`. `copy` when it had
      * to be re-identified to sit beside the trip it came from, which makes it no longer that
      * trip: nothing that follows the original — its cloud file, its link — may follow this.
      */
-    | { kind: "added"; profileId: string; yaml: string; copy: boolean; }
+    | { kind: "added"; profileId: string; yaml: string; copy: boolean }
     /** The user turned down every offer; nothing was written. */
-    | { kind: "declined"; }
+    | { kind: "declined" }
     /** Did not validate; nothing was written. */
-    | { kind: "invalid"; error: string; };
+    | { kind: "invalid"; error: string };
 
 /**
  * Land `yaml`, asking before anything is replaced or added. Writes storage, so the caller
@@ -69,7 +61,10 @@ export function placeTrip(
     try {
         incoming = validateYaml(yaml);
     } catch (err) {
-        return { kind: "invalid", error: err instanceof Error ? err.message : "YAML 格式錯誤，請檢查縮排！" };
+        return {
+            kind: "invalid",
+            error: err instanceof Error ? err.message : "YAML 格式錯誤，請檢查縮排！",
+        };
     }
     let copy = false;
     // Same id means the same trip, not a similar one, so replacing this device's copy is a
@@ -109,5 +104,9 @@ export function placeTrip(
     if (existing === null && occupied && !ask({ kind: "add" })) return { kind: "declined" };
     // An empty slot — a fresh install, or one reset to the template — holds no trip and wears
     // no ties, so the arrival takes it instead of a new slot beside it.
-    return { kind: "added", ...(occupied ? addTrip(incoming) : writeActiveTrip(incoming, { backup: false })), copy };
+    return {
+        kind: "added",
+        ...(occupied ? addTrip(incoming) : writeActiveTrip(incoming, { backup: false })),
+        copy,
+    };
 }

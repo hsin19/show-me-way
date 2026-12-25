@@ -66,7 +66,9 @@ function apply(next: ResolvedTheme): void {
     // Every matching meta is updated, not just the first: index.html has one and
     // vite-plugin-pwa injects another from `manifest.theme_color`. Tree order
     // decides which wins, but a second one left on a stale value is a trap.
-    const chrome = getComputedStyle(document.documentElement).getPropertyValue("--color-bg-main").trim();
+    const chrome = getComputedStyle(document.documentElement)
+        .getPropertyValue("--color-bg-main")
+        .trim();
     if (!chrome) return;
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
         meta.setAttribute("content", chrome);
@@ -92,7 +94,7 @@ export function setThemePref(next: ThemePref): void {
 export function initTheme(): void {
     pref = readThemePref();
     apply(resolveTheme(pref));
-    window.matchMedia(DARK_QUERY).addEventListener("change", event => {
+    window.matchMedia(DARK_QUERY).addEventListener("change", (event) => {
         if (pref === "system") apply(event.matches ? "dark" : "light");
     });
 }

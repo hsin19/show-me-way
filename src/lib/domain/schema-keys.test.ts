@@ -1,18 +1,11 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    findUnexpectedKeys,
-    type SchemaNode,
-} from "./schema-keys";
-import { parseYaml } from "./trip";
+import { describe, expect, it } from "vite-plus/test";
 // The src tsconfig has no node types, so a Vite `?raw` import stands in for readFileSync.
 // eslint-disable-next-line no-restricted-imports -- public/ fixture sits outside src/lib
 import templateYaml from "../../../public/itinerary.yaml?raw";
 // eslint-disable-next-line no-restricted-imports -- the generated schema sits outside src/lib
 import generatedSchema from "../../../schema/showmeway-schema.json";
+import { findUnexpectedKeys, type SchemaNode } from "./schema-keys";
+import { parseYaml } from "./trip";
 
 const SCHEMA: SchemaNode = {
     properties: {
@@ -25,8 +18,14 @@ const SCHEMA: SchemaNode = {
 
 describe("findUnexpectedKeys", () => {
     it("回報 schema 不認得的欄位，路徑含陣列索引", () => {
-        const doc = { trip: { name: "t", nmae: "typo" }, days: [{ date: "2026-01-01", timeline: [{ title: "a" }, { title: "b", mapLnk: "x" }] }] };
-        expect(findUnexpectedKeys(doc, SCHEMA)).toEqual(["trip.nmae", "days[0].timeline[1].mapLnk"]);
+        const doc = {
+            trip: { name: "t", nmae: "typo" },
+            days: [{ date: "2026-01-01", timeline: [{ title: "a" }, { title: "b", mapLnk: "x" }] }],
+        };
+        expect(findUnexpectedKeys(doc, SCHEMA)).toEqual([
+            "trip.nmae",
+            "days[0].timeline[1].mapLnk",
+        ]);
     });
 
     it("認得的欄位、空值與非物件的值都不回報", () => {
@@ -39,8 +38,12 @@ describe("findUnexpectedKeys", () => {
     // 不會變成什麼都認不得、或什麼都放行。
     it("範本行程沒有多餘欄位；手誤的欄位名稱會被抓到", () => {
         expect(findUnexpectedKeys(parseYaml(templateYaml), generatedSchema)).toEqual([]);
-        expect(findUnexpectedKeys(parseYaml(templateYaml.replace("mapLink:", "mapLnk:")), generatedSchema))
-            .toEqual(["trip.hotels[0].mapLnk"]);
+        expect(
+            findUnexpectedKeys(
+                parseYaml(templateYaml.replace("mapLink:", "mapLnk:")),
+                generatedSchema,
+            ),
+        ).toEqual(["trip.hotels[0].mapLnk"]);
     });
 });
 
@@ -60,14 +63,19 @@ describe("schema 與範本", () => {
                 return [[at, child], ...fields(child, at)];
             }),
             ...fields(node.items, `${path}[]`),
-            ...[...node.anyOf ?? [], ...node.oneOf ?? []].flatMap(branch => fields(branch, path)),
+            ...[...(node.anyOf ?? []), ...(node.oneOf ?? [])].flatMap((branch) =>
+                fields(branch, path),
+            ),
         ];
     }
     const schemaFields = fields(generatedSchema as Node);
 
     // Authors (people and agents) and the editor read these instead of a field table.
     it("每個欄位都有寫給作者看的 description", () => {
-        expect(schemaFields.filter(([, node]) => !node.description?.trim()).map(([path]) => path), "在 trip-schema.ts 用 v.description 說明").toEqual([]);
+        expect(
+            schemaFields.filter(([, node]) => !node.description?.trim()).map(([path]) => path),
+            "在 trip-schema.ts 用 v.description 說明",
+        ).toEqual([]);
     });
 
     // What the template does not show, nobody copying it learns about.
@@ -78,7 +86,7 @@ describe("schema 與範本", () => {
         ]);
         const used = new Set<string>();
         const walk = (value: unknown, path: string): void => {
-            if (Array.isArray(value)) value.forEach(item => walk(item, `${path}[]`));
+            if (Array.isArray(value)) value.forEach((item) => walk(item, `${path}[]`));
             else if (value && typeof value === "object") {
                 for (const [key, child] of Object.entries(value)) {
                     const at = path ? `${path}.${key}` : key;
@@ -89,9 +97,22 @@ describe("schema 與範本", () => {
         };
         walk(parseYaml(templateYaml), "");
         // A hotel carries exactly an event's fields, so the timeline shows those for both.
-        const missing = schemaFields.map(([path]) => path)
-            .filter(path => !used.has(path) && !used.has(path.replace(/^trip\.hotels\[\]/, "days[].timeline[]")))
-            .filter(path => ![...NOT_IN_TEMPLATE].some(skip => path === skip || path.startsWith(`${skip}[]`) || path.startsWith(`${skip}.`)));
+        const missing = schemaFields
+            .map(([path]) => path)
+            .filter(
+                (path) =>
+                    !used.has(path) &&
+                    !used.has(path.replace(/^trip\.hotels\[\]/, "days[].timeline[]")),
+            )
+            .filter(
+                (path) =>
+                    ![...NOT_IN_TEMPLATE].some(
+                        (skip) =>
+                            path === skip ||
+                            path.startsWith(`${skip}[]`) ||
+                            path.startsWith(`${skip}.`),
+                    ),
+            );
         expect(missing, "在 public/itinerary.yaml 加一個用到它的例子").toEqual([]);
     });
 });

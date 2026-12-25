@@ -1,12 +1,5 @@
 import { createLocalStorageStub } from "$lib/testing/stubs";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     type DailyWeatherByDate,
     FORECAST_TTL,
@@ -106,7 +99,14 @@ function stubFetchWith(tempMax: number) {
                 ok: true,
                 json: () =>
                     Promise.resolve({
-                        results: [{ latitude: 35.68, longitude: 139.69, name: "東京", country_code: "JP" }],
+                        results: [
+                            {
+                                latitude: 35.68,
+                                longitude: 139.69,
+                                name: "東京",
+                                country_code: "JP",
+                            },
+                        ],
                     }),
             });
         }
@@ -133,7 +133,7 @@ function stubFetchWithNoResults() {
         Promise.resolve({
             ok: true,
             json: () => Promise.resolve({ results: [] }),
-        })
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
     return fetchMock;
@@ -165,7 +165,10 @@ describe("loadDailyWeather", () => {
     });
 
     it("serves a fresh cache without fetching", async () => {
-        storage.setItem(FORECAST_KEY, JSON.stringify({ timestamp: NOW - 1000, byDate: forecastOf(31) }));
+        storage.setItem(
+            FORECAST_KEY,
+            JSON.stringify({ timestamp: NOW - 1000, byDate: forecastOf(31) }),
+        );
         const fetchMock = stubFetchWith(99);
         const onUpdate = vi.fn();
 
@@ -189,7 +192,10 @@ describe("loadDailyWeather", () => {
         expect(fetchMock).toHaveBeenCalledTimes(2); // geocode + forecast
         expect(onUpdate).toHaveBeenCalledTimes(1);
         expect(onUpdate).toHaveBeenCalledWith(forecastOf(32), NOW);
-        expect(JSON.parse(storage.getItem(FORECAST_KEY)!)).toEqual({ timestamp: NOW, byDate: forecastOf(32) });
+        expect(JSON.parse(storage.getItem(FORECAST_KEY)!)).toEqual({
+            timestamp: NOW,
+            byDate: forecastOf(32),
+        });
     });
 
     it("treats an array byDate as a miss and refetches", async () => {
@@ -206,7 +212,10 @@ describe("loadDailyWeather", () => {
     });
 
     it("treats a future timestamp as stale and refreshes", async () => {
-        storage.setItem(FORECAST_KEY, JSON.stringify({ timestamp: NOW + FORECAST_TTL, byDate: forecastOf(31) }));
+        storage.setItem(
+            FORECAST_KEY,
+            JSON.stringify({ timestamp: NOW + FORECAST_TTL, byDate: forecastOf(31) }),
+        );
         stubFetchWith(32);
         const onUpdate = vi.fn();
 
@@ -219,7 +228,10 @@ describe("loadDailyWeather", () => {
     });
 
     it("clears a malformed geocode cache and re-resolves the city", async () => {
-        storage.setItem(FORECAST_KEY, JSON.stringify({ timestamp: NOW - FORECAST_TTL, byDate: forecastOf(31) }));
+        storage.setItem(
+            FORECAST_KEY,
+            JSON.stringify({ timestamp: NOW - FORECAST_TTL, byDate: forecastOf(31) }),
+        );
         storage.setItem(GEOCODE_KEY, JSON.stringify({}));
         const fetchMock = stubFetchWith(32);
         const onUpdate = vi.fn();
@@ -307,7 +319,16 @@ describe("loadDailyWeather", () => {
     });
 
     it("re-resolves a geocode entry past its 30-day TTL", async () => {
-        storage.setItem(GEOCODE_KEY, JSON.stringify({ lat: 1, lon: 2, name: "舊", country_code: "??", cachedAt: NOW - GEOCODE_TTL }));
+        storage.setItem(
+            GEOCODE_KEY,
+            JSON.stringify({
+                lat: 1,
+                lon: 2,
+                name: "舊",
+                country_code: "??",
+                cachedAt: NOW - GEOCODE_TTL,
+            }),
+        );
         const fetchMock = stubFetchWith(32);
 
         loadDailyWeather("Tokyo", vi.fn());
@@ -353,7 +374,7 @@ describe("loadDailyWeather", () => {
                             precipitation_probability_max: [null],
                         },
                     }),
-            })
+            }),
         );
         vi.stubGlobal("fetch", fetchMock);
         const onUpdate = vi.fn();
@@ -375,7 +396,7 @@ describe("loadDailyWeather", () => {
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve({}),
-            })
+            }),
         );
         vi.stubGlobal("fetch", fetchMock);
         const onUpdate = vi.fn();
@@ -391,7 +412,9 @@ describe("loadDailyWeather", () => {
 
     it("fires no callback and caches nothing when the forecast request returns 500", async () => {
         storage.setItem(GEOCODE_KEY, JSON.stringify(geocodeEntryOf(NOW - 1000)));
-        const fetchMock = vi.fn(() => Promise.resolve({ ok: false, status: 500, statusText: "Internal Server Error" }));
+        const fetchMock = vi.fn(() =>
+            Promise.resolve({ ok: false, status: 500, statusText: "Internal Server Error" }),
+        );
         vi.stubGlobal("fetch", fetchMock);
         const onUpdate = vi.fn();
 

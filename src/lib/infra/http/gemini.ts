@@ -1,18 +1,7 @@
-import {
-    EDIT_OPS,
-    type ItineraryEdit,
-} from "$lib/domain/itinerary-edits";
-import {
-    serializeToYaml,
-    type TripData,
-} from "$lib/domain/trip";
+import { EDIT_OPS, type ItineraryEdit } from "$lib/domain/itinerary-edits";
+import { serializeToYaml, type TripData } from "$lib/domain/trip";
 import { MARKDOWN_PATHS } from "$lib/domain/trip-schema";
-import {
-    DAY_ROLLOVER_HOUR,
-    splitDayDate,
-    toLocalIsoDate,
-    tripDayOf,
-} from "$lib/domain/utils";
+import { DAY_ROLLOVER_HOUR, splitDayDate, toLocalIsoDate, tripDayOf } from "$lib/domain/utils";
 import { appStorage } from "$lib/infra/storage/app-storage";
 
 export const GEMINI_API_KEY_STORAGE = "gemini_api_key";
@@ -95,7 +84,12 @@ export function buildItineraryContext(tripData: TripData): string {
 }
 
 // An event and a hotel are one shape, and so are the two checklists.
-const SHARED_SHAPES: Record<string, string> = { timeline: "事件與住宿的", hotels: "事件與住宿的", todo: "todo 與 packing 的", packing: "todo 與 packing 的" };
+const SHARED_SHAPES: Record<string, string> = {
+    timeline: "事件與住宿的",
+    hotels: "事件與住宿的",
+    todo: "todo 與 packing 的",
+    packing: "todo 與 packing 的",
+};
 
 /** `MARKDOWN_PATHS` as rule 8 says it: 「事件與住宿的 desc、bullets，alternatives 的 note，…」. */
 function markdownFieldList(): string {
@@ -168,7 +162,8 @@ const EDIT_ITINERARY_TOOL_NAME = "edit_itinerary";
 const EDIT_ITINERARY_TOOL = {
     type: "function",
     name: EDIT_ITINERARY_TOOL_NAME,
-    description: "當使用者要求新增、修改、刪除或搬移行程內容（景點、時間、飯店、待辦、打包等）時呼叫，edits 依序列出要做的修改，App 會依序套用並請使用者確認。單純回答問題時不要呼叫。",
+    description:
+        "當使用者要求新增、修改、刪除或搬移行程內容（景點、時間、飯店、待辦、打包等）時呼叫，edits 依序列出要做的修改，App 會依序套用並請使用者確認。單純回答問題時不要呼叫。",
     parameters: {
         type: "object",
         properties: {
@@ -180,15 +175,38 @@ const EDIT_ITINERARY_TOOL = {
                         op: {
                             type: "string",
                             enum: EDIT_OPS,
-                            description: "update_event / add_event / remove_event / move_event：事件；update_day / add_day / remove_day：一整天；update_hotel / add_hotel / remove_hotel：住宿；update_trip：行程名稱、城市等；add_item / update_item / remove_item：待辦或打包清單。",
+                            description:
+                                "update_event / add_event / remove_event / move_event：事件；update_day / add_day / remove_day：一整天；update_hotel / add_hotel / remove_hotel：住宿；update_trip：行程名稱、城市等；add_item / update_item / remove_item：待辦或打包清單。",
                         },
-                        date: { type: "string", description: "事件目前所在那天、或要改的那天的日期（YYYY-MM-DD）；住宿同名時填入住日。" },
-                        title: { type: "string", description: "事件或住宿目前的完整標題，一字不差。" },
-                        list: { type: "string", enum: ["todo", "packing"], description: "清單項目所在的清單。" },
+                        date: {
+                            type: "string",
+                            description:
+                                "事件目前所在那天、或要改的那天的日期（YYYY-MM-DD）；住宿同名時填入住日。",
+                        },
+                        title: {
+                            type: "string",
+                            description: "事件或住宿目前的完整標題，一字不差。",
+                        },
+                        list: {
+                            type: "string",
+                            enum: ["todo", "packing"],
+                            description: "清單項目所在的清單。",
+                        },
                         text: { type: "string", description: "清單項目目前的完整文字，一字不差。" },
-                        to_date: { type: "string", description: "move_event：要搬到哪天（YYYY-MM-DD）。" },
-                        after: { type: "string", description: "add_event / move_event：排在哪個事件之後（它目前的完整標題）；不給就依時間排。" },
-                        yaml: { type: "string", description: "YAML 格式：add_ 開頭的修改寫完整的新項目；update_ 開頭的修改只寫要改的欄位（null 代表刪除）。" },
+                        to_date: {
+                            type: "string",
+                            description: "move_event：要搬到哪天（YYYY-MM-DD）。",
+                        },
+                        after: {
+                            type: "string",
+                            description:
+                                "add_event / move_event：排在哪個事件之後（它目前的完整標題）；不給就依時間排。",
+                        },
+                        yaml: {
+                            type: "string",
+                            description:
+                                "YAML 格式：add_ 開頭的修改寫完整的新項目；update_ 開頭的修改只寫要改的欄位（null 代表刪除）。",
+                        },
                     },
                     required: ["op"],
                 },
@@ -209,7 +227,7 @@ interface InteractionStep {
     type?: string;
     name?: string;
     arguments?: unknown;
-    content?: { type?: string; text?: string; }[];
+    content?: { type?: string; text?: string }[];
 }
 
 // An Interactions response is a list of execution steps — thoughts, tool calls,
@@ -217,19 +235,19 @@ interface InteractionStep {
 function extractTurn(payload: unknown): ChatTurn {
     const empty: ChatTurn = { text: "", edits: null };
     if (typeof payload !== "object" || payload === null) return empty;
-    const steps = (payload as { steps?: unknown; }).steps;
+    const steps = (payload as { steps?: unknown }).steps;
     if (!Array.isArray(steps)) return empty;
-    const typed = steps.map(s => s as InteractionStep);
+    const typed = steps.map((s) => s as InteractionStep);
     const text = typed
-        .filter(s => s.type === "model_output")
-        .flatMap(s => (Array.isArray(s.content) ? s.content : []))
-        .map(c => (c.type === "text" && typeof c.text === "string" ? c.text : ""))
+        .filter((s) => s.type === "model_output")
+        .flatMap((s) => (Array.isArray(s.content) ? s.content : []))
+        .map((c) => (c.type === "text" && typeof c.text === "string" ? c.text : ""))
         .join("")
         .trim();
     // A model may split one request over several calls; they apply in the order sent.
     const edits = typed
-        .filter(s => s.type === "function_call" && s.name === EDIT_ITINERARY_TOOL_NAME)
-        .flatMap(s => parseEditArgs(s.arguments));
+        .filter((s) => s.type === "function_call" && s.name === EDIT_ITINERARY_TOOL_NAME)
+        .flatMap((s) => parseEditArgs(s.arguments));
     return { text, edits: edits.length > 0 ? edits : null };
 }
 
@@ -248,11 +266,16 @@ function parseEditArgs(args: unknown): ItineraryEdit[] {
             return [];
         }
     }
-    const edits = (obj as { edits?: unknown; } | null)?.edits;
+    const edits = (obj as { edits?: unknown } | null)?.edits;
     if (!Array.isArray(edits)) return [];
     return edits
-        .filter((edit): edit is Record<string, unknown> => !!edit && typeof edit === "object" && typeof (edit as { op?: unknown; }).op === "string")
-        .map(edit => ({
+        .filter(
+            (edit): edit is Record<string, unknown> =>
+                !!edit &&
+                typeof edit === "object" &&
+                typeof (edit as { op?: unknown }).op === "string",
+        )
+        .map((edit) => ({
             op: edit.op as string,
             date: optionalString(edit.date),
             title: optionalString(edit.title),
@@ -270,8 +293,13 @@ async function handleErrorResponse(res: Response): Promise<never> {
     try {
         const body: unknown = await res.json();
         if (body && typeof body === "object" && "error" in body) {
-            const err = (body as { error?: unknown; }).error;
-            if (err && typeof err === "object" && "message" in err && typeof err.message === "string") {
+            const err = (body as { error?: unknown }).error;
+            if (
+                err &&
+                typeof err === "object" &&
+                "message" in err &&
+                typeof err.message === "string"
+            ) {
                 detailMsg = err.message.trim();
             }
         }
@@ -279,13 +307,14 @@ async function handleErrorResponse(res: Response): Promise<never> {
         // Ignored
     }
 
-    const userMsg = (status === 400 || status === 401 || status === 403)
-        ? "API 金鑰無效或權限不足，請確認金鑰是否正確。"
-        : (status === 429)
-        ? "已達 Gemini 使用上限，請稍後再試。"
-        : (status === 503)
-        ? "這個模型現在太忙（Google 那邊暫時滿載，跟你的額度無關），請稍後再試，或換一個模型。"
-        : `Gemini 服務發生錯誤（${status}），請稍後再試。`;
+    const userMsg =
+        status === 400 || status === 401 || status === 403
+            ? "API 金鑰無效或權限不足，請確認金鑰是否正確。"
+            : status === 429
+              ? "已達 Gemini 使用上限，請稍後再試。"
+              : status === 503
+                ? "這個模型現在太忙（Google 那邊暫時滿載，跟你的額度無關），請稍後再試，或換一個模型。"
+                : `Gemini 服務發生錯誤（${status}），請稍後再試。`;
 
     const combined = detailMsg ? `${userMsg}\n詳細資訊：${detailMsg}` : userMsg;
     throw new Error(combined);
@@ -307,22 +336,26 @@ interface RawModel {
 // Gemini and Gemma release names. The snapshot rule is anchored because a
 // pinned build is always a trailing `-001`, while an unanchored `-\d{3}` would
 // also swallow parameter counts like `gemma-3-270m-it`.
-const UNWANTED_MODEL_REGEX = /(?:preview|latest|exp|tts|image|banana|computer-use|lyria|robotics|transcribe|-\d{3}$)/i;
+const UNWANTED_MODEL_REGEX =
+    /(?:preview|latest|exp|tts|image|banana|computer-use|lyria|robotics|transcribe|-\d{3}$)/i;
 
 function parseModels(payload: unknown): GeminiModel[] {
     if (typeof payload !== "object" || payload === null) return [];
-    const models = (payload as { models?: unknown; }).models;
+    const models = (payload as { models?: unknown }).models;
     if (!Array.isArray(models)) return [];
     return models
-        .map(m => m as RawModel)
-        .filter((m): m is RawModel & { name: string; } => {
+        .map((m) => m as RawModel)
+        .filter((m): m is RawModel & { name: string } => {
             if (typeof m.name !== "string") return false;
-            if (!Array.isArray(m.supportedGenerationMethods) || !m.supportedGenerationMethods.includes("generateContent")) {
+            if (
+                !Array.isArray(m.supportedGenerationMethods) ||
+                !m.supportedGenerationMethods.includes("generateContent")
+            ) {
                 return false;
             }
             return !UNWANTED_MODEL_REGEX.test(m.name);
         })
-        .map(m => ({
+        .map((m) => ({
             id: m.name.replace(/^models\//, ""),
             displayName: m.displayName?.trim() || m.name.replace(/^models\//, ""),
         }));
@@ -361,7 +394,7 @@ export function listGeminiModels(apiKey: string): Promise<GeminiModel[]> {
             }
             const payload: unknown = await res.json();
             collected.push(...parseModels(payload));
-            pageToken = (payload as { nextPageToken?: string; }).nextPageToken;
+            pageToken = (payload as { nextPageToken?: string }).nextPageToken;
         } while (pageToken);
 
         return [...collected].sort((a, b) => b.id.localeCompare(a.id));
@@ -393,7 +426,7 @@ const DEFAULT_MODEL_PREFERENCE = [/^gemini-.+-flash$/, /^gemini-.+-flash/, /^gem
  */
 export function pickDefaultModel(models: GeminiModel[]): string | null {
     for (const pattern of DEFAULT_MODEL_PREFERENCE) {
-        const found = models.find(m => pattern.test(m.id));
+        const found = models.find((m) => pattern.test(m.id));
         if (found) return found.id;
     }
     return models[0]?.id ?? null;
@@ -407,10 +440,14 @@ const BUSY_RETRY_DELAYS_MS = [2000, 5000];
 function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(resolve, ms);
-        signal?.addEventListener("abort", () => {
-            clearTimeout(timer);
-            reject(signal.reason as Error);
-        }, { once: true });
+        signal?.addEventListener(
+            "abort",
+            () => {
+                clearTimeout(timer);
+                reject(signal.reason as Error);
+            },
+            { once: true },
+        );
     });
 }
 
@@ -419,7 +456,7 @@ function isBusy(status: number): boolean {
 }
 
 function toInputSteps(history: ChatMessage[], userText: string) {
-    const steps = history.map(m => ({
+    const steps = history.map((m) => ({
         type: m.role === "user" ? "user_input" : "model_output",
         content: [{ type: "text", text: m.content }],
     }));
@@ -455,7 +492,10 @@ export async function sendChatMessage(
     // The real clock, plus which day "today" means in the small hours, when the trip still
     // counts the night as the day before and the user does too.
     const tripDay = tripDayOf(now);
-    const dayNote = tripDay === nowIso ? "" : `（凌晨 ${DAY_ROLLOVER_HOUR} 點前還算前一天：使用者說的「今天」是 ${tripDay} 的行程）`;
+    const dayNote =
+        tripDay === nowIso
+            ? ""
+            : `（凌晨 ${DAY_ROLLOVER_HOUR} 點前還算前一天：使用者說的「今天」是 ${tripDay} 的行程）`;
     const nowStr = `${nowIso} (星期${weekday}) ${hours}:${minutes}${dayNote}`;
 
     const body = JSON.stringify({
@@ -469,7 +509,7 @@ export async function sendChatMessage(
     });
 
     let res: Response;
-    for (let attempt = 0;; attempt++) {
+    for (let attempt = 0; ; attempt++) {
         try {
             res = await fetch(`${GEMINI_API_BASE}/interactions`, {
                 method: "POST",

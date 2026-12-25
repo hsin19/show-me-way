@@ -1,13 +1,19 @@
-import {
-    defineConfig,
-    globalIgnores,
-} from "eslint/config";
+import { defineConfig, globalIgnores } from "eslint/config";
 import { shared } from "./eslint.shared.js";
 import svelteConfig from "./svelte.config.js";
 
-const LUCIDE_BARREL = { name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." };
-const TRIP_BYTES = "Trip bytes reach a slot through writeActiveTrip / addTrip ($lib/services/save-trip): they store the canonical YAML that every sync and share hash is taken of.";
-const NO_PARENT_PATHS = { group: ["../*"], message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'." };
+const LUCIDE_BARREL = {
+    name: "@lucide/svelte",
+    message:
+        "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler.",
+};
+const TRIP_BYTES =
+    "Trip bytes reach a slot through writeActiveTrip / addTrip ($lib/services/save-trip): they store the canonical YAML that every sync and share hash is taken of.";
+const NO_PARENT_PATHS = {
+    group: ["../*"],
+    message:
+        "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'.",
+};
 
 export default defineConfig(
     globalIgnores(["dist/", "dev-dist/", "node_modules/", ".svelte-check/"]),
@@ -15,7 +21,10 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
         // ESLint must serialize its config, and svelte.config.js decides `runes` with a
         // function; everything ESLint parses is the app's own code, so it is plainly true.
-        svelteConfig: { ...svelteConfig, compilerOptions: { ...svelteConfig.compilerOptions, runes: true } },
+        svelteConfig: {
+            ...svelteConfig,
+            compilerOptions: { ...svelteConfig.compilerOptions, runes: true },
+        },
     }),
     {
         // Test code by location rather than by name, so `shared` does not know it as such.
@@ -31,7 +40,8 @@ export default defineConfig(
                     patterns: [
                         {
                             group: ["../*"],
-                            message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'.",
+                            message:
+                                "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'.",
                         },
                     ],
                 },
@@ -59,7 +69,8 @@ export default defineConfig(
                                 "svelte",
                                 "svelte/*",
                             ],
-                            message: "domain/ is a pure calculation layer: no svelte runtime and no outer modules ($lib/infra, $lib/services, $lib/stores, $lib/ui).",
+                            message:
+                                "domain/ is a pure calculation layer: no svelte runtime and no outer modules ($lib/infra, $lib/services, $lib/stores, $lib/ui).",
                         },
                     ],
                 },
@@ -75,8 +86,17 @@ export default defineConfig(
                 {
                     patterns: [
                         {
-                            group: ["../*", "$lib/stores", "$lib/stores/*", "$lib/ui", "$lib/ui/*", "svelte", "svelte/*"],
-                            message: "services/ is plain TypeScript below the stores: no svelte runtime, and no $lib/stores or $lib/ui (toasts included; whatever asks the user is passed in).",
+                            group: [
+                                "../*",
+                                "$lib/stores",
+                                "$lib/stores/*",
+                                "$lib/ui",
+                                "$lib/ui/*",
+                                "svelte",
+                                "svelte/*",
+                            ],
+                            message:
+                                "services/ is plain TypeScript below the stores: no svelte runtime, and no $lib/stores or $lib/ui (toasts included; whatever asks the user is passed in).",
                         },
                     ],
                 },
@@ -85,12 +105,29 @@ export default defineConfig(
     },
     {
         files: ["src/**/*.{ts,svelte}"],
-        ignores: ["src/lib/infra/storage/app-storage.ts", "src/**/*.test.ts", "src/lib/testing/**", "src/app-tests/**"],
+        ignores: [
+            "src/lib/infra/storage/app-storage.ts",
+            "src/**/*.test.ts",
+            "src/lib/testing/**",
+            "src/app-tests/**",
+        ],
         rules: {
-            "no-restricted-globals": ["error", { name: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." }],
+            "no-restricted-globals": [
+                "error",
+                {
+                    name: "localStorage",
+                    message:
+                        "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace.",
+                },
+            ],
             "no-restricted-properties": [
                 "error",
-                ...["window", "globalThis", "self"].map(object => ({ object, property: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." })),
+                ...["window", "globalThis", "self"].map((object) => ({
+                    object,
+                    property: "localStorage",
+                    message:
+                        "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace.",
+                })),
             ],
         },
     },
@@ -101,15 +138,33 @@ export default defineConfig(
         rules: {
             "no-restricted-globals": [
                 "error",
-                { name: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." },
-                ...["fetch", "XMLHttpRequest", "WebSocket"].map(name => ({ name, message: "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns." })),
+                {
+                    name: "localStorage",
+                    message:
+                        "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace.",
+                },
+                ...["fetch", "XMLHttpRequest", "WebSocket"].map((name) => ({
+                    name,
+                    message:
+                        "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns.",
+                })),
             ],
             // Re-lists localStorage for the same reason; `globalThis.fetch` must not slip past the globals rule.
             "no-restricted-properties": [
                 "error",
-                ...["window", "globalThis", "self"].flatMap(object => [
-                    { object, property: "localStorage", message: "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace." },
-                    ...["fetch", "XMLHttpRequest", "WebSocket"].map(property => ({ object, property, message: "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns." })),
+                ...["window", "globalThis", "self"].flatMap((object) => [
+                    {
+                        object,
+                        property: "localStorage",
+                        message:
+                            "Go through appStorage ($lib/infra/storage/app-storage), which owns the key namespace.",
+                    },
+                    ...["fetch", "XMLHttpRequest", "WebSocket"].map((property) => ({
+                        object,
+                        property,
+                        message:
+                            "Network access belongs in $lib/infra/http; domain/ and services/ take what it returns.",
+                    })),
                 ]),
             ],
         },
@@ -118,7 +173,19 @@ export default defineConfig(
         // A different rule name from the per-directory `no-restricted-imports` blocks, so neither replaces the other.
         files: ["src/**/*.{ts,svelte}"],
         rules: {
-            "@typescript-eslint/no-restricted-imports": ["error", { paths: [LUCIDE_BARREL, { name: "$lib/infra/storage/profiles", importNames: ["createProfile"], message: TRIP_BYTES }] }],
+            "@typescript-eslint/no-restricted-imports": [
+                "error",
+                {
+                    paths: [
+                        LUCIDE_BARREL,
+                        {
+                            name: "$lib/infra/storage/profiles",
+                            importNames: ["createProfile"],
+                            message: TRIP_BYTES,
+                        },
+                    ],
+                },
+            ],
         },
     },
     // ui/ is cut by screen and shared/ holds generic leaves; itinerary/ borrowing
@@ -159,7 +226,17 @@ export default defineConfig(
                     // Re-lists the lucide rule: this block replaces the src-wide one whole.
                     paths: [LUCIDE_BARREL],
                     patterns: [
-                        { group: ["$lib/stores/*", "$lib/ui/*", "$lib/services/*", "$lib/infra/*"], allowTypeImports: true, message: "Drive the app through the DOM (harness.ts); read what it wrote instead of importing its modules." },
+                        {
+                            group: [
+                                "$lib/stores/*",
+                                "$lib/ui/*",
+                                "$lib/services/*",
+                                "$lib/infra/*",
+                            ],
+                            allowTypeImports: true,
+                            message:
+                                "Drive the app through the DOM (harness.ts); read what it wrote instead of importing its modules.",
+                        },
                     ],
                 },
             ],
@@ -175,22 +252,32 @@ export default defineConfig(
                 // Production serves from a subpath (BASE_PATH) while dev, preview and e2e run at `/`,
                 // so a root-absolute asset path 404s only in production.
                 // A template literal only from its first piece: `${repo}/main/x.json` is no root path.
-                ...["Literal[value", "SvelteLiteral[value", "TemplateLiteral > TemplateElement:first-child[value.raw"].map(node => ({
+                ...[
+                    "Literal[value",
+                    "SvelteLiteral[value",
+                    "TemplateLiteral > TemplateElement:first-child[value.raw",
+                ].map((node) => ({
                     selector: `${node}=/^\\/(?:[\\w.-]+\\/)*[\\w.-]+\\.(yaml|json|svg|png|webp|ico|webmanifest|html|txt)$/]`,
-                    message: "Reference bundled public/ assets relatively ('./name.ext' or import.meta.env.BASE_URL): production is served from a subpath.",
+                    message:
+                        "Reference bundled public/ assets relatively ('./name.ext' or import.meta.env.BASE_URL): production is served from a subpath.",
                 })),
                 {
-                    selector: "CallExpression[callee.object.name='appStorage'][callee.property.name='set'][arguments.0.name='USER_YAML_KEY']",
+                    selector:
+                        "CallExpression[callee.object.name='appStorage'][callee.property.name='set'][arguments.0.name='USER_YAML_KEY']",
                     message: TRIP_BYTES,
                 },
                 {
                     // Epoch milliseconds are fine: a number, arithmetic, Date.UTC(…), or a name ending in Ms.
-                    selector: "NewExpression[callee.name='Date'][arguments.length=1]:not([arguments.0.raw=/^\\d/], [arguments.0.type='BinaryExpression'], [arguments.0.callee.object.name='Date'], [arguments.0.name=/Ms$/])",
-                    message: "Use parseLocalDate ($lib/domain/utils): new Date('2026-06-11') is UTC midnight, the previous day west of UTC.",
+                    selector:
+                        "NewExpression[callee.name='Date'][arguments.length=1]:not([arguments.0.raw=/^\\d/], [arguments.0.type='BinaryExpression'], [arguments.0.callee.object.name='Date'], [arguments.0.name=/Ms$/])",
+                    message:
+                        "Use parseLocalDate ($lib/domain/utils): new Date('2026-06-11') is UTC midnight, the previous day west of UTC.",
                 },
                 {
-                    selector: "CallExpression[callee.property.name=/^(slice|substring|split)$/][callee.object.callee.property.name='toISOString']",
-                    message: "Use toLocalIsoDate ($lib/domain/utils): toISOString() is the UTC day, which is yesterday until 08:00 in Taipei.",
+                    selector:
+                        "CallExpression[callee.property.name=/^(slice|substring|split)$/][callee.object.callee.property.name='toISOString']",
+                    message:
+                        "Use toLocalIsoDate ($lib/domain/utils): toISOString() is the UTC day, which is yesterday until 08:00 in Taipei.",
                 },
             ],
         },
@@ -199,13 +286,36 @@ export default defineConfig(
         // http/ and storage/ also run in plain Node (`trip:sync`), where a rune does not exist.
         files: ["src/lib/infra/**/*.{ts,js}"],
         rules: {
-            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/(services|stores|ui)(/|$)", message: "infra/ talks to the outside for the layers above it; it must not depend on $lib/services, $lib/stores or $lib/ui. `pnpm run trip:sync` loads it in plain Node, where a store's runes crash on import: return or throw, and let the caller toast." }] }],
+            "no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        NO_PARENT_PATHS,
+                        {
+                            regex: "^\\$lib/(services|stores|ui)(/|$)",
+                            message:
+                                "infra/ talks to the outside for the layers above it; it must not depend on $lib/services, $lib/stores or $lib/ui. `pnpm run trip:sync` loads it in plain Node, where a store's runes crash on import: return or throw, and let the caller toast.",
+                        },
+                    ],
+                },
+            ],
         },
     },
     {
         files: ["src/lib/stores/**/*.{ts,js}"],
         rules: {
-            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/ui(/|$)", message: "stores/ hold state for ui/; they must not import it." }] }],
+            "no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        NO_PARENT_PATHS,
+                        {
+                            regex: "^\\$lib/ui(/|$)",
+                            message: "stores/ hold state for ui/; they must not import it.",
+                        },
+                    ],
+                },
+            ],
         },
     },
     {
@@ -217,7 +327,8 @@ export default defineConfig(
                     patterns: [
                         {
                             group: ["../*", "./*", "$lib", "$lib/*"],
-                            message: "config.ts is a leaf every layer and plain Node import; it must not import anything from $lib.",
+                            message:
+                                "config.ts is a leaf every layer and plain Node import; it must not import anything from $lib.",
                         },
                     ],
                 },

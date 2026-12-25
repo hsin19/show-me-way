@@ -18,7 +18,7 @@ export function parseLocalDate(dateStr: string): Date {
  * "2026-06-11" -> { mmdd: "06/11", weekday: "四" }. Unparseable input comes back
  * as `mmdd` verbatim with no weekday.
  */
-export function splitDayDate(isoDateStr: string): { mmdd: string; weekday: string; } {
+export function splitDayDate(isoDateStr: string): { mmdd: string; weekday: string } {
     const date = parseLocalDate(isoDateStr);
     if (isNaN(date.getTime())) return { mmdd: isoDateStr, weekday: "" };
     const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -54,7 +54,15 @@ export const DAY_ROLLOVER_HOUR = 4;
  * daylight-saving change in the small hours does not move the boundary.
  */
 export function tripDayOf(now: Date): string {
-    return toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() - DAY_ROLLOVER_HOUR, now.getMinutes()));
+    return toLocalIsoDate(
+        new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate(),
+            now.getHours() - DAY_ROLLOVER_HOUR,
+            now.getMinutes(),
+        ),
+    );
 }
 
 /** Today as the trip counts it, which is `tripDayOf`, not the calendar date. */
@@ -104,7 +112,10 @@ const TRIP_RECENCY_GRACE_DAYS = 30;
  * An absent or unparseable date is NOT long past: a record that says nothing about when
  * it happened is the last thing that should disappear from a list.
  */
-export function isTripLongPast(startDate?: string | null, referenceToday = getTodayIsoString()): boolean {
+export function isTripLongPast(
+    startDate?: string | null,
+    referenceToday = getTodayIsoString(),
+): boolean {
     const start = startDate?.trim().slice(0, 10);
     if (!start) return false;
     return start < addDaysIso(referenceToday, -TRIP_RECENCY_GRACE_DAYS);

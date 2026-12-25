@@ -10,16 +10,8 @@ import { stubWindowTimers } from "$lib/testing/stubs";
 // resolved for real. The mock must be declared via `vi.hoisted` — a plain
 // module-scope `let` referenced inside `vi.mock`'s factory would be read before
 // its own initializer runs, since `vi.mock` calls are hoisted above imports.
-
 import type { RegisterSWOptions } from "vite-plugin-pwa/types";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { registerSWMock, updateSWMock, getRegisterOptions } = vi.hoisted(() => {
     let captured: RegisterSWOptions | undefined;
