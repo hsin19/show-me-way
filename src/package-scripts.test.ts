@@ -48,14 +48,22 @@ const withoutCiFlags = (step: string) => {
     return pkg?.scripts[step]?.startsWith(`pnpm run ${base} `) ? base : step;
 };
 
-const checks = steps("check").flatMap((step) => (step === "ci" ? steps("ci") : step));
+/** What `check` runs: the scripts check:slim hands to run-checks, and those it adds itself. */
+const checks = steps("check")
+    .flatMap((step) =>
+        step === "check:slim"
+            ? (pkg?.scripts[step]?.split('run-checks "pnpm run" ')[1]?.split(" ") ?? [])
+            : step,
+    )
+    // `then` is no script: what follows it waits for what comes before it.
+    .filter((step) => step !== "then");
 
 // `ci` has no other caller in this repo: the Cloudflare Pages build outside it runs `pnpm run ci`.
 it("check 就是 ci 加上 lint:repo 和 e2e，其他檢查和 build 都在 ci 裡", () => {
     expect(
-        steps("check"),
-        "repo 外的 Cloudflare Pages 建置跑的是 `pnpm run ci`：名字不能改。那裡沒有 uv 和瀏覽器，所以 lint:repo 和 e2e 放在 check，其他步驟都要放進 ci",
-    ).toEqual(["ci", "lint:repo", "test:e2e"]);
+        checks.toSorted(),
+        "repo 外的 Cloudflare Pages 建置跑的是 `pnpm run ci`：名字不能改。那裡沒有 uv 和瀏覽器，所以 ci 沒有 lint:repo 和 e2e，其他步驟要跟 check:slim 一樣",
+    ).toEqual([...steps("ci"), "lint:repo", "test:e2e"].sort());
 });
 
 // check.yml spells the steps out one by one, so that a red step names what failed.
@@ -66,7 +74,7 @@ it("check.yml 跑的就是 pnpm run check 的每一步", () => {
         .map(withoutCiFlags);
     expect(
         ran.sort(),
-        "check.yml 要和 package.json 的 check 一致，不然本機過的 PR 上不會過，或反過來。CI 專用的寫法（例如 test:ci）要是 `pnpm run test <參數>`",
+        "check.yml 要和 package.json 的 check:slim 加上 check 自己跑的一致，不然本機過的 PR 上不會過，或反過來。CI 專用的寫法（例如 test:ci）要是 `pnpm run test <參數>`",
     ).toEqual(checks.toSorted());
 });
 

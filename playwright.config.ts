@@ -14,7 +14,7 @@ export default defineConfig({
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    workers: process.env.CI ? 1 : "80%",
     reporter: [["html", { outputFolder: "./e2e/playwright-report", open: "never" }], ["list"]],
     use: {
         baseURL: BASE_URL,
@@ -36,8 +36,8 @@ export default defineConfig({
     ],
     webServer: {
         // Builds by default so `pnpm run test:e2e` is self-contained. `check` sets
-        // E2E_SKIP_BUILD because it runs `ci`, whose last step is `build`, immediately before —
-        // that adjacency is the ONLY thing making a stale dist/ impossible, so do
+        // E2E_SKIP_BUILD because it runs `check:slim`, and with it `build`, immediately
+        // before — that adjacency is the ONLY thing making a stale dist/ impossible, so do
         // not set the flag anywhere the build is not guaranteed to have just run.
         command: process.env.E2E_SKIP_BUILD
             ? "pnpm exec vp preview"

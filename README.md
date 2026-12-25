@@ -24,11 +24,12 @@ Svelte 5（runes）、TypeScript、[Vite+](https://viteplus.dev)、Tailwind CSS 
 
 ```bash
 pnpm install
-pnpm dev       # 啟動開發伺服器
-pnpm build     # 打包到 dist/
-pnpm preview   # 預覽打包結果
-pnpm fix       # 自動修復可修復項（schema、沒用到的 export、lint、format、共用檢查）
-pnpm check     # 完整檢查鏈（format、lint、型別、單元測試、build、共用檢查、e2e），跟 CI 跑的一樣，不會改檔案
+pnpm dev         # 啟動開發伺服器
+pnpm build       # 打包到 dist/
+pnpm preview     # 預覽打包結果
+pnpm fix         # 自動修復可修復項（schema、沒用到的 export、lint、format、共用檢查）
+pnpm check:slim  # 每次改完跑：format、lint、型別、單元測試、build、共用檢查，不會改檔案
+pnpm check       # 開 PR 前跑：再加上 e2e，就是 CI 跑的全部
 ```
 
 `vite.shared.ts`（排版）和 `eslint.shared.js`（Svelte 專案的 lint 規則）在我的每個 TypeScript 專案都一樣，正本在 [hsin19/actions](https://github.com/hsin19/actions)。那裡的 `lint-repo` 會比對這裡的複本，也檢查 workflow；`pnpm run lint:repo` 就是跑它，要先裝 [uv](https://docs.astral.sh/uv/)。
