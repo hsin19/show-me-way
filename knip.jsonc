@@ -21,8 +21,11 @@
   // vite.shared.ts exports `lint` for the projects that lint with Oxlint; without the exception `knip:fix`
   // would change that copy.
   //
+  // `lint:repo` runs `uvx`, which comes with uv and not with npm (README).
+  //
   // vite.config.ts loads PrivacyPolicy.svelte by path to render privacy.html, so nothing imports it.
   "entry": ["src/lib/ui/privacy/PrivacyPolicy.svelte"],
+  "ignoreBinaries": ["uvx"],
   "ignoreDependencies": ["svelte-eslint-parser"],
   "ignoreIssues": { "vite.shared.ts": ["exports"] },
 }
