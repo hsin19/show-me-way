@@ -34,7 +34,7 @@ interface Props {
     linkStale: boolean;
     isSharing: boolean;
     checkingSharedUpdate: boolean;
-    sharedUpdate: { localChanged: boolean; } | null;
+    sharedUpdate: { conflicts: boolean; } | null;
     onLoginCloud: () => void | Promise<void>;
     onCheckCloud: () => void | Promise<void>;
     onReconcileCloud: () => void | Promise<void>;
@@ -255,13 +255,13 @@ function confirmUntrack() {
                             <p
                                 class="
                                     text-[11px] leading-snug mt-0.5 {sharedUpdate
-                                    ? sharedUpdate.localChanged ? 'text-danger font-semibold' : 'text-accent font-semibold'
+                                    ? sharedUpdate.conflicts ? 'text-danger font-semibold' : 'text-accent font-semibold'
                                     : 'text-text-muted'}
                                 "
                             >
                                 {#if sharedUpdate}
                                     {@const nextStep = cloudAction.kind === "conflict" ? "請先處理雲端衝突" : "請先在上方處理"}
-                                    {sharedUpdate.localChanged ? `對方有新版本且本機也改過，${nextStep}` : `對方有新版本，${nextStep}`}
+                                    {sharedUpdate.conflicts ? `對方有新版本且本機也改過，${nextStep}` : `對方有新版本，${nextStep}`}
                                 {:else if originLink}
                                     追蹤中・開啟或回前景會自動檢查更新
                                 {:else}

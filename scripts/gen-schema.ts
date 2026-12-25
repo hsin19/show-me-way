@@ -13,7 +13,7 @@ import type { MetadataAction } from "valibot";
  * the app never reads it, and editors fetch it from GitHub raw (see `SCHEMA_LINE`
  * in `trip.ts`), so shipping it with the site would only add a dead asset. `--check` (CI, `pnpm run ci`) only
  * compares and fails when the file is stale; `pnpm run check` and the
- * pre-commit hook regenerate it. It runs on plain `node` (Node 24 strips types);
+ * pre-commit hook regenerate it. It runs on plain `node` (Node strips types);
  * the `$lib` import resolves through `resolve-hooks.ts`, which the package scripts preload.
  */
 

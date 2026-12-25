@@ -7,6 +7,7 @@
 import {
     daysBetweenIso,
     formatDayDate,
+    parseLocalDate,
     toLocalIsoDate,
     tripDayOf,
 } from "./utils";
@@ -36,7 +37,7 @@ export interface CountdownTrip {
 export function getCountdownText(trip: CountdownTrip, now: Date = new Date()): string | null {
     if (tripDayOf(now) >= trip.start) return null;
 
-    const diff = new Date(trip.departure).getTime() - now.getTime();
+    const diff = parseLocalDate(trip.departure).getTime() - now.getTime();
     if (diff <= 0) return null;
     const days = Math.floor(diff / (1000 * 60 * 60 * 24));
     const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));

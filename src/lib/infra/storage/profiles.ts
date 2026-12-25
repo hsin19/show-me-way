@@ -190,6 +190,7 @@ export function switchToProfile(targetId: string): void {
         ? [{ id: activeId, yaml: activeYaml, savedAt: new Date().toISOString() }, ...list]
         : list;
     writeStoredProfiles(parked);
+    // eslint-disable-next-line no-restricted-syntax -- moves bytes a slot already held
     appStorage.set(USER_YAML_KEY, target.yaml);
     appStorage.set(ACTIVE_PROFILE_KEY, target.id);
     writeStoredProfiles(parked.filter(p => p.id !== targetId));
@@ -205,6 +206,7 @@ export function createProfile(yaml: string): string {
         writeStoredProfiles(list);
     }
     const id = genTripId();
+    // eslint-disable-next-line no-restricted-syntax -- addTrip's half that parks the current trip; the import rule keeps other callers out
     appStorage.set(USER_YAML_KEY, yaml);
     appStorage.set(ACTIVE_PROFILE_KEY, id);
     return id;

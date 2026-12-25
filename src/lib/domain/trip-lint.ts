@@ -3,6 +3,7 @@ import {
     parseInline,
     sanitizeLinkHref,
 } from "./markdown";
+import { MARKDOWN_PATHS } from "./trip-schema";
 
 /*
  * What the schema accepts but the app shows wrong: Markdown where it renders literally, a
@@ -30,6 +31,14 @@ const LIST_MARKER = /^\s*(?:[-*+]|\d{1,9}[.)])\s+/;
 // Only a title that is the node and nothing else: 「退房寄放行李」 is a real event.
 const AUTO_HOTEL_NODE = /^[^\p{L}]*(?:飯店|辦理)?(?:退房|回飯店休息|回飯店)[^\p{L}]*$/u;
 
+/** Every string at a schema path such as `days[].timeline[].bullets`, with where it sits: `days[0].timeline[2].bullets[1]`. */
+function stringsAt(value: unknown, path: string, at = ""): [string, string][] {
+    if (Array.isArray(value)) return value.flatMap((item, i) => stringsAt(item, path.replace(/^\[\]\.?/, ""), `${at}[${i}]`));
+    if (typeof value === "string") return path ? [] : [[value, at]];
+    const [, key = "", rest = ""] = /^(\w+)\.?(.*)$/.exec(path) ?? [];
+    return key && value && typeof value === "object" ? stringsAt((value as Entry)[key], rest, at ? `${at}.${key}` : key) : [];
+}
+
 export interface LintResult {
     problems: string[];
     notes: string[];
@@ -41,9 +50,7 @@ export function lintItinerary(doc: unknown): LintResult {
     if (!doc || typeof doc !== "object") return result;
     const root = doc as Entry;
 
-    function prose(value: unknown, path: string): void {
-        const text = asText(value);
-        if (!text) return;
+    function prose(text: string, path: string): void {
         for (const line of text.split("\n")) {
             // Read off what shows, not node by node: `[**電話**](tel:…)` leaves its brackets in
             // separate text nodes around the bold label. Escaped brackets are masked first, since
@@ -103,10 +110,8 @@ export function lintItinerary(doc: unknown): LintResult {
     function event(entry: Entry, path: string, isHotel: boolean): void {
         plain(entry.title, `${path}.title`, true);
         plain(entry.address, `${path}.address`);
-        prose(entry.desc, `${path}.desc`);
         if (!isHotel && AUTO_HOTEL_NODE.test(asText(entry.title) ?? "")) result.notes.push(`${path}.title：退房與「回飯店休息」由 trip.hotels 自動畫在時間軸上，不用另外寫成事件`);
         (Array.isArray(entry.bullets) ? entry.bullets : []).forEach((bullet, i) => {
-            prose(bullet, `${path}.bullets[${i}]`);
             emoji(asText(bullet), `${path}.bullets[${i}]`);
             if (LIST_MARKER.test(asText(bullet) ?? "")) problem(`${path}.bullets[${i}]`, "bullets 本身就是清單，開頭的 - 或 1. 會再畫出一層清單");
         });
@@ -126,7 +131,6 @@ export function lintItinerary(doc: unknown): LintResult {
         asEntries(entry.alternatives).forEach((alt, i) => {
             const at = `${path}.alternatives[${i}]`;
             plain(alt.title, `${at}.title`, true);
-            prose(alt.note, `${at}.note`);
             place(alt, at);
         });
     }
@@ -140,6 +144,6 @@ export function lintItinerary(doc: unknown): LintResult {
         plain(day.pace, `days[${d}].pace`);
         asEntries(day.timeline).forEach((entry, i) => event(entry, `days[${d}].timeline[${i}]`, false));
     });
-    for (const list of ["todo", "packing"] as const) asEntries(root[list]).forEach((item, i) => prose(item.text, `${list}[${i}].text`));
+    for (const path of MARKDOWN_PATHS) stringsAt(root, path).forEach(([text, at]) => prose(text, at));
     return result;
 }

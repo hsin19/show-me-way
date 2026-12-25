@@ -122,8 +122,6 @@ export interface SharedUpdate {
     /** `sharedYamlFingerprint` of `yaml`, recorded as `takenHash` once taken or declined. */
     sharedHash: string;
     tripName: string;
-    /** Whether this device edited non-personal itinerary content since the version it last took from the link. */
-    localChanged: boolean;
 }
 
 /** The words a share link puts to `placeTrip`'s questions. */
@@ -190,7 +188,7 @@ function stampReconnectPrompt(day: string | null): void {
 type PlaceOutcome = Placement | { kind: "failed"; };
 
 export class TripStore {
-    data = $state<TripData | null>(null);
+    private shown = $state<TripData | null>(null);
     isLoading = $state(true);
     loadError = $state<string | null>(null);
     profiles = $state<ProfileInfo[]>([]);
@@ -213,9 +211,30 @@ export class TripStore {
      * decrypted it. Null whenever there is nothing to decide.
      */
     sharedUpdate = $state<SharedUpdate | null>(null);
+    /**
+     * Whether taking `sharedUpdate` would overwrite something done on this device: itinerary
+     * content edited since the version last taken from the link, or a draft still in the YAML
+     * editor. Read live, because the offer stands for as long as the user leaves it and an edit
+     * made meanwhile turns 更新 into a choice.
+     */
+    sharedUpdateConflicts = $derived.by(() => {
+        if (!this.sharedUpdate || !this.data) return false;
+        return settingsDraft.yaml !== null
+            || sharedYamlFingerprint(serializeToYaml(this.data)) !== tripOrigins.takenHash(this.sharedUpdate.profileId);
+    });
     private lastSharedCheckAt = 0;
     /** Set by dismissing the prompt, cleared by the next foreground or explicit save. */
     private publishPromptDeclined = false;
+
+    /** The trip on screen. Putting another trip or version here drops the YAML editor's draft: it was written against the one replaced, and saving it would quietly undo the change. */
+    get data(): TripData | null {
+        return this.shown;
+    }
+
+    set data(next: TripData | null) {
+        this.shown = next;
+        settingsDraft.yaml = null;
+    }
 
     prepDone = $derived(this.data ? [...this.data.todo, ...this.data.packing].filter(i => i.checked).length : 0);
     prepTotal = $derived(this.data ? this.data.todo.length + this.data.packing.length : 0);
@@ -256,7 +275,6 @@ export class TripStore {
     }
 
     async load(): Promise<void> {
-        settingsDraft.yaml = null;
         this.isLoading = true;
         this.loadError = null;
         try {
@@ -416,8 +434,6 @@ export class TripStore {
             return null;
         }
         this.data = data;
-        // Drafted against the trip this replaces; saving it would quietly undo the edit.
-        settingsDraft.yaml = null;
         this.notePendingPublish(written.profileId);
         return written.profileId;
     }
@@ -442,8 +458,6 @@ export class TripStore {
         if (!written) return false;
         const profileIdAtEdit = written.profileId;
         this.data = parsed;
-        // Written against the version just replaced; saving it would quietly undo the edit.
-        settingsDraft.yaml = null;
         this.notePendingPublish(profileIdAtEdit);
         weatherStore.loadTrip(parsed.days, parsed.trip.city);
         if (previousYaml) {
@@ -465,7 +479,6 @@ export class TripStore {
                     }
                     if (!this.replaceActiveTrip(restored)) return;
                     this.data = restored;
-                    settingsDraft.yaml = null;
                     this.notePendingPublish(profileIdAtEdit);
                     weatherStore.loadTrip(restored.days, restored.trip.city);
                     showToast("已復原為套用前的行程");
@@ -749,10 +762,9 @@ export class TripStore {
             yaml,
             sharedHash,
             tripName,
-            localChanged: sharedYamlFingerprint(stored) !== taken,
         };
         showToast(
-            this.sharedUpdate.localChanged
+            this.sharedUpdateConflicts
                 ? {
                     message: `「${tripName}」的分享連結有新版本，這台裝置也改過`,
                     actionLabel: "處理",
@@ -763,7 +775,14 @@ export class TripStore {
                 : {
                     message: `「${tripName}」的分享連結有新版本`,
                     actionLabel: "更新",
-                    onAction: () => void this.takeSharedUpdate(),
+                    onAction: () => {
+                        if (!this.sharedUpdateConflicts) {
+                            void this.takeSharedUpdate();
+                            return;
+                        }
+                        openTripManagement();
+                        showToast("這台裝置也改過這趟行程，請選擇要保留哪一份");
+                    },
                     kind: "download",
                     persist: true,
                     dedupeKey: SHARED_UPDATE_PROMPT_KEY,
@@ -782,12 +801,12 @@ export class TripStore {
     }
 
     /** 採用對方版本 — land what the link now carries over this device's copy, keeping local checklist ticks and check-ins. */
-    async takeSharedUpdate(update = this.sharedUpdate): Promise<LandOutcome | null> {
+    async takeSharedUpdate(): Promise<LandOutcome | null> {
+        const update = this.sharedUpdate;
         if (!update || !this.guardActive(update.profileId)) return null;
         const outcome = await this.landYaml(update.profileId, this.mergedSharedYaml(update));
         if (outcome.kind !== "landed") return outcome;
         tripOrigins.recordTakenHash(update.profileId, update.sharedHash);
-        this.clearSharedUpdate();
         return outcome;
     }
 
@@ -821,10 +840,10 @@ export class TripStore {
      * screen. The local copy is read out before the update overwrites it, and the branch
      * happens only once the new version has landed.
      */
-    async keepBothOverSharedUpdate(update = this.sharedUpdate): Promise<LandOutcome | null> {
+    async keepBothOverSharedUpdate(): Promise<LandOutcome | null> {
         const localYaml = this.storedYaml();
         if (localYaml === null) return null;
-        const outcome = await this.takeSharedUpdate(update);
+        const outcome = await this.takeSharedUpdate();
         if (outcome?.kind === "landed") await this.branchLocalCopy(localYaml);
         return outcome;
     }
@@ -1128,6 +1147,9 @@ export class TripStore {
         if (!this.guardActive(profileId)) return { kind: "aborted" };
         const written = this.replaceActiveTrip(parsed);
         if (!written) return { kind: "aborted" };
+        // Answered by a taken update, and possibly by a cloud pull too: the device that wrote
+        // that copy may already have taken this version. The next check asks again if not.
+        this.clearSharedUpdate();
         // A version received from elsewhere, not an edit made here.
         this.linkCarriesStored(profileId);
         await this.load();
@@ -1185,9 +1207,9 @@ export class TripStore {
 
     /**
      * `placeTrip`, plus what every arrival owes the rest of this store: offers about the
-     * outgoing trip go, and a written trip is due wherever its slot is published. The caller
-     * reloads unless the outcome is `declined` or `invalid`, and keys anything by trip on the
-     * `profileId` reported here.
+     * outgoing trip or version go, and a written trip is due wherever its slot is published.
+     * The caller reloads unless the outcome is `declined` or `invalid`, and keys anything by
+     * trip on the `profileId` reported here.
      */
     private place(
         yaml: string,
@@ -1209,8 +1231,10 @@ export class TripStore {
         // An empty slot can still carry a link shared from the template on screen, which the
         // trip taking the slot must not inherit.
         if (empty && outcome.profileId === outgoing) this.forgetSlot(outcome.profileId);
-        // Nothing changed on screen, so the offers standing still describe it.
-        if (outcome.kind !== "unchanged" || outcome.profileId !== outgoing) this.dropOffers();
+        // The same trip in another version keeps the share link's offer, which is measured
+        // against whatever is on screen when it is answered.
+        if (outcome.profileId !== outgoing) this.dropOffers();
+        else if (outcome.kind !== "unchanged") this.clearSyncPrompts();
         if (outcome.kind !== "unchanged") this.notePendingPublish(outcome.profileId, { explicit: true });
         return outcome;
     }
@@ -1248,11 +1272,10 @@ export class TripStore {
             if (currentLink && (previousLink?.id !== currentLink.id || previousLink?.key !== currentLink.key)) {
                 void gdriveSync.pushTripOrigin(outcome.profileId);
             }
-            // The link has just shown it carries what is here, so an offer of another version
-            // from it is out of date — and was measured against the baseline just moved.
-            if (this.sharedUpdate?.profileId === outcome.profileId) this.clearSharedUpdate();
             showToast("這趟行程已經是連結裡的版本");
         }
+        // What is here now came straight from the link, so an earlier offer from it is out of date.
+        if ((outcome.kind === "replaced" || outcome.kind === "unchanged") && this.sharedUpdate?.profileId === outcome.profileId) this.clearSharedUpdate();
         return outcome;
     }
 

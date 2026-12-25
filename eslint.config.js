@@ -9,6 +9,7 @@ import ts from "typescript-eslint";
 import svelteConfig from "./svelte.config.js";
 
 const LUCIDE_BARREL = { name: "@lucide/svelte", message: "Import each icon by its deep path (@lucide/svelte/icons/<name>): the barrel drags the whole icon set through the compiler." };
+const TRIP_BYTES = "Trip bytes reach a slot through writeActiveTrip / addTrip ($lib/services/save-trip): they store the canonical YAML that every sync and share hash is taken of.";
 const NO_PARENT_PATHS = { group: ["../*"], message: "Use '$lib/...' instead of cross-directory relative paths ('../'). Sibling imports may use './'." };
 
 export default defineConfig(
@@ -17,6 +18,8 @@ export default defineConfig(
     ts.configs.recommended,
     svelte.configs.recommended,
     {
+        // An exception that no longer excuses anything has to go, or it hides the next violation.
+        linterOptions: { reportUnusedDisableDirectives: "error" },
         languageOptions: {
             globals: { ...globals.browser, ...globals.node },
         },
@@ -159,7 +162,7 @@ export default defineConfig(
         // A different rule name from the per-directory `no-restricted-imports` blocks, so neither replaces the other.
         files: ["src/**/*.{ts,svelte}"],
         rules: {
-            "@typescript-eslint/no-restricted-imports": ["error", { paths: [LUCIDE_BARREL] }],
+            "@typescript-eslint/no-restricted-imports": ["error", { paths: [LUCIDE_BARREL, { name: "$lib/infra/storage/profiles", importNames: ["createProfile"], message: TRIP_BYTES }] }],
         },
     },
     // ui/ is cut by screen and shared/ holds generic leaves; itinerary/ borrowing
@@ -207,26 +210,40 @@ export default defineConfig(
         },
     },
     {
-        // Production serves from a subpath (BASE_PATH) while dev, preview and e2e run at `/`,
-        // so a root-absolute asset path 404s only in production.
+        // One block, since a later no-restricted-syntax would replace this one whole.
         files: ["src/**/*.{ts,svelte}"],
         ignores: ["src/**/*.test.ts", "src/app-tests/**", "src/lib/testing/**"],
         rules: {
             "no-restricted-syntax": [
                 "error",
+                // Production serves from a subpath (BASE_PATH) while dev, preview and e2e run at `/`,
+                // so a root-absolute asset path 404s only in production.
                 // A template literal only from its first piece: `${repo}/main/x.json` is no root path.
                 ...["Literal[value", "SvelteLiteral[value", "TemplateLiteral > TemplateElement:first-child[value.raw"].map(node => ({
                     selector: `${node}=/^\\/(?:[\\w.-]+\\/)*[\\w.-]+\\.(yaml|json|svg|png|webp|ico|webmanifest|html|txt)$/]`,
                     message: "Reference bundled public/ assets relatively ('./name.ext' or import.meta.env.BASE_URL): production is served from a subpath.",
                 })),
+                {
+                    selector: "CallExpression[callee.object.name='appStorage'][callee.property.name='set'][arguments.0.name='USER_YAML_KEY']",
+                    message: TRIP_BYTES,
+                },
+                {
+                    // Epoch milliseconds are fine: a number, arithmetic, Date.UTC(…), or a name ending in Ms.
+                    selector: "NewExpression[callee.name='Date'][arguments.length=1]:not([arguments.0.raw=/^\\d/], [arguments.0.type='BinaryExpression'], [arguments.0.callee.object.name='Date'], [arguments.0.name=/Ms$/])",
+                    message: "Use parseLocalDate ($lib/domain/utils): new Date('2026-06-11') is UTC midnight, the previous day west of UTC.",
+                },
+                {
+                    selector: "CallExpression[callee.property.name=/^(slice|substring|split)$/][callee.object.callee.property.name='toISOString']",
+                    message: "Use toLocalIsoDate ($lib/domain/utils): toISOString() is the UTC day, which is yesterday until 08:00 in Taipei.",
+                },
             ],
         },
     },
     {
-        // showToast is the one store infra/ may reach: it is a global sink any layer calls.
+        // http/ and storage/ also run in plain Node (`trip:sync`), where a rune does not exist.
         files: ["src/lib/infra/**/*.{ts,js}"],
         rules: {
-            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/(services|ui)(/|$)|^\\$lib/stores(/(?!toast\\.svelte$)|$)", message: "infra/ talks to the outside for the layers above it; it must not depend on $lib/services, $lib/stores (showToast aside) or $lib/ui." }] }],
+            "no-restricted-imports": ["error", { patterns: [NO_PARENT_PATHS, { regex: "^\\$lib/(services|stores|ui)(/|$)", message: "infra/ talks to the outside for the layers above it; it must not depend on $lib/services, $lib/stores or $lib/ui. `pnpm run trip:sync` loads it in plain Node, where a store's runes crash on import: return or throw, and let the caller toast." }] }],
         },
     },
     {

@@ -1,4 +1,4 @@
-// The only way trip bytes reach a slot. Both functions take a validated `TripData` and
+// How trip bytes reach a slot. Both functions take a validated `TripData` and
 // store its `serializeToYaml`, so storage never holds anything but the canonical form: what
 // a pull downloaded, what the editor was handed and what a backup kept are all re-serialized
 // on the way in. A Drive file this app did not write therefore lands as different bytes
@@ -11,6 +11,7 @@ import {
 } from "$lib/domain/trip";
 import { appStorage } from "$lib/infra/storage/app-storage";
 import {
+    // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- this is the module the rule sends everyone to
     createProfile,
     ensureActiveProfileId,
 } from "$lib/infra/storage/profiles";
@@ -33,6 +34,7 @@ export interface Written {
 export function writeActiveTrip(data: TripData, { backup }: { backup: boolean; }): Written {
     const yaml = serializeToYaml(data);
     if (backup) backupCurrentYaml();
+    // eslint-disable-next-line no-restricted-syntax -- this is the module the rule sends everyone to
     appStorage.set(USER_YAML_KEY, yaml);
     return { profileId: ensureActiveProfileId(), yaml };
 }

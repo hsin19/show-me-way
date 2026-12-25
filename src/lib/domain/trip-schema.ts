@@ -181,6 +181,21 @@ export const itinerarySchema = v.object({
     packing: v.optional(v.pipe(v.array(checklistItemSchema), v.description("隨身行李與打包清單"))),
 });
 
+function markdownPaths(schema: v.GenericSchema, path = ""): string[] {
+    if (v.getDescription(schema)?.includes(MARKDOWN_HINT)) return [path];
+    if ("wrapped" in schema) return markdownPaths(schema.wrapped as v.GenericSchema, path);
+    if ("item" in schema) return markdownPaths(schema.item as v.GenericSchema, `${path}[]`);
+    if (!("entries" in schema)) return [];
+    return Object.entries(schema.entries as v.ObjectEntries).flatMap(([key, entry]) => markdownPaths(entry, path ? `${path}.${key}` : key));
+}
+
+/**
+ * The fields whose description offers the author Markdown, e.g. `days[].timeline[].desc`; a
+ * list of strings such as `bullets` counts as one. What `trip:validate` reads as prose and
+ * what Gemini is told both come from here, so `MARKDOWN_HINT` is the only place to say it.
+ */
+export const MARKDOWN_PATHS = markdownPaths(itinerarySchema);
+
 export type ItineraryDocument = v.InferOutput<typeof itinerarySchema>;
 export type HotelInfo = v.InferOutput<typeof hotelSchema>;
 

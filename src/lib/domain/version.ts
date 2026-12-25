@@ -1,4 +1,5 @@
 import { REPO_URL } from "$lib/config";
+import { parseLocalDate } from "./utils";
 
 export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
 
@@ -13,7 +14,7 @@ export function versionCommitUrl(version: string = APP_VERSION): string | null {
 export function formatBuildDate(
     iso = typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : new Date().toISOString(),
 ): string {
-    const d = new Date(iso);
+    const d = parseLocalDate(iso);
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }

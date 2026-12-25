@@ -45,6 +45,8 @@ interface Props {
     profiles: ProfileInfo[];
     /** Leave this page for the itinerary. Every action that lands a trip ends here. */
     onDone: () => void;
+    /** Come back to this page, for a notice raised here and tapped from another. */
+    onOpen: () => void;
     onSwitchProfile: (id: string) => void;
     onCreateProfile: () => void;
     onDeleteProfile: (id: string, name: string) => void;
@@ -54,6 +56,7 @@ let {
     activeTripName,
     profiles,
     onDone,
+    onOpen,
     onSwitchProfile,
     onCreateProfile,
     onDeleteProfile,
@@ -209,6 +212,7 @@ let activeConflict = $derived(gdriveSync.conflictFor(activeTripId, yamlInput));
 // A cloud conflict outranks it in the markup: that one holds the trip's sync, this one only
 // offers someone else's newer copy.
 let sharedUpdate = $derived(tripStore.sharedUpdate);
+let sharedUpdateConflicts = $derived(tripStore.sharedUpdateConflicts);
 let sharedUpdateDiff = $derived(
     sharedUpdate && yamlSnapshot
         ? { base: yamlSnapshot, proposed: tripStore.mergedSharedYaml(sharedUpdate, yamlSnapshot) }
@@ -221,11 +225,9 @@ async function handleTakeSharedUpdate() {
 }
 
 async function handleKeepBothShared() {
-    // Read first: landing the draft drops every standing offer, this one included.
-    const update = tripStore.sharedUpdate;
     // Through landDraft, like the Drive strip's 兩份都留, so the copy kept is the trip the app is running.
-    if (!update || !await landDraft()) return;
-    if (applyLanding(await tripStore.keepBothOverSharedUpdate(update))) onDone();
+    if (!await landDraft()) return;
+    if (applyLanding(await tripStore.keepBothOverSharedUpdate())) onDone();
 }
 
 let confirmingBackupSavedAt = $state<string | null>(null);
@@ -305,14 +307,14 @@ function discardDraft() {
              offer by recording what the sender published as seen: only their next change
              asks again. -->
         <VersionChoiceStrip
-            message={sharedUpdate.localChanged
+            message={sharedUpdateConflicts
             ? `「${sharedUpdate.tripName}」的分享連結有新版本，這台裝置也改過，請選擇要保留哪一份。`
             : `「${sharedUpdate.tripName}」的分享連結有新版本，要更新成對方的版本嗎？`}
             diff={sharedUpdateDiff}
             takeRemote={{
                 label: "採用對方版本",
                 confirmLabel: "採用對方",
-                confirmMessage: sharedUpdate.localChanged
+                confirmMessage: sharedUpdateConflicts
                     ? `確定改用分享連結的「${sharedUpdate.tripName}」嗎？這台裝置的行程修改會被取代（清單勾選與打卡會保留），覆蓋前會先存一份備份。`
                     : `確定更新成分享連結的「${sharedUpdate.tripName}」嗎？清單勾選與打卡會保留，覆蓋前會先存一份備份。`,
                 run: () => void handleTakeSharedUpdate(),
@@ -323,7 +325,7 @@ function discardDraft() {
                 confirmMessage: "確定保留這台裝置的版本嗎？對方這次的修改不會套用，等他們下次再更新時會再問一次。",
                 run: () => tripStore.keepLocalOverSharedUpdate(),
             }}
-            keepBoth={sharedUpdate.localChanged
+            keepBoth={sharedUpdateConflicts
             ? {
                 label: "兩份都留（本機版另存為新行程）",
                 confirmLabel: "兩份都留",
@@ -356,14 +358,14 @@ function discardDraft() {
         linkStale={yamlSnapshot ? tripStore.isLinkStale(activeTripId, yamlSnapshot) : false}
         isSharing={tripStore.isSharing}
         checkingSharedUpdate={tripStore.checkingSharedUpdate}
-        sharedUpdate={sharedUpdate?.profileId === activeTripId ? sharedUpdate : null}
+        sharedUpdate={sharedUpdate?.profileId === activeTripId ? { conflicts: sharedUpdateConflicts } : null}
         onLoginCloud={loginToCloud}
         onCheckCloud={checkCloudStatus}
         onReconcileCloud={reconcileCloudTrip}
         onShare={handleShareTrip}
         onRevokeShare={() => tripStore.revokeShareLink()}
         onSyncAll={handleSyncAll}
-        onCheckSharedUpdate={() => tripStore.checkSharedTripForUpdates(() => {}, { manual: true })}
+        onCheckSharedUpdate={() => tripStore.checkSharedTripForUpdates(onOpen, { manual: true })}
         onUntrackOrigin={() => tripStore.untrackSharedTrip(activeTripId)}
     />
 </div>

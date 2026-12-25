@@ -746,6 +746,37 @@ todo:
         });
     });
 
+    // Saving a draft written against what was replaced would quietly undo the change.
+    describe("the YAML editor's draft", () => {
+        const undo = () => runToastAction([...toast.items].reverse().find(item => item.action?.label === "復原")!.id);
+        const renamed = LOCAL_YAML.replace("本機行程", "改過名的行程");
+
+        it.each<[string, () => unknown]>([
+            ["載入行程", () => store.load()],
+            ["切換行程", () => {
+                appStorage.set(PROFILES_KEY, JSON.stringify([{ id: "p-other", yaml: CLOUD_YAML, savedAt: "2026-01-01T00:00:00.000Z" }]));
+                return store.switchProfile("p-other");
+            }],
+            ["編輯模式存檔", () => store.saveEditedTrip(validateYaml(renamed))],
+            ["套用 AI 修改", () => store.applyAiEdit(renamed)],
+        ])("%s 會丟掉草稿", async (_, change) => {
+            settingsDraft.yaml = "舊行程的草稿";
+            await change();
+            expect(settingsDraft.yaml).toBeNull();
+        });
+
+        it.each<[string, () => unknown]>([
+            ["編輯模式存檔", () => store.saveEditedTrip(validateYaml(renamed))],
+            ["套用 AI 修改", () => store.applyAiEdit(renamed)],
+        ])("復原%s也會丟掉草稿", (_, change) => {
+            change();
+            settingsDraft.yaml = "改過之後才寫的草稿";
+            undo();
+            expect(store.data?.trip.name).toBe("本機行程");
+            expect(settingsDraft.yaml).toBeNull();
+        });
+    });
+
     describe("applyAiEdit", () => {
         const proposal = LOCAL_YAML.replace("本機行程", "AI 改過的行程").replace("  id: t-local\n", "");
 
@@ -988,7 +1019,7 @@ days:
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(false);
+        expect(store.sharedUpdateConflicts).toBe(false);
         expect(store.sharedUpdate?.yaml).toContain("抵達車站");
         // Offered, not applied: nothing is written until the user answers.
         expect(appStorage.get(USER_YAML_KEY)).toBe(received);
@@ -999,10 +1030,66 @@ days:
         await stubLinkPayload(sendersEdit);
         tripOrigins.markShared(profileId, LINK, received);
         appStorage.set(USER_YAML_KEY, received.replace("抵達機場", "先去吃飯"));
+        await store.load();
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(true);
+        expect(store.sharedUpdateConflicts).toBe(true);
+    });
+
+    describe("更新 on a notice raised before this device changed anything", () => {
+        const openTripManagement = vi.fn();
+        const tapUpdate = () => runToastAction(toast.items.find(item => item.action?.label === "更新")!.id);
+
+        beforeEach(async () => {
+            openTripManagement.mockClear();
+            await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+            tripOrigins.markShared(profileId, LINK, received);
+            await store.checkSharedTripForUpdates(openTripManagement);
+        });
+
+        afterEach(() => clearToastByKey("shared-update"));
+
+        it("takes the update while that is still so", async () => {
+            tapUpdate();
+
+            await vi.waitFor(() => expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站"));
+            expect(openTripManagement).not.toHaveBeenCalled();
+        });
+
+        it.each<[string, () => unknown]>([
+            ["an edit in the app", () => store.addChecklistItem("todo", "本機改的")],
+            ["an AI edit", () => store.applyAiEdit(received.replace("抵達機場", "本機改的"))],
+            ["a save from the YAML editor", () => store.saveFromEditor(profileId, received.replace("抵達機場", "本機改的"))],
+        ])("asks which copy to keep after %s", async (_, edit) => {
+            await edit();
+
+            tapUpdate();
+
+            expect(openTripManagement).toHaveBeenCalledOnce();
+            expect(store.sharedUpdate).not.toBeNull();
+            expect(store.sharedUpdateConflicts).toBe(true);
+            expect(appStorage.get(USER_YAML_KEY)).toContain("本機改的");
+        });
+
+        it("asks which copy to keep while the YAML editor holds an unsaved draft", () => {
+            settingsDraft.yaml = received.replace("抵達機場", "還沒存");
+
+            tapUpdate();
+
+            expect(openTripManagement).toHaveBeenCalledOnce();
+            expect(settingsDraft.yaml).toContain("還沒存");
+            expect(appStorage.get(USER_YAML_KEY)).toBe(received);
+        });
+
+        it("reopening the link and overwriting drops the offer, since that was the newer version", async () => {
+            vi.stubGlobal("confirm", () => true);
+
+            await store.saveFromEditor(profileId, `#h=${LINK.id}.${LINK.key}`);
+
+            expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站");
+            expect(store.sharedUpdate).toBeNull();
+        });
     });
 
     it("asks nothing for a trip that came from an inline link, which no server holds", async () => {
@@ -1072,6 +1159,54 @@ days:
         expect(store.sharedUpdate).toBeNull();
     });
 
+    it("drops the offer when a parked trip takes the screen", async () => {
+        await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+        tripOrigins.markShared(profileId, LINK, received);
+        await store.checkSharedTripForUpdates(() => {});
+        expect(store.sharedUpdate).not.toBeNull();
+        appStorage.set(PROFILES_KEY, JSON.stringify([{ id: "p-other", yaml: received.replace("t-shared", "t-other"), savedAt: "2026-01-01T00:00:00.000Z" }]));
+
+        await store.switchProfile("p-other");
+
+        expect(store.sharedUpdate).toBeNull();
+    });
+
+    it("drops the offer when a cloud copy lands, so 更新 cannot overwrite what was just pulled", async () => {
+        await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+        tripOrigins.markShared(profileId, LINK, received);
+        await store.checkSharedTripForUpdates(() => {});
+        expect(store.sharedUpdateConflicts).toBe(false);
+        vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: received.replace("抵達機場", "另一台裝置改的"), commit: vi.fn() });
+
+        await store.syncWithCloud(profileId, received);
+
+        expect(store.sharedUpdate).toBeNull();
+        expect(await store.takeSharedUpdate()).toBeNull();
+        expect(appStorage.get(USER_YAML_KEY)).toContain("另一台裝置改的");
+    });
+
+    it("drops the offer to publish when 兩份都留 parks the trip it was about", async () => {
+        const PUBLISH_OFFER = "行程有改動，分享連結還是舊版本";
+        await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+        tripOrigins.markShared(profileId, LINK, received);
+        shareLinks.adopt(profileId, { id: "own00001", key: "k".repeat(22), editToken: "tok", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z", expiresAt: null });
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+        await store.load();
+        await store.checkSharedTripForUpdates(() => {});
+        vi.useFakeTimers();
+        store.addChecklistItem("todo", "帶雨傘");
+        vi.advanceTimersByTime(12_000);
+        expect(toast.items.map(item => item.message)).toContain(PUBLISH_OFFER);
+
+        await store.keepBothOverSharedUpdate();
+
+        expect(store.data?.trip.name).toBe("朋友的行程（本機版）");
+        expect(toast.items.map(item => item.message)).not.toContain(PUBLISH_OFFER);
+        shareLinks.forget(profileId);
+    });
+
     it("reopening a link the sender recreated watches the new id, even when nothing changed", async () => {
         tripOrigins.markShared(profileId, { id: "abcd1234", key: "old-key" }, received);
         await stubLinkPayload(received);
@@ -1083,15 +1218,14 @@ days:
         expect(tripOrigins.linkFor(profileId)).toEqual({ id: "wxyz9876", key: LINK.key });
     });
 
-    // 兩份都留 lands the editor's draft first, and landing anything drops the standing offer.
+    // 兩份都留 lands the editor's draft first, so the offer has to outlive that save.
     it("keeps both even when the editor's draft was landed just before", async () => {
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
-        const update = store.sharedUpdate;
         await store.saveFromEditor(profileId, received.replace("抵達機場", "先去吃飯"));
 
-        const outcome = await store.keepBothOverSharedUpdate(update);
+        const outcome = await store.keepBothOverSharedUpdate();
 
         expect(outcome?.kind).toBe("landed");
         expect(listProfiles().map(p => p.name)).toEqual(["朋友的行程"]);
@@ -1141,7 +1275,7 @@ days:
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(false);
+        expect(store.sharedUpdateConflicts).toBe(false);
         const outcome = await store.takeSharedUpdate();
         expect(outcome?.kind).toBe("landed");
         const landed = appStorage.get(USER_YAML_KEY) ?? "";
