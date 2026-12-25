@@ -1019,7 +1019,7 @@ days:
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(false);
+        expect(store.sharedUpdateConflicts).toBe(false);
         expect(store.sharedUpdate?.yaml).toContain("抵達車站");
         // Offered, not applied: nothing is written until the user answers.
         expect(appStorage.get(USER_YAML_KEY)).toBe(received);
@@ -1030,10 +1030,66 @@ days:
         await stubLinkPayload(sendersEdit);
         tripOrigins.markShared(profileId, LINK, received);
         appStorage.set(USER_YAML_KEY, received.replace("抵達機場", "先去吃飯"));
+        await store.load();
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(true);
+        expect(store.sharedUpdateConflicts).toBe(true);
+    });
+
+    describe("更新 on a notice raised before this device changed anything", () => {
+        const openTripManagement = vi.fn();
+        const tapUpdate = () => runToastAction(toast.items.find(item => item.action?.label === "更新")!.id);
+
+        beforeEach(async () => {
+            openTripManagement.mockClear();
+            await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
+            tripOrigins.markShared(profileId, LINK, received);
+            await store.checkSharedTripForUpdates(openTripManagement);
+        });
+
+        afterEach(() => clearToastByKey("shared-update"));
+
+        it("takes the update while that is still so", async () => {
+            tapUpdate();
+
+            await vi.waitFor(() => expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站"));
+            expect(openTripManagement).not.toHaveBeenCalled();
+        });
+
+        it.each<[string, () => unknown]>([
+            ["an edit in the app", () => store.addChecklistItem("todo", "本機改的")],
+            ["an AI edit", () => store.applyAiEdit(received.replace("抵達機場", "本機改的"))],
+            ["a save from the YAML editor", () => store.saveFromEditor(profileId, received.replace("抵達機場", "本機改的"))],
+        ])("asks which copy to keep after %s", async (_, edit) => {
+            await edit();
+
+            tapUpdate();
+
+            expect(openTripManagement).toHaveBeenCalledOnce();
+            expect(store.sharedUpdate).not.toBeNull();
+            expect(store.sharedUpdateConflicts).toBe(true);
+            expect(appStorage.get(USER_YAML_KEY)).toContain("本機改的");
+        });
+
+        it("asks which copy to keep while the YAML editor holds an unsaved draft", () => {
+            settingsDraft.yaml = received.replace("抵達機場", "還沒存");
+
+            tapUpdate();
+
+            expect(openTripManagement).toHaveBeenCalledOnce();
+            expect(settingsDraft.yaml).toContain("還沒存");
+            expect(appStorage.get(USER_YAML_KEY)).toBe(received);
+        });
+
+        it("reopening the link and overwriting drops the offer, since that was the newer version", async () => {
+            vi.stubGlobal("confirm", () => true);
+
+            await store.saveFromEditor(profileId, `#h=${LINK.id}.${LINK.key}`);
+
+            expect(appStorage.get(USER_YAML_KEY)).toContain("抵達車站");
+            expect(store.sharedUpdate).toBeNull();
+        });
     });
 
     it("asks nothing for a trip that came from an inline link, which no server holds", async () => {
@@ -1119,7 +1175,7 @@ days:
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
-        expect(store.sharedUpdate?.localChanged).toBe(false);
+        expect(store.sharedUpdateConflicts).toBe(false);
         vi.spyOn(gdriveSync, "sync").mockResolvedValue({ action: "pulled", yaml: received.replace("抵達機場", "另一台裝置改的"), commit: vi.fn() });
 
         await store.syncWithCloud(profileId, received);
@@ -1162,15 +1218,14 @@ days:
         expect(tripOrigins.linkFor(profileId)).toEqual({ id: "wxyz9876", key: LINK.key });
     });
 
-    // 兩份都留 lands the editor's draft first, and landing anything drops the standing offer.
+    // 兩份都留 lands the editor's draft first, so the offer has to outlive that save.
     it("keeps both even when the editor's draft was landed just before", async () => {
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
         tripOrigins.markShared(profileId, LINK, received);
         await store.checkSharedTripForUpdates(() => {});
-        const update = store.sharedUpdate;
         await store.saveFromEditor(profileId, received.replace("抵達機場", "先去吃飯"));
 
-        const outcome = await store.keepBothOverSharedUpdate(update);
+        const outcome = await store.keepBothOverSharedUpdate();
 
         expect(outcome?.kind).toBe("landed");
         expect(listProfiles().map(p => p.name)).toEqual(["朋友的行程"]);
@@ -1220,7 +1275,7 @@ days:
 
         await store.checkSharedTripForUpdates(() => {});
 
-        expect(store.sharedUpdate?.localChanged).toBe(false);
+        expect(store.sharedUpdateConflicts).toBe(false);
         const outcome = await store.takeSharedUpdate();
         expect(outcome?.kind).toBe("landed");
         const landed = appStorage.get(USER_YAML_KEY) ?? "";

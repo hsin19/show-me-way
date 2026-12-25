@@ -4,6 +4,7 @@ import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
 import {
     screen,
     waitFor,
+    within,
 } from "@testing-library/dom";
 import {
     expect,
@@ -426,6 +427,43 @@ test("收件端背景檢查：對方更新連結後，重開就問要不要更�
     await page.user.click(screen.getByRole("button", { name: "更新" }));
 
     await screen.findByRole("heading", { level: 2, name: "測試行程二版" });
+});
+
+test("收件端手動檢查：提示出現後本機也改過，按「更新」會回到行程管理問要保留哪一份", async () => {
+    const page = createPage();
+    const hop: HopStore = { uploaded: "", puts: [], sent: [] };
+    const sharedUrl = await shareOwnTripShort(page, hop);
+    const firstUpload = hop.uploaded;
+    await openTripManagement(page.user);
+    await renameTripInEditor(page, "測試行程二版");
+    await shareTripFromMenu(page);
+    await waitFor(() => expect(status().textContent).toContain("分享連結已更新"));
+    const secondUpload = hop.uploaded;
+
+    becomeFreshDevice();
+    hop.uploaded = firstUpload;
+    mockHop(page, hop);
+    await page.goto(sharedUrl);
+    await screen.findByRole("heading", { level: 2, name: "測試行程" });
+    hop.uploaded = secondUpload;
+    await openTripManagement(page.user);
+    await page.user.click(screen.getByRole("button", { name: "檢查更新" }));
+    // 開機的背景檢查可能先跳出同一則提示；按鈕從「檢查中…」變回來才是手動那次的結果。
+    await screen.findByRole("button", { name: "檢查更新" });
+    await screen.findByText("「測試行程二版」的分享連結有新版本");
+
+    // 存檔後停在行程頁，提示還在。
+    await renameTripInEditor(page, "本機改的行程");
+    await page.user.click(screen.getByRole("button", { name: "更新" }));
+
+    const strip = await screen.findByRole("alertdialog", { name: /這台裝置也改過，請選擇要保留哪一份/ });
+    await page.user.click(within(strip).getByRole("button", { name: /兩份都留/ }));
+    await page.user.click(await screen.findByRole("button", { name: "兩份都留" }));
+
+    await screen.findByRole("heading", { level: 2, name: "本機改的行程（本機版）" });
+    await openTripManagement(page.user);
+    await page.user.click(expander());
+    await screen.findByRole("button", { name: /測試行程二版.*切換/ });
 });
 
 test("短連結匯入：收件端解密後正常匯入，網址片段被清除", async () => {

@@ -162,6 +162,7 @@ let staleWeatherHours = $derived.by(() => {
                         activeTripName={tripStore.data?.trip.name ?? null}
                         profiles={tripStore.profiles}
                         onDone={() => (activeTab = "itinerary")}
+                        onOpen={() => openTools("settings")}
                         onSwitchProfile={id => tripStore.switchProfile(id, () => (activeTab = "itinerary"))}
                         onCreateProfile={() => tripStore.createProfile(() => openTools("settings"))}
                         onDeleteProfile={id => tripStore.deleteProfile(id)}
