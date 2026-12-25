@@ -1,7 +1,7 @@
 /**
  * Parse a plain YYYY-MM-DD as a LOCAL date; anything with a time component goes
- * to native `Date`. Use this, never `new Date(str)`: that parses a plain date as
- * UTC midnight, landing on the previous day (and weekday) west of UTC.
+ * to native `Date`, which reads a plain date as UTC midnight: the previous day (and
+ * weekday) west of UTC.
  */
 export function parseLocalDate(dateStr: string): Date {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
@@ -9,6 +9,7 @@ export function parseLocalDate(dateStr: string): Date {
         const [, y, m, d] = match;
         return new Date(Number(y), Number(m) - 1, Number(d));
     }
+    // eslint-disable-next-line no-restricted-syntax -- not a plain date by now
     return new Date(dateStr);
 }
 
@@ -32,7 +33,7 @@ export function formatDayDate(isoDateStr: string): string {
     return weekday ? `${mmdd}(${weekday})` : mmdd;
 }
 
-/** Counterpart of `parseLocalDate`. Use this, never `toISOString()`, which shifts the day across the UTC line. */
+/** Counterpart of `parseLocalDate`; `toISOString()` shifts the day across the UTC line. */
 export function toLocalIsoDate(date: Date): string {
     const yyyy = date.getFullYear();
     const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -63,7 +64,7 @@ export function getTodayIsoString(): string {
 
 /** A backup's ISO timestamp as a local "06/11(四) 14:30". */
 export function formatBackupTime(savedAt: string): string {
-    const date = new Date(savedAt);
+    const date = parseLocalDate(savedAt);
     if (isNaN(date.getTime())) return savedAt;
     const hh = String(date.getHours()).padStart(2, "0");
     const mm = String(date.getMinutes()).padStart(2, "0");
@@ -77,7 +78,7 @@ export function formatYearMonth(dateStr?: string | null): string {
     if (match) {
         return `${match[1]}.${match[2]}`;
     }
-    const d = new Date(dateStr);
+    const d = parseLocalDate(dateStr);
     if (!isNaN(d.getTime())) {
         const y = d.getFullYear();
         const m = String(d.getMonth() + 1).padStart(2, "0");

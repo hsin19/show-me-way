@@ -6,7 +6,7 @@ import {
 } from "node:url";
 
 /*
- * Lets plain `node` run scripts that import from `src/lib`: Node 24 strips the types, but
+ * Lets plain `node` run scripts that import from `src/lib`: Node strips the types, but
  * not the two things the app's code leans on Vite for — the `$lib` alias and extensionless
  * relative imports. Preloaded with `node --import`, so it touches nothing outside those
  * script runs; `vite`, vitest and the build resolve imports on their own.

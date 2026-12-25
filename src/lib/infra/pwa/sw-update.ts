@@ -7,6 +7,7 @@
 // Offline — the flagship scenario — update() rejects; swallow it and retry on
 // the next check.
 
+// eslint-disable-next-line no-restricted-imports -- browser-only, and the update toast has no caller above it to raise it
 import { showToast } from "$lib/stores/toast.svelte";
 import { registerSW } from "virtual:pwa-register";
 

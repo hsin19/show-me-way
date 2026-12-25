@@ -1,3 +1,7 @@
+import {
+    type ItineraryDocument,
+    MARKDOWN_PATHS,
+} from "$lib/domain/trip-schema";
 import { FIXTURE_YAML } from "$lib/testing/fixture-trip";
 import {
     screen,
@@ -55,6 +59,57 @@ test("行程敘述的 Markdown 連結只顯示標籤，粗體成為真正的 str
     expect(screen.getByText("粗體提醒").tagName).toBe("STRONG");
     expect(screen.getByText('12"×12"').tagName).toBe("CODE");
     expect(screen.getByText("斜體").tagName).toBe("EM");
+});
+
+type Full<T> = T extends (infer U)[] ? Full<U>[] : T extends object ? { [K in keyof T]-?: Full<T[K]>; } : T;
+
+/** Every text field of an event or a hotel holding its own path in bold. */
+function boldEntry(at: string, start: string, end: string): Full<ItineraryDocument>["days"][number]["timeline"][number] & { start: string; end: string; } {
+    const bold = (field: string) => `**${at}.${field}**`;
+    const place = { localName: "場所", mapLink: "https://maps.app.goo.gl/x" };
+    return {
+        ...place,
+        time: "09:00",
+        start,
+        end,
+        title: bold("title"),
+        type: "standard",
+        desc: bold("desc"),
+        status: "done",
+        bullets: [bold("bullets")],
+        address: bold("address"),
+        stops: [{ ...place, name: bold("stops[].name") }],
+        links: [{ label: bold("links[].label"), url: "https://example.com" }],
+        attachments: [{ label: bold("attachments[].label"), fileId: "f" }],
+        alternatives: [{ ...place, title: bold("alternatives[].title"), note: bold("alternatives[].note") }],
+    };
+}
+
+// `Full` makes a field added to the schema a type error here until this trip carries it.
+const EVERY_FIELD: Full<ItineraryDocument> = {
+    trip: { name: "**trip.name**", id: "t-fixture", lang: "ja", mapProvider: "google", city: "", hotels: [boldEntry("trip.hotels[]", "2099-01-01", "2099-01-02")], attachments: [{ label: "**trip.attachments[].label**", fileId: "f" }] },
+    days: [{ date: "2099-01-01", title: "**days[].title**", pace: "**days[].pace**", city: "", timeline: [boldEntry("days[].timeline[]", "2099-01-01T09:00", "2099-01-01T10:00")] }],
+    todo: [{ text: "**todo[].text**", checked: false }],
+    packing: [{ text: "**packing[].text**", checked: false }],
+};
+
+test("畫成 Markdown 的欄位，就是 schema 說支援 Markdown 的那些", async () => {
+    const rendered = new Set<string>();
+    async function readScreen() {
+        for (const toggle of screen.queryAllByRole("button", { name: /備案地點/ })) await user.click(toggle);
+        for (const { textContent } of document.querySelectorAll("strong")) if (/^(trip|days|todo|packing)\b/.test(textContent)) rendered.add(textContent);
+    }
+    // JSON is YAML.
+    const { user } = await launchApp(JSON.stringify(EVERY_FIELD));
+    await waitFor(firstDayChip);
+    await readScreen();
+    await user.click(firstDayChip());
+    await readScreen();
+    await user.click(navTab("工具"));
+    await screen.findByText("todo[].text");
+    await readScreen();
+
+    expect([...rendered].sort(), "用 <RichText> 的欄位要在 trip-schema.ts 的說明裡帶 MARKDOWN_HINT，沒用的不能帶：trip:validate 和給 Gemini 的規則都照 schema 走").toEqual([...MARKDOWN_PATHS].sort());
 });
 
 test("javascript: 連結不會成為可點連結，整段維持字面文字", async () => {

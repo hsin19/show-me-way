@@ -190,7 +190,7 @@ function stampReconnectPrompt(day: string | null): void {
 type PlaceOutcome = Placement | { kind: "failed"; };
 
 export class TripStore {
-    data = $state<TripData | null>(null);
+    private shown = $state<TripData | null>(null);
     isLoading = $state(true);
     loadError = $state<string | null>(null);
     profiles = $state<ProfileInfo[]>([]);
@@ -216,6 +216,16 @@ export class TripStore {
     private lastSharedCheckAt = 0;
     /** Set by dismissing the prompt, cleared by the next foreground or explicit save. */
     private publishPromptDeclined = false;
+
+    /** The trip on screen. Putting another trip or version here drops the YAML editor's draft: it was written against the one replaced, and saving it would quietly undo the change. */
+    get data(): TripData | null {
+        return this.shown;
+    }
+
+    set data(next: TripData | null) {
+        this.shown = next;
+        settingsDraft.yaml = null;
+    }
 
     prepDone = $derived(this.data ? [...this.data.todo, ...this.data.packing].filter(i => i.checked).length : 0);
     prepTotal = $derived(this.data ? this.data.todo.length + this.data.packing.length : 0);
@@ -256,7 +266,6 @@ export class TripStore {
     }
 
     async load(): Promise<void> {
-        settingsDraft.yaml = null;
         this.isLoading = true;
         this.loadError = null;
         try {
@@ -416,8 +425,6 @@ export class TripStore {
             return null;
         }
         this.data = data;
-        // Drafted against the trip this replaces; saving it would quietly undo the edit.
-        settingsDraft.yaml = null;
         this.notePendingPublish(written.profileId);
         return written.profileId;
     }
@@ -442,8 +449,6 @@ export class TripStore {
         if (!written) return false;
         const profileIdAtEdit = written.profileId;
         this.data = parsed;
-        // Written against the version just replaced; saving it would quietly undo the edit.
-        settingsDraft.yaml = null;
         this.notePendingPublish(profileIdAtEdit);
         weatherStore.loadTrip(parsed.days, parsed.trip.city);
         if (previousYaml) {
@@ -465,7 +470,6 @@ export class TripStore {
                     }
                     if (!this.replaceActiveTrip(restored)) return;
                     this.data = restored;
-                    settingsDraft.yaml = null;
                     this.notePendingPublish(profileIdAtEdit);
                     weatherStore.loadTrip(restored.days, restored.trip.city);
                     showToast("已復原為套用前的行程");

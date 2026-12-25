@@ -6,6 +6,7 @@ import {
     serializeToYaml,
     type TripData,
 } from "$lib/domain/trip";
+import { MARKDOWN_PATHS } from "$lib/domain/trip-schema";
 import {
     DAY_ROLLOVER_HOUR,
     splitDayDate,
@@ -93,6 +94,20 @@ export function buildItineraryContext(tripData: TripData): string {
     return serializeToYaml(tripData);
 }
 
+// An event and a hotel are one shape, and so are the two checklists.
+const SHARED_SHAPES: Record<string, string> = { timeline: "事件與住宿的", hotels: "事件與住宿的", todo: "todo 與 packing 的", packing: "todo 與 packing 的" };
+
+/** `MARKDOWN_PATHS` as rule 8 says it: 「事件與住宿的 desc、bullets，alternatives 的 note，…」. */
+function markdownFieldList(): string {
+    const fields = new Map<string, Set<string>>();
+    for (const path of MARKDOWN_PATHS) {
+        const [field = "", list = ""] = path.replaceAll("[]", "").split(".").reverse();
+        const owner = SHARED_SHAPES[list] ?? `${list} 的`;
+        fields.set(owner, (fields.get(owner) ?? new Set()).add(field));
+    }
+    return [...fields].map(([owner, names]) => `${owner} ${[...names].join("、")}`).join("，");
+}
+
 function buildSystemInstruction(itineraryYaml: string, currentDateTime: string): string {
     return [
         "你是「ShowMeWay」旅遊行程 App 的 AI 助手。請依據以下使用者的行程資料（YAML 格式）協助查詢與編輯行程。",
@@ -106,9 +121,8 @@ function buildSystemInstruction(itineraryYaml: string, currentDateTime: string):
         "6. 指定要改的對象：事件用 date（它目前所在那天的日期）加 title（目前的標題）；當天資訊用 date；住宿用 title（同名時再加 date＝入住日）；待辦或打包項目用 list（todo 或 packing）加 text（目前的文字）。title 與 text 照抄原文，太長時只寫開頭一段、足以分辨是哪一個即可。新增或搬移事件可用 after 指定排在哪個事件之後，不給就依時間排。",
         "7. 僅在確實要修改行程時才呼叫 edit_itinerary；單純回答問題時不要呼叫，直接用文字回覆即可。",
         // Without rule 8 the model writes bare URLs, which markdown.ts renders as
-        // literal text rather than links. The field list is hand-kept: it must name
-        // exactly the fields RichText renders, and nothing checks that it does.
-        "8. 事件與住宿的 desc、bullets，alternatives 的 note，todo 與 packing 的 text 支援 Markdown：連結一律寫成 [說明文字](https://…)，不要放裸網址；可用 **粗體**、*斜體*、`等寬`，寫成多行時也可以用條列（- 或 1.）。其餘欄位（title、pace、address 等）不支援，請寫純文字。",
+        // literal text rather than links.
+        `8. ${markdownFieldList()} 支援 Markdown：連結一律寫成 [說明文字](https://…)，不要放裸網址；可用 **粗體**、*斜體*、\`等寬\`，寫成多行時也可以用條列（- 或 1.）。其餘欄位（title、pace、address 等）不支援，請寫純文字。`,
         // Rule 9: `56*36*23` parses as emphasis, here and in CommonMark alike, so
         // a size written that way loses its asterisks and italicizes the middle.
         "9. 在支援 Markdown 的欄位裡，尺寸與乘號請用 × 或反斜線跳脫（56×36×23 或 56\\*36\\*23），不要寫成 56*36*23，否則會被讀成斜體。",
