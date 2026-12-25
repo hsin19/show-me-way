@@ -39,7 +39,7 @@ export default defineConfig({
     ],
     webServer: {
         // Builds by default so `pnpm run test:e2e` is self-contained. `check` sets
-        // E2E_SKIP_BUILD because it runs `build` on the line immediately before —
+        // E2E_SKIP_BUILD because it runs `ci`, whose last step is `build`, immediately before —
         // that adjacency is the ONLY thing making a stale dist/ impossible, so do
         // not set the flag anywhere the build is not guaranteed to have just run.
         command: process.env.E2E_SKIP_BUILD
