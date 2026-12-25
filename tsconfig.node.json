@@ -34,6 +34,7 @@
    */
   "include": [
     "vite.config.ts",
+    "vite.shared.ts",
     "vitest.config.ts",
     "pwa-assets.config.ts",
     "playwright.config.ts",

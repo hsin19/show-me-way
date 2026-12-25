@@ -36,12 +36,6 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
 
-      - name: Cache dprint plugins
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/dprint
-          key: dprint-${{ runner.os }}-${{ hashFiles('.dprint.jsonc') }}
-
       - name: Install dependencies
         id: install
         run: pnpm install --frozen-lockfile

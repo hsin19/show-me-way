@@ -690,7 +690,7 @@ describe("serializeToYaml 與 round-trip", () => {
         }
     });
 
-    // public/itinerary*.yaml sit outside dprint, so nothing else keeps the template in
+    // `vp fmt` skips public/itinerary*.yaml, so nothing else keeps the template in
     // the form a save writes. It has no trip.id on purpose: each device mints its own.
     it("範本行程就是存檔後的樣子（除了每台裝置自己產生的 trip.id）", () => {
         const saved = serializeToYaml(validateYaml(templateYaml)).replace(/^ {2}id: .*\n/m, "");

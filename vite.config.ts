@@ -19,6 +19,7 @@ import {
     type ResolvedConfig,
     type ViteDevServer,
 } from "vite-plus";
+import { fmt } from "./vite.shared.ts";
 
 const basePath = process.env.BASE_PATH?.replace(/^\/+|\/+$/g, "");
 const base = basePath ? `/${basePath}/` : "/";
@@ -276,14 +277,16 @@ export default defineConfig({
             },
         }),
     ],
-    // ESLint lints, because Oxlint cannot read a component's template, and dprint formats: a stray
-    // `vp check --fix` must do neither.
-    check: { fmt: false, lint: false },
+    // Both have a writer of their own: `schema:check` compares the schema with what the generator
+    // writes, and a trip keeps the form a save gives it.
+    fmt: { ...fmt, svelte: true, ignorePatterns: ["schema/showmeway-schema.json", "public/itinerary*.yaml"] },
+    // ESLint lints, because Oxlint cannot read a component's template.
+    check: { lint: false },
     // The pre-commit hook (.vite-hooks/pre-commit). Every file matches one of the last two globs, never
     // both: globs run side by side, and two commands writing one file at once lose each other's changes.
     staged: {
         "src/lib/domain/trip-schema.ts": ["pnpm run schema:gen", "git add schema/showmeway-schema.json"],
-        "*.{js,ts,svelte}": ["eslint --fix", "dprint fmt --allow-no-files"],
-        "!(*.{js,ts,svelte})": "dprint fmt --allow-no-files",
+        "*.{js,ts,svelte}": ["eslint --fix", "vp fmt"],
+        "!(*.{js,ts,svelte})": "vp fmt --no-error-on-unmatched-pattern",
     },
 });
