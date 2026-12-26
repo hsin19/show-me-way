@@ -22,15 +22,9 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # Merges a green Dependabot PR through the shared workflow in hsin19/actions;
-  # `needs` is what "green" means here, and a PR whose main moved is rebased and
-  # gated again instead (that repo's README). Groups ending in -manual are skipped
+  # `needs` is what "green" means here. That repo's README says what is rebased
+  # first, and how to make AUTOMERGE_TOKEN. Groups ending in -manual are skipped
   # (dependabot.yml says why); a red PR is left for a human.
-  #
-  # AUTOMERGE_TOKEN, not GITHUB_TOKEN, because a GITHUB_TOKEN push never starts
-  # another workflow and the merge must trigger deploy.yml. It lives in the
-  # *Dependabot* secret store (Dependabot-triggered runs see no other), and is a
-  # fine-grained PAT on this repo with contents and pull requests read/write and
-  # no expiration: an expired token stops merging silently while CI stays green.
   auto-merge:
     needs: [check]
     uses: hsin19/actions/.github/workflows/dependabot-automerge.yml@v1
