@@ -476,7 +476,7 @@
         {:else}
             <ul class="mt-1.5 space-y-1.5">
                 {#each yamlBackups as backup (backup.savedAt)}
-                    {@const tripName = tripNameFromYaml(backup.yaml)}
+                    {const tripName = $derived(tripNameFromYaml(backup.yaml))}
                     <li>
                         {#if confirmingBackupSavedAt === backup.savedAt}
                             <ConfirmBar

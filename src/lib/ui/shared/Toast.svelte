@@ -44,7 +44,7 @@
     class="pointer-events-none fixed bottom-[calc(96px+var(--safe-bottom))] inset-x-0 px-4 z-[2000] flex flex-col items-center gap-2"
 >
     {#each toast.items as item (item.id)}
-        {@const Icon = ICONS[item.kind]}
+        {const Icon = $derived(ICONS[item.kind])}
         <div
             animate:flip={{ duration: moveMs() }}
             in:fly={{ y: 12, duration: moveMs() }}

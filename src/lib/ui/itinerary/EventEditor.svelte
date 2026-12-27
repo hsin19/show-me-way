@@ -452,7 +452,7 @@
     {#if entry.links?.length}
         {@render section("連結")}
         {#each entry.links as link, i (link)}
-            {@const kind = LINK_KINDS[kindOf(link)]}
+            {const kind = $derived(LINK_KINDS[kindOf(link)])}
             <div class="flex items-start gap-1 py-1 border-b border-line last:border-b-0">
                 <div class="flex-1 min-w-0">
                     <label class="flex items-center gap-2">

@@ -148,7 +148,7 @@
 </script>
 
 {#snippet editingHeader(edited: TripData["trip"])}
-    {@const tripError = tripEdit.errors.get(edited)}
+    {const tripError = $derived(tripEdit.errors.get(edited))}
     <div class="panel rounded-2xl p-6 mb-6 ring-1 ring-accent/40">
         <input
             aria-label="行程名稱"
@@ -399,8 +399,8 @@
 {:else if phase === "during" && (todayDay || tonightHotel)}
     <div class="space-y-3 mb-6">
         {#if todayDay}
-            {@const today = todayDay}
-            {@const date = splitDayDate(today.date)}
+            {const today = $derived(todayDay)}
+            {const date = $derived(splitDayDate(today.date))}
             <button
                 onclick={() => onSelectDay(today.day)}
                 class="w-full panel rounded-xl p-3.5 flex items-center gap-3 text-left hover:bg-tint-2 transition cursor-pointer"
@@ -429,7 +429,7 @@
             </button>
         {/if}
         {#if tonightHotel}
-            {@const hotel = tonightHotel}
+            {const hotel = $derived(tonightHotel)}
             <div class="panel rounded-xl p-3.5 flex items-center gap-3">
                 <BedDouble size={16} class="shrink-0 text-accent" aria-hidden="true" />
                 <span class="flex-1 min-w-0">
@@ -461,9 +461,9 @@
 
 <div class="space-y-2">
     {#each days as day (day.day)}
-        {@const weather = weatherFor(day)}
-        {@const date = splitDayDate(day.date)}
-        {@const isToday = day.date === todayIso}
+        {const weather = $derived(weatherFor(day))}
+        {const date = $derived(splitDayDate(day.date))}
+        {const isToday = $derived(day.date === todayIso)}
         <button
             onclick={() => onSelectDay(day.day)}
             aria-current={isToday ? "date" : undefined}

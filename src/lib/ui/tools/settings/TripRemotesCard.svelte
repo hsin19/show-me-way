@@ -292,10 +292,11 @@
                                 "
                             >
                                 {#if sharedUpdate}
-                                    {@const nextStep =
+                                    {const nextStep = $derived(
                                         cloudAction.kind === "conflict"
                                             ? "請先處理雲端衝突"
-                                            : "請先在上方處理"}
+                                            : "請先在上方處理",
+                                    )}
                                     {sharedUpdate.conflicts
                                         ? `對方有新版本且本機也改過，${nextStep}`
                                         : `對方有新版本，${nextStep}`}
