@@ -55,7 +55,7 @@
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "knip": "^6.57.0",
-    "svelte": "^5.61.1",
+    "svelte": "^5.62.0",
     "svelte-check": "^4.8.1",
     "svelte-eslint-parser": "^1.13.0",
     "tailwindcss": "^4.3.5",
