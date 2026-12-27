@@ -183,9 +183,9 @@
   cache, so a fresh install shows nothing here until the first sync restores it.
 -->
 {#snippet statusBadges(profileId: string)}
-    {@const synced = gdriveSync.cloudFileId(profileId) !== null}
-    {@const shared = shareLinks.forTrip(profileId) !== null}
-    {@const received = tripOrigins.isShared(profileId)}
+    {const synced = $derived(gdriveSync.cloudFileId(profileId) !== null)}
+    {const shared = $derived(shareLinks.forTrip(profileId) !== null)}
+    {const received = $derived(tripOrigins.isShared(profileId))}
     {#if synced || shared || received}
         <span class="shrink-0 flex items-center gap-1 text-text-muted">
             {#if synced}
@@ -242,15 +242,16 @@
             <!-- 1. 本機其他行程 (日期近者優先) -->
             {#each sortedProfiles as profile (profile.id)}
                 {#if confirmingDeleteProfileId === profile.id}
-                    {@const cloudCopy = gdriveSync.cloudCopyFor(
-                        profile.id,
-                        parkedProfileYaml(profile.id) ?? "",
+                    {const cloudCopy = $derived(
+                        gdriveSync.cloudCopyFor(profile.id, parkedProfileYaml(profile.id) ?? ""),
                     )}
                     <!-- Deleting only forgets the link's update credential (TripStore.forgetSlot); the
                          ciphertext stays behind, so say so or the delete reads like a revoke. -->
-                    {@const linkNote = shareLinks.forTrip(profile.id)
-                        ? "分享連結不會因此失效，拿到連結的人仍可開啟最後一版（最長一年）；要先撤銷，請切換到這個行程，在「行程管理」撤銷。"
-                        : ""}
+                    {const linkNote = $derived(
+                        shareLinks.forTrip(profile.id)
+                            ? "分享連結不會因此失效，拿到連結的人仍可開啟最後一版（最長一年）；要先撤銷，請切換到這個行程，在「行程管理」撤銷。"
+                            : "",
+                    )}
                     <ConfirmBar
                         message={(cloudCopy === "kept"
                             ? `要從本機刪除「${profile.name}」嗎？Google Drive 仍保留一份，之後可從雲端再載入。`

@@ -114,7 +114,7 @@
 {/snippet}
 
 {#snippet editing(day: DayItinerary)}
-    {@const dayError = tripEdit.errors.get(day)}
+    {const dayError = $derived(tripEdit.errors.get(day))}
     <div class="panel rounded-2xl p-5 mb-6 ring-1 ring-accent/40">
         <input
             aria-label="這天的標題"
@@ -246,7 +246,7 @@
         {/if}
 
         {#each dayData.timeline as event, i (event._id ?? `${event.start ?? event.time}${event.title}`)}
-            {@const timeStatus = eventStatuses?.[i] ?? null}
+            {const timeStatus = $derived(eventStatuses?.[i] ?? null)}
             <!-- A manual check-in fades the card as "past" does; EventCard drops the
              "current" ring for it, so the two cannot contradict each other. -->
             <div

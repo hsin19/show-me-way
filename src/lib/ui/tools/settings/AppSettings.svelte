@@ -139,7 +139,7 @@
          mutually exclusive values, and arrow keys should move between them. -->
     <div role="radiogroup" aria-label="外觀主題" class="flex gap-2">
         {#each THEMES as option (option.id)}
-            {@const selected = theme.pref === option.id}
+            {const selected = $derived(theme.pref === option.id)}
             <button
                 type="button"
                 role="radio"
