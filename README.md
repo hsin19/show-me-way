@@ -32,7 +32,7 @@ pnpm check:slim  # 每次改完跑：format、lint、型別、單元測試、bui
 pnpm check       # 開 PR 前跑：再加上 e2e，就是 CI 跑的全部
 ```
 
-`vite.shared.ts`（排版）和 `eslint.shared.js`（Svelte 專案的 lint 規則）在我的每個 TypeScript 專案都一樣，正本在 [hsin19/actions](https://github.com/hsin19/actions)。那裡的 `lint-repo` 會比對這裡的複本，也檢查 workflow；`pnpm run lint:repo` 就是跑它，要先裝 [uv](https://docs.astral.sh/uv/)。
+`vite.shared.ts`（排版）和 `eslint.shared.js`（Svelte 專案的 lint 規則）在我的每個 TypeScript 專案都一樣，正本在 [hsin19/repolint](https://github.com/hsin19/repolint)，它會比對這裡的複本，也檢查 workflow 和文件；`pnpm run lint:repo` 就是跑它，要先裝 [uv](https://docs.astral.sh/uv/)。
 
 ## 設定你的行程
 
