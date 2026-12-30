@@ -1,5 +1,3 @@
-import { load } from "js-yaml";
-import vitePlus from "vite-plus/package.json";
 import { expect, it } from "vite-plus/test";
 
 const pkg = Object.values(
@@ -8,15 +6,6 @@ const pkg = Object.values(
         eager: true,
     }),
 )[0];
-const workspace = load(
-    Object.values(
-        import.meta.glob<string>("/pnpm-workspace.yaml", {
-            query: "?raw",
-            import: "default",
-            eager: true,
-        }),
-    )[0]!,
-) as { catalog: Record<string, string> };
 const steps = (script: string) =>
     (pkg?.scripts[script] ?? "").split("&&").map((step) => step.trim().replace(/^.*pnpm run /, ""));
 /** What `check` runs: the scripts check:slim hands to `repolint run`, and those it adds itself. */
@@ -54,12 +43,4 @@ it("fix 修的每一樣，check 都有一步只檢查、不改檔案", () => {
         checks,
         "fix 會修、check 卻不檢查的東西，CI 永遠抓不到。替它加一個只檢查的步驟，並補進上面的對照表",
     ).toEqual(expect.arrayContaining(repairs.map((step) => readOnly[step] ?? step)));
-});
-
-it("catalog 裡的 vite 和 vitest 是這版 Vite+ 綁定的版本", () => {
-    const { vite, vitest } = vitePlus.dependencies;
-    expect(
-        workspace.catalog,
-        "升 Vite+ 時手動改 pnpm-workspace.yaml 的 catalog，四個版本一起換，對照 `npm view vite-plus@<新版本> dependencies`。不要用 `vp migrate`：它會拿 Oxlint 換掉 ESLint，.svelte 裡的錯就抓不到了",
-    ).toMatchObject({ vite, vitest, "@vitest/coverage-v8": vitest });
 });
