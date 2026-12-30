@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@lucide/svelte": "^1.94.0",
+    "@lucide/svelte": "^1.95.0",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -52,7 +52,7 @@
     "@vitest/coverage-v8": "catalog:",
     "eslint": "^10.17.0",
     "eslint-plugin-svelte": "^3.24.1",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "happy-dom": "^21.0.4",
     "knip": "^6.57.0",
     "svelte": "^5.63.0",
