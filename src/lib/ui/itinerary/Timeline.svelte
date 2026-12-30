@@ -172,9 +172,11 @@
                         dayDate={day.date}
                         error={tripEdit.errors.get(event)}
                         onMoveUp={i > 0 ? () => moveItem(day.timeline, i, -1) : undefined}
-                        onMoveDown={i < day.timeline.length - 1
-                            ? () => moveItem(day.timeline, i, 1)
-                            : undefined}
+                        onMoveDown={
+                            i < day.timeline.length - 1
+                                ? () => moveItem(day.timeline, i, 1)
+                                : undefined
+                        }
                         onInsertBelow={() => day.timeline.splice(i + 1, 0, newEvent(day.date))}
                         onRemove={() => day.timeline.splice(i, 1)}
                         {moveTargets}
@@ -245,7 +247,9 @@
             )}
         {/if}
 
-        {#each dayData.timeline as event, i (event._id ?? `${event.start ?? event.time}${event.title}`)}
+        {#each
+            dayData.timeline as event, i (event._id ?? `${event.start ?? event.time}${event.title}`)
+        }
             {const timeStatus = $derived(eventStatuses?.[i] ?? null)}
             <!-- A manual check-in fades the card as "past" does; EventCard drops the
              "current" ring for it, so the two cannot contradict each other. -->

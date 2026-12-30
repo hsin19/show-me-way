@@ -162,9 +162,11 @@
     <!-- No line break before the fullwidth parenthesis: Svelte would keep the
          whitespace and zh-TW punctuation must sit flush against the text. -->
     <p class="text-[11px] text-text-muted mt-2.5 leading-normal">
-        {activeHint}{#if theme.pref === "system"}<span class="text-text-secondary">
+        {activeHint}{#if theme.pref === "system"}
+            <span class="text-text-secondary">
                 （目前為{theme.resolved === "dark" ? "深色" : "淺色"}）
-            </span>{/if}
+            </span>
+        {/if}
     </p>
 </section>
 
@@ -361,11 +363,7 @@
                 type="button"
                 onclick={onclear}
                 disabled={stats.keyCount === 0}
-                class="
-                    -my-2 -mr-1 px-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[11px] font-bold underline
-                    text-accent hover:text-accent/80 cursor-pointer
-                    disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed
-                "
+                class="-my-2 -mr-1 px-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[11px] font-bold underline text-accent hover:text-accent/80 cursor-pointer disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
             >
                 清除
             </button>
@@ -483,7 +481,8 @@
                 class="text-xs bg-tint-1/60 p-3 rounded-xl border border-line-faint text-text-primary space-y-1.5"
             >
                 <div>
-                    點擊瀏覽器上方 <strong>網址列右側</strong> 的「安裝圖示」（電腦版 Chrome / Edge 或部分手機瀏覽器）。
+                    點擊瀏覽器上方 <strong>網址列右側</strong> 的「安裝圖示」（電腦版 Chrome / Edge
+                    或部分手機瀏覽器）。
                 </div>
                 <div class="text-text-muted text-[11px]">
                     若未顯示圖示，亦可點擊選單 (⋮) ➔ 選取 <strong>「安裝應用程式」</strong> 或
@@ -503,10 +502,7 @@
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            class="
-                -m-2 min-h-[44px] min-w-[44px] flex items-center justify-center
-                text-text-muted hover:text-text-primary transition-colors
-            "
+            class="-m-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-text-muted hover:text-text-primary transition-colors"
             aria-label="GitHub 專案庫"
         >
             <GitHubIcon size={16} aria-hidden="true" />
@@ -515,23 +511,25 @@
     <div class="mb-1.5">
         <a
             href="{import.meta.env.BASE_URL}privacy"
-            class="
-                text-xs text-text-muted hover:text-text-primary transition-colors
-                inline-flex items-center gap-1 min-h-[44px]
-            "
+            class="text-xs text-text-muted hover:text-text-primary transition-colors inline-flex items-center gap-1 min-h-[44px]"
         >
             隱私權政策
             <ChevronRight size={12} aria-hidden="true" />
         </a>
     </div>
     <p class="text-[11px] text-text-muted leading-normal">
-        版本：{#if commitUrl}<a
+        版本：{#if commitUrl}
+            <a
                 href={commitUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="underline decoration-dotted underline-offset-2 hover:text-text-primary transition-colors"
             >
                 {APP_VERSION}
-            </a>{:else}{APP_VERSION}{/if} · {formatBuildDate()}
+            </a>
+        {:else}
+            {APP_VERSION}
+        {/if}
+        · {formatBuildDate()}
     </p>
 </section>

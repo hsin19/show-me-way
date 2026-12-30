@@ -28,23 +28,13 @@
 >
     <a
         href={import.meta.env.BASE_URL}
-        class="
-            shrink-0 self-start -ml-2 mb-2 min-h-[44px] px-2 inline-flex items-center gap-1 rounded-xl
-            text-xs font-bold text-text-secondary hover:text-text-primary transition-colors
-        "
+        class="shrink-0 self-start -ml-2 mb-2 min-h-[44px] px-2 inline-flex items-center gap-1 rounded-xl text-xs font-bold text-text-secondary hover:text-text-primary transition-colors"
     >
         <ChevronLeft size={16} aria-hidden="true" />回到 App
     </a>
 
     <article
-        class="
-            panel rounded-2xl p-5 flex-1 min-h-0 overflow-y-auto overscroll-contain text-sm leading-relaxed text-text-secondary break-words
-            [&_h2]:mt-8 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-text-primary
-            [&_section>p]:my-2 [&_section>ul]:my-2 [&_section>ul]:list-disc [&_section>ul]:space-y-2 [&_section>ul]:pl-5
-            [&_strong]:font-semibold [&_strong]:text-text-primary
-            [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2
-            [&_code]:rounded [&_code]:bg-tint-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-accent
-        "
+        class="panel rounded-2xl p-5 flex-1 min-h-0 overflow-y-auto overscroll-contain text-sm leading-relaxed text-text-secondary break-words [&_h2]:mt-8 [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-text-primary [&_section>p]:my-2 [&_section>ul]:my-2 [&_section>ul]:list-disc [&_section>ul]:space-y-2 [&_section>ul]:pl-5 [&_strong]:font-semibold [&_strong]:text-text-primary [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-tint-2 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-accent"
     >
         <header class="border-b border-line-faint pb-4">
             <h1 class="text-xl font-extrabold tracking-tight text-text-primary">
@@ -107,7 +97,8 @@
             <ul>
                 <li>
                     <code>https://www.googleapis.com/auth/drive.file</code>：僅用於在您自己的 Google
-                    Drive 建立與管理名為 <code>ShowMeWay</code>
+                    Drive 建立與管理名為
+                    <code>ShowMeWay</code>
                     的專屬資料夾（每趟行程一個子資料夾，存放行程檔案與附件），以備份及同步您的行程檔案，並存放您在
                     App 中主動選擇上傳的附件。<strong>
                         本應用程式無法且絕不會存取您雲端硬碟中的其他非本應用程式建立的檔案。
@@ -125,8 +116,8 @@
                 <strong>
                     Google API 政策遵循聲明 (Google API Services User Data Policy Compliance)：
                 </strong><br />
-                ShowMeWay's use and transfer to any other app of information received from Google APIs
-                will adhere to the
+                ShowMeWay's use and transfer to any other app of information received from Google
+                APIs will adhere to the
                 <a
                     href="https://developers.google.com/terms/api-services-user-data-policy"
                     target="_blank"
@@ -167,8 +158,8 @@
             </p>
             <div class="my-3 rounded-lg border border-line-faint bg-well p-3">
                 <strong>解密金鑰只存在於連結網址的片段</strong>（<code>#</code>
-                之後的部分）。依照瀏覽器規範，網址片段不會隨任何網路請求送出，因此該短連結服務及其 CDN
-                只會看到<strong>無法解讀的密文</strong>。<br /><br />
+                之後的部分）。依照瀏覽器規範，網址片段不會隨任何網路請求送出，因此該短連結服務及其
+                CDN 只會看到<strong>無法解讀的密文</strong>。<br /><br />
                 相對地，這也代表<strong>
                     任何取得完整連結的人都能解密並讀取該行程
                 </strong>，請只分享給您信任的對象。
@@ -188,7 +179,8 @@
                     </strong>），好讓您的其他裝置更新同一條連結，而不是各自產生一條；該檔案本來就存有您的完整行程，且此屬性僅本應用程式讀得到。
                 </li>
                 <li>
-                    密文會在最後一次更新後 <strong>
+                    密文會在最後一次更新後
+                    <strong>
                         一年
                     </strong>自動刪除，屆時該連結將失效。您也可以隨時在「行程管理」撤銷分享連結，服務上的密文會立即刪除。<strong>
                         刪除行程或重置本機資料不會撤銷分享連結

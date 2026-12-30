@@ -63,8 +63,11 @@
     {:else}
         <div class="mt-2 flex items-center justify-between gap-2">
             <span class="text-[11px] text-text-muted">
-                {#if current >= 0}第 {current + 1} / {hunkStarts.length} 處{:else}共 {hunkStarts.length}
-                    處變更{/if}
+                {#if current >= 0}
+                    第 {current + 1} / {hunkStarts.length} 處
+                {:else}
+                    共 {hunkStarts.length} 處變更
+                {/if}
             </span>
             <div class="flex items-center gap-1">
                 <button

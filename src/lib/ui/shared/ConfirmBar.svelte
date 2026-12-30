@@ -78,10 +78,7 @@
             type="button"
             bind:this={cancelEl}
             onclick={oncancel}
-            class="
-                flex-1 min-h-[44px] rounded-lg bg-tint-2 text-text-secondary text-xs font-bold
-                border border-card-border hover:bg-tint-3 transition duration-200 cursor-pointer
-            "
+            class="flex-1 min-h-[44px] rounded-lg bg-tint-2 text-text-secondary text-xs font-bold border border-card-border hover:bg-tint-3 transition duration-200 cursor-pointer"
         >
             {cancelLabel}
         </button>

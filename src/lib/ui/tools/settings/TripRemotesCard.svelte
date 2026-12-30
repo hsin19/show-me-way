@@ -370,9 +370,8 @@
                         </div>
                         {#if shareLink && shareLinkUrl}
                             <p class="text-[11px] text-text-muted leading-snug mt-0.5">
-                                建立於 {formatBackupTime(shareLink.createdAt)}，最後更新 {formatBackupTime(
-                                    shareLink.updatedAt,
-                                )}{shareLink.expiresAt
+                                建立於 {formatBackupTime(shareLink.createdAt)}，最後更新
+                                {formatBackupTime(shareLink.updatedAt)}{shareLink.expiresAt
                                     ? `，有效至 ${shareLink.expiresAt.slice(0, 10)}`
                                     : ""}。
                             </p>

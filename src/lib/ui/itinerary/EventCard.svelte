@@ -159,7 +159,13 @@
         </ul>
     {/if}
 
-    {#if event.localName || event.mapLink || event.address || (event.links && event.links.length > 0) || (event.attachments && event.attachments.length > 0)}
+    {#if
+        event.localName ||
+        event.mapLink ||
+        event.address ||
+        (event.links && event.links.length > 0) ||
+        (event.attachments && event.attachments.length > 0)
+    }
         <div class="flex flex-wrap gap-2 mt-3 pt-3 border-t border-line">
             <PlaceActions
                 title={event.title}

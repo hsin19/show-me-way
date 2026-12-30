@@ -177,7 +177,8 @@
                         onDone={() => (activeTab = "itinerary")}
                         onOpen={() => openTools("settings")}
                         onSwitchProfile={(id) =>
-                            tripStore.switchProfile(id, () => (activeTab = "itinerary"))}
+                            tripStore.switchProfile(id, () => (activeTab = "itinerary"))
+                        }
                         onCreateProfile={() => tripStore.createProfile(() => openTools("settings"))}
                         onDeleteProfile={(id) => tripStore.deleteProfile(id)}
                     />
@@ -222,7 +223,8 @@
                         {staleWeatherHours}
                         weatherForDay={(day) => weatherStore.forDay(day, tripStore.data?.trip.city)}
                         onSwitchProfile={(id) =>
-                            tripStore.switchProfile(id, () => (activeTab = "itinerary"))}
+                            tripStore.switchProfile(id, () => (activeTab = "itinerary"))
+                        }
                         onCreateProfile={() => tripStore.createProfile(() => openTools("settings"))}
                         onDeleteProfile={(id) => tripStore.deleteProfile(id)}
                         onLoadCloudTrip={loadCloudTripFromOverview}

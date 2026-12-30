@@ -307,9 +307,11 @@
                                 : 'panel text-text-primary'}
                             "
                         >
-                            {#if message.role === "user"}{message.content}{:else}<RichText
-                                    text={message.content}
-                                />{/if}
+                            {#if message.role === "user"}
+                                {message.content}
+                            {:else}
+                                <RichText text={message.content} />
+                            {/if}
                         </div>
                     </div>
                     {#if message.editError}
