@@ -247,15 +247,18 @@
                     bind:entry={() => hotel, (v) => (edited.hotels[i] = v as HotelInfo)}
                     error={tripEdit.errors.get(hotel)}
                     onMoveUp={i > 0 ? () => moveItem(edited.hotels, i, -1) : undefined}
-                    onMoveDown={i < edited.hotels.length - 1
-                        ? () => moveItem(edited.hotels, i, 1)
-                        : undefined}
+                    onMoveDown={
+                        i < edited.hotels.length - 1
+                            ? () => moveItem(edited.hotels, i, 1)
+                            : undefined
+                    }
                     onInsertBelow={() =>
                         edited.hotels.splice(
                             i + 1,
                             0,
                             newHotel(hotel.end.slice(0, 10) || trip.start),
-                        )}
+                        )
+                    }
                     onRemove={() => edited.hotels.splice(i, 1)}
                 />
             {/each}
@@ -264,7 +267,8 @@
                 onclick={() =>
                     edited.hotels.push(
                         newHotel(edited.hotels.at(-1)?.end.slice(0, 10) || trip.start),
-                    )}
+                    )
+                }
                 class="btn-secondary w-full border-dashed"
             >
                 <Plus size={14} aria-hidden="true" />新增住宿
@@ -408,10 +412,8 @@
                 <CalendarCheck size={16} class="shrink-0 text-accent" aria-hidden="true" />
                 <span class="flex-1 min-w-0">
                     <span class="block text-[11px] font-bold text-text-muted">
-                        <span class="text-must">今天</span>・DAY {String(today.day).padStart(
-                            2,
-                            "0",
-                        )}・{date.mmdd}・{date.weekday}
+                        <span class="text-must">今天</span>・DAY
+                        {String(today.day).padStart(2, "0")}・{date.mmdd}・{date.weekday}
                     </span>
                     <span class="block text-sm font-bold text-text-primary truncate">
                         {today.title}
@@ -447,7 +449,8 @@
                                 localName: hotel.localName ?? hotel.title,
                                 address: hotel.address,
                                 prompt: hotel.address ? langConfig.driverPrompt : undefined,
-                            })}
+                            })
+                        }
                         aria-label="放大顯示今晚飯店給司機看"
                         class="shrink-0 min-w-[44px] min-h-[44px] -my-1.5 flex items-center justify-center bg-accent/10 text-accent rounded-lg transition duration-200 hover:bg-accent/20 cursor-pointer"
                     >

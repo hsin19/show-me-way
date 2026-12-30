@@ -253,11 +253,13 @@
                             : "",
                     )}
                     <ConfirmBar
-                        message={(cloudCopy === "kept"
-                            ? `要從本機刪除「${profile.name}」嗎？Google Drive 仍保留一份，之後可從雲端再載入。`
-                            : cloudCopy === "behind"
-                              ? `要刪除行程「${profile.name}」嗎？本機有尚未上傳雲端的修改，刪除後將遺失且無法復原。`
-                              : `要刪除行程「${profile.name}」嗎？此動作無法復原。`) + linkNote}
+                        message={
+                            (cloudCopy === "kept"
+                                ? `要從本機刪除「${profile.name}」嗎？Google Drive 仍保留一份，之後可從雲端再載入。`
+                                : cloudCopy === "behind"
+                                  ? `要刪除行程「${profile.name}」嗎？本機有尚未上傳雲端的修改，刪除後將遺失且無法復原。`
+                                  : `要刪除行程「${profile.name}」嗎？此動作無法復原。`) + linkNote
+                        }
                         confirmLabel="確定刪除"
                         variant={cloudCopy === "kept" ? "warning" : "danger"}
                         onconfirm={() => {
@@ -355,7 +357,8 @@
                         onclick={() => (showEarlierCloudTrips = true)}
                         class="btn-secondary w-full text-text-muted"
                     >
-                        <History size={14} class="shrink-0" aria-hidden="true" /> 載入更早的 {earlierCloudFiles.length}
+                        <History size={14} class="shrink-0" aria-hidden="true" /> 載入更早的
+                        {earlierCloudFiles.length}
                         筆行程
                     </button>
                 {/if}

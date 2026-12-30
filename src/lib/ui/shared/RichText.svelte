@@ -37,17 +37,20 @@
 
 {#snippet render(list: InlineNode[])}
     {#each list as node, i (i)}
-        {#if node.type === "text"}{node.value}
-        {:else if node.type === "code"}<code
-                class="font-mono text-[0.9em] px-1 py-0.5 rounded bg-tint-2 text-text-primary"
-            >
+        {#if node.type === "text"}
+            {node.value}
+        {:else if node.type === "code"}
+            <code class="font-mono text-[0.9em] px-1 py-0.5 rounded bg-tint-2 text-text-primary">
                 {node.value}
             </code>
-        {:else if node.type === "strong"}<strong class="font-bold text-text-primary">
+        {:else if node.type === "strong"}
+            <strong class="font-bold text-text-primary">
                 {@render render(node.children)}
             </strong>
-        {:else if node.type === "em"}<em class="italic">{@render render(node.children)}</em>
-        {:else}<a
+        {:else if node.type === "em"}
+            <em class="italic">{@render render(node.children)}</em>
+        {:else}
+            <a
                 href={node.href}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -55,21 +58,23 @@
                 class="text-accent underline underline-offset-2 break-words hover:text-text-primary transition duration-200"
             >
                 {@render render(node.children)}
-            </a>{/if}
+            </a>
+        {/if}
     {/each}
 {/snippet}
 
 {#snippet lines(list: InlineNode[][])}
-    {#each list as line, i (i)}{#if i > 0}<br />{/if}{@render render(line)}{/each}
+    {#each list as line, i (i)}
+        {#if i > 0}<br />{/if}{@render render(line)}
+    {/each}
 {/snippet}
 
 <!-- One line, and an item rendered through a snippet of its own: the formatter breaks an
      element's children onto separate lines, and Svelte turns those line breaks into a
      space at the end of every item. -->
-{#snippet item(entry: ListItem)}{@render lines(entry.lines)}{#if entry.sublist}{@render listBlock(
-            entry.sublist,
-            true,
-        )}{/if}{/snippet}
+{#snippet item(entry: ListItem)}
+    {@render lines(entry.lines)}{#if entry.sublist}{@render listBlock(entry.sublist, true)}{/if}
+{/snippet}
 
 {#snippet listBlock(block: ListBlock, nested: boolean)}
     {#if block.ordered}

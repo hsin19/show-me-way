@@ -40,7 +40,8 @@
                 localName: localName ?? title,
                 address,
                 prompt: address ? driverPrompt : undefined,
-            })}
+            })
+        }
         class="min-w-[44px] min-h-[44px] flex items-center justify-center bg-accent/10 text-accent/80 rounded-lg transition duration-200 hover:bg-accent/20 cursor-pointer"
         aria-label={address ? "放大顯示地址給司機看" : "放大顯示當地名稱"}
         title="放大給司機/店員看"

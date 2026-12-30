@@ -303,9 +303,11 @@
              offer by recording what the sender published as seen: only their next change
              asks again. -->
         <VersionChoiceStrip
-            message={sharedUpdateConflicts
-                ? `「${sharedUpdate.tripName}」的分享連結有新版本，這台裝置也改過，請選擇要保留哪一份。`
-                : `「${sharedUpdate.tripName}」的分享連結有新版本，要更新成對方的版本嗎？`}
+            message={
+                sharedUpdateConflicts
+                    ? `「${sharedUpdate.tripName}」的分享連結有新版本，這台裝置也改過，請選擇要保留哪一份。`
+                    : `「${sharedUpdate.tripName}」的分享連結有新版本，要更新成對方的版本嗎？`
+            }
             diff={sharedUpdateDiff}
             takeRemote={{
                 label: "採用對方版本",
@@ -322,14 +324,16 @@
                     "確定保留這台裝置的版本嗎？對方這次的修改不會套用，等他們下次再更新時會再問一次。",
                 run: () => tripStore.keepLocalOverSharedUpdate(),
             }}
-            keepBoth={sharedUpdateConflicts
-                ? {
-                      label: "兩份都留（本機版另存為新行程）",
-                      confirmLabel: "兩份都留",
-                      confirmMessage: `確定兩份都留嗎？這台裝置的版本會另存成一個新行程，分享連結的「${sharedUpdate.tripName}」則成為這趟行程的內容。`,
-                      run: () => void handleKeepBothShared(),
-                  }
-                : undefined}
+            keepBoth={
+                sharedUpdateConflicts
+                    ? {
+                          label: "兩份都留（本機版另存為新行程）",
+                          confirmLabel: "兩份都留",
+                          confirmMessage: `確定兩份都留嗎？這台裝置的版本會另存成一個新行程，分享連結的「${sharedUpdate.tripName}」則成為這趟行程的內容。`,
+                          run: () => void handleKeepBothShared(),
+                      }
+                    : undefined
+            }
         />
     </div>
 {/if}
@@ -355,9 +359,9 @@
         linkStale={yamlSnapshot ? tripStore.isLinkStale(activeTripId, yamlSnapshot) : false}
         isSharing={tripStore.isSharing}
         checkingSharedUpdate={tripStore.checkingSharedUpdate}
-        sharedUpdate={sharedUpdate?.profileId === activeTripId
-            ? { conflicts: sharedUpdateConflicts }
-            : null}
+        sharedUpdate={
+            sharedUpdate?.profileId === activeTripId ? { conflicts: sharedUpdateConflicts } : null
+        }
         onLoginCloud={loginToCloud}
         onCheckCloud={checkCloudStatus}
         onReconcileCloud={reconcileCloudTrip}
@@ -404,7 +408,8 @@
             spellcheck="false"
             autocapitalize="off"
             class="w-full h-[45dvh] min-h-[240px] bg-well-deep border border-card-border rounded-xl p-3 font-mono text-xs text-text-primary outline-none focus:border-accent transition resize-none overflow-y-auto overscroll-contain leading-relaxed shadow-inner"
-            placeholder="貼上你的 YAML 行程，或直接貼上分享連結…"></textarea>
+            placeholder="貼上你的 YAML 行程，或直接貼上分享連結…"
+        ></textarea>
 
         {#if validationError}
             <div
@@ -449,7 +454,8 @@
                 行程內容，或他人的分享連結，按「儲存並解析」即可匯入；原本的行程會留在下方的備份紀錄。
             </li>
             <li>
-                要回到預設的 <a
+                要回到預設的
+                <a
                     href="./itinerary.yaml"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -480,9 +486,11 @@
                     <li>
                         {#if confirmingBackupSavedAt === backup.savedAt}
                             <ConfirmBar
-                                message={yamlInput !== yamlSnapshot
-                                    ? `尚有未儲存的變更，還原備份將捨棄這些變更。確定還原「${tripName}」的備份嗎？`
-                                    : `確定要還原「${tripName}」的備份嗎？`}
+                                message={
+                                    yamlInput !== yamlSnapshot
+                                        ? `尚有未儲存的變更，還原備份將捨棄這些變更。確定還原「${tripName}」的備份嗎？`
+                                        : `確定要還原「${tripName}」的備份嗎？`
+                                }
                                 confirmLabel="確定還原"
                                 variant="accent"
                                 onconfirm={() => executeRestore(backup.savedAt)}
@@ -512,9 +520,11 @@
 
     {#if confirmingReset}
         <ConfirmBar
-            message={yamlInput !== yamlSnapshot
-                ? "尚有未儲存的變更，回復預設將捨棄這些變更。確定清除自訂 YAML 並恢復為預設行程嗎？"
-                : "將清除自訂 YAML，並恢復為專案預設的行程。確定回復？"}
+            message={
+                yamlInput !== yamlSnapshot
+                    ? "尚有未儲存的變更，回復預設將捨棄這些變更。確定清除自訂 YAML 並恢復為預設行程嗎？"
+                    : "將清除自訂 YAML，並恢復為專案預設的行程。確定回復？"
+            }
             confirmLabel="確定回復"
             onconfirm={handleReset}
             oncancel={() => (confirmingReset = false)}
