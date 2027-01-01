@@ -10,8 +10,9 @@ import { captureClipboard, expect, readCopiedText, seedItinerary, test } from ".
 type HopStore = { uploaded: string };
 
 /**
- * POST 把 body 存起來、GET 再吐回去 —— 這樣就得到一次真的往返，跑的是 app 自己那份
- * 加解密，完全不需要伺服器。page 層級的 route 優先於 fixtures.ts 在 context 層級的 abort。
+ * POST stores the body and GET returns it — which gives a real round trip through the app's own
+ * encryption and decryption, with no server at all. A route on the page wins over the abort
+ * fixtures.ts sets on the context.
  */
 async function mockHop(page: Page, store: HopStore) {
     await page.route(
@@ -21,13 +22,14 @@ async function mockHop(page: Page, store: HopStore) {
                 route.fulfill({
                     status: 200,
                     contentType: "application/json",
-                    // fulfill 不會自己補 CORS，而這是跨來源請求。
+                    // fulfill does not add CORS by itself, and this is a cross-origin request.
                     headers: { "access-control-allow-origin": "*" },
                     body: JSON.stringify(body),
                 });
 
             const method = route.request().method();
-            // 帶 Authorization 或 JSON 的請求瀏覽器會先發 preflight；真正的 hop 由 hono/cors 回這些。
+            // For a request with Authorization or JSON the browser sends a preflight first; on the
+            // real hop, hono/cors answers these.
             if (method === "OPTIONS") {
                 return route.fulfill({
                     status: 204,
@@ -64,11 +66,12 @@ test("短連結匯入：收件端解密後正常匯入，網址片段被清除",
     await expect(page.getByRole("status")).toContainText("已加密上傳");
     const sharedUrl = await readCopiedText(page);
     expect(sharedUrl).toContain("#h=");
-    // 離開裝置的是密文，不是行程內容。
+    // What leaves the device is ciphertext, not the trip.
     expect(hop.uploaded).not.toContain("測試行程");
 
-    // 讓本機那份和連結裡的不一樣，收件端才不會認出「已經是同一版」而略過；改的是總覽上看得到
-    // 的第一天標題，畫面才分得出落地的是哪一份。兩個分頁共用同一個 localStorage。
+    // Makes the local copy differ from the link's, or the receiving side sees "already the same
+    // version" and skips. It changes the first day's title, which the overview shows, so the screen
+    // tells which one landed. Both tabs share one localStorage.
     await page.evaluate(() => {
         const yaml = localStorage.getItem("showmeway_user_yaml")!;
         localStorage.setItem(
@@ -77,7 +80,8 @@ test("短連結匯入：收件端解密後正常匯入，網址片段被清除",
         );
     });
 
-    // 同一個 context 的新分頁：本機已經有這趟行程，第一問是覆蓋原本那份。
+    // A new tab in the same context: this device already has the trip, so the first question is
+    // about replacing the original.
     const receiver = await context.newPage();
     await mockHop(receiver, hop);
     receiver.on("dialog", (dialog) => void dialog.accept());

@@ -41,7 +41,7 @@ export function resetWeatherCacheForTests(): void {
     clearStorageCacheMemory();
 }
 
-/** The keys this cache occupies right now, so App 設定 can size it without knowing their shape. */
+/** The keys this cache occupies right now, so `App 設定` can size it without knowing their shape. */
 export function weatherCacheKeys(): string[] {
     return [
         ...cachedKeysWithPrefix(`${GEOCODE_CACHE_KEY}_`),
@@ -129,7 +129,7 @@ async function geocodeCity(city: string): Promise<GeoPoint | null> {
 
     try {
         const { name, countryCode } = parseCityQuery(city);
-        // language=zh lets CJK names like 東京/京都 match (zero results without it).
+        // language=zh lets CJK names like `東京`/`京都` match (zero results without it).
         const url =
             `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=zh` +
             (countryCode ? `&countryCode=${countryCode}` : "");

@@ -215,10 +215,10 @@ const LISTS = ["bullets", "stops", "links", "attachments", "alternatives"] as co
 type Link = NonNullable<TimelineEvent["links"]>[number];
 
 /**
- * A 電話 or Email row holds its scheme from the moment it is added, since that is how the draft
+ * A `電話` or Email row holds its scheme from the moment it is added, since that is how the draft
  * keeps the row's kind, so a bare `tel:` or `mailto:` is nothing typed. Read as blank, never
  * cleared: a refused save leaves this same draft open, and a row whose label is filled must
- * still be a 電話 row when the number is typed into it.
+ * still be a `電話` row when the number is typed into it.
  */
 function isBlankLink(link: Link): boolean {
     return isBlank(link.label) && (isBlank(link.url) || /^(tel|mailto):$/i.test(link.url.trim()));

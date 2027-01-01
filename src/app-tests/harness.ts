@@ -304,7 +304,7 @@ export async function launchApp(yaml: string = FIXTURE_YAML): Promise<AppPage> {
     return page;
 }
 
-/** A bottom-nav tab: 行程, 工具 or AI. */
+/** A bottom-nav tab: `行程`, `工具` or `AI`. */
 export function navTab(name: string): HTMLElement {
     return within(screen.getByRole("navigation")).getByRole("button", { name });
 }
@@ -321,12 +321,15 @@ export function status(): HTMLElement {
     return screen.getByRole("status");
 }
 
-/** A checklist card on 行前準備 (待辦事項 or 隨身行李與打包); it has no landmark, so it is reached through its heading. */
+/**
+ * A checklist card on `行前準備`: `待辦事項` or `隨身行李與打包`. It has no landmark, so it is reached through its
+ * heading.
+ */
 export function checklist(title: string): HTMLElement {
     return screen.getByRole("heading", { name: title }).parentElement!;
 }
 
-/** 工具 → 行程管理, the page that holds the profile switcher, the YAML editor and Drive sync. */
+/** `工具` → `行程管理`, the page that holds the profile switcher, the YAML editor and Drive sync. */
 export async function openTripManagement(user: UserEvent): Promise<void> {
     await user.click(navTab("工具"));
     await user.click(screen.getByRole("button", { name: "行程管理" }));

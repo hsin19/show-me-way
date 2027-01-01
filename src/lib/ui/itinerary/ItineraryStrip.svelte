@@ -35,7 +35,7 @@
         onEnlarge: (card: EnlargedCard) => void;
         onSetEventStatus: (id: string, status: "done" | "skipped" | undefined) => void;
         onShareDay: (day: DayItinerary) => void;
-        /** Deep-links out of the overview's phase card into a 工具 sub-page. */
+        /** Deep-links out of the overview's phase card into a `工具` sub-page. */
         onOpenPrepare: () => void;
         onShare: () => void;
         sharing?: boolean;

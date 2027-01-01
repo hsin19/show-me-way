@@ -49,7 +49,7 @@ test("分享連結匯入：接受後成為新行程，原行程保留可切回",
     const page = createPage();
     const token = await encodeShareToken(SHARED_YAML);
 
-    // confirm() 在開機期間觸發，所以答案要在 goto 之前給。
+    // confirm() fires during startup, so the answer has to be given before goto.
     page.answerDialogs(true);
     await page.goto(`/#s=${token}`);
 
@@ -58,15 +58,18 @@ test("分享連結匯入：接受後成為新行程，原行程保留可切回",
         "偵測到分享的行程，要匯入為新行程嗎？（目前行程會保留，可隨時切回）",
     ]);
     await screen.findByRole("heading", { level: 2, name: "分享行程" });
-    // clearShareHash：匯入後網址不再帶 token，重新整理不會再跳提示
+    // clearShareHash: after the import the URL no longer carries the token, so a refresh does not
+    // ask again
     expect(page.url()).not.toContain("#s=");
 
-    // 原行程被停放為設定檔（非破壞性匯入）：切換器（行程管理頁）裡看得到、可切回
+    // The original trip is parked as a profile (the import destroys nothing): the switcher (on the
+    // `行程管理` page) shows it and can switch back
     await openTripManagement(page.user);
     await page.user.click(expander());
     const parked = await screen.findByRole("button", { name: /測試行程.*切換/ });
 
-    // 來源徽章：匯入的那趟標成「來自分享」，本機原有的那趟不標，圖示說明同時出現
+    // Origin badge: the imported trip is marked `來自分享`, the one already here is not, and the icon
+    // legend shows up with it
     expect(buttonName(expander())).toMatch(/來自分享/);
     expect(buttonName(parked)).not.toMatch(/來自分享/);
     screen.getByText("來自分享");
@@ -92,7 +95,9 @@ test("分享連結匯入：取消後維持原行程，網址 token 仍被清除"
 
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
     expect(page.dialogs).toHaveLength(1);
-    // 取消就是什麼都沒做，也就不該有提示說做了什麼。匯入的提示在載入行程之前就發出，標題出現時還沒有就不會有。
+    // Cancelling means nothing was done, so no notice should say something was. The import's notice
+    // goes out before the trip loads, so if it is not there when the heading appears, it never will
+    // be.
     expect(status().textContent).toBe("");
     expect(page.url()).not.toContain("#s=");
 });
@@ -100,8 +105,8 @@ test("分享連結匯入：取消後維持原行程，網址 token 仍被清除"
 test("無效的分享 token：提示內容無效並照常載入原行程", async () => {
     const page = createPage();
 
-    // token 須通過 parseShareLink 的 base64url 字元檢查（否則被靜默忽略、
-    // 不會有 toast），但解壓失敗 → 走「內容無效」錯誤路徑。
+    // The token has to pass parseShareLink's base64url character check (otherwise it is silently
+    // ignored, with no toast) but fail to decompress → the "content is invalid" error path.
     await page.goto("/#s=not-a-valid-token");
 
     await waitFor(() => expect(status().textContent).toContain("分享連結內容無效"));
@@ -109,7 +114,7 @@ test("無效的分享 token：提示內容無效並照常載入原行程", async
     expect(page.url()).not.toContain("#s=");
 });
 
-/** 每個本機行程的 trip.id：active 一個，加上停放中的每一個。 */
+/** The trip.id of every trip on this device: the active one, and each parked one. */
 function localTripIds(): { active: string | null; parked: (string | null)[] } {
     const idOf = (yaml: string | null) => yaml?.match(/^\s+id:\s*(\S+)/m)?.[1] ?? null;
     const parked = JSON.parse(window.localStorage.getItem("showmeway_profiles") ?? "[]") as {
@@ -127,8 +132,9 @@ function backupCount(): number {
 }
 
 /**
- * 讓本機那份和連結裡的內容不一樣，否則收件端會認出「已經是同一版」而直接略過，覆蓋／副本的分支就跑不到。
- * 改的是總覽上看得到的第一天標題，畫面才分得出載入的是哪一份。
+ * Makes the local copy differ from what the link holds. Otherwise the receiving side sees "already
+ * the same version" and skips, and the replace / copy branches never run. It changes the first
+ * day's title, which the overview shows, so the screen tells which of the two was loaded.
  */
 function ageLocalCopy(): void {
     const yaml = window.localStorage.getItem("showmeway_user_yaml")!;
@@ -139,35 +145,39 @@ function ageLocalCopy(): void {
 }
 
 /**
- * 總覽上的是連結裡那一版，不是 ageLocalCopy 改過的本機那份。兩版同名同 id，所以寫進儲存卻沒
- * 重新載入、或寫進去的其實是舊的那份，都只有這裡看得出來。
+ * The overview shows the version in the link, not the local one ageLocalCopy changed. Both have the
+ * same name and id, so this is the only place that reveals a version that was stored but not
+ * reloaded, or that what was stored is really the old one.
  */
 async function expectLinkVersionOnScreen(): Promise<void> {
     await screen.findByText("測試區域一");
     expect(screen.queryByText("舊版區域一")).toBeNull();
 }
 
-// 第一問就得是覆蓋：以為自己在另存副本而按下確定的人，原本那份就被蓋掉了。
+// The first question has to be about replacing: someone who confirms thinking they are saving a
+// copy would lose the original.
 const REPLACE_QUESTION =
     "「測試行程」你已經有這趟行程了。要用連結裡的版本覆蓋原本那份嗎？（可以復原）";
 const COPY_QUESTION = "那要另外匯入成一份副本嗎？原本那份會保留。";
 
-/** 總覽 hero 卡標題旁的 ⋯ →「分享行程」。 */
+/** The ⋯ beside the title of the overview's hero card → `分享行程`. */
 async function shareTripFromMenu({ user }: AppPage): Promise<void> {
     await user.click(screen.getByRole("button", { name: "更多" }));
     await user.click(screen.getByRole("button", { name: "分享行程" }));
 }
 
 /**
- * 分享自己的行程，回傳連結。收件端刻意用同一個 page 再 goto 一次，所以共用 localStorage ——
- * 那正是「連結帶進來的行程本機已經有」的情境，也就是同一個瀏覽器裡的第二個分頁。
+ * Shares your own trip and returns the link. The receiving side deliberately calls goto again on
+ * the same page, so localStorage is shared — exactly the case of "this device already has the trip
+ * the link brings", i.e. a second tab in the same browser.
  */
 async function shareOwnTrip(page: AppPage): Promise<string> {
     await page.goto("/");
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
 
-    // 分享行程收在總覽 hero 卡標題旁的 ⋯ 裡（與每日的分享今日行程對稱）。
-    // harness 拿掉了 navigator.share，所以走剪貼簿 fallback 並跳 toast。
+    // `分享行程` is inside the ⋯ beside the title of the overview's hero card (as each day's `分享今日行程`
+    // is). The harness removes navigator.share, so this takes the clipboard fallback and shows a
+    // toast.
     await shareTripFromMenu(page);
     await waitFor(() => expect(status().textContent).toContain("分享連結已複製"));
 
@@ -190,11 +200,12 @@ test("分享行程按鈕：連結帶回同一趟行程時，第一個選項是�
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
     await expectLinkVersionOnScreen();
 
-    // 同一趟就是同一趟：沒有多出第二份，身分也沒換 —— 換掉的話雲端那個檔案就認不得它了。
+    // The same trip stays the same trip: no second copy, and the same identity — with a new one,
+    // the file in the cloud would no longer recognize it.
     const after = localTripIds();
     expect(after.parked).toHaveLength(0);
     expect(after.active).toBe(before.active);
-    // 覆蓋前先進了備份環，所以行程管理還原得回來。
+    // It went into the backup ring before being replaced, so `行程管理` can restore it.
     expect(backupCount()).toBeGreaterThan(0);
 });
 
@@ -204,14 +215,15 @@ test("分享行程按鈕：拒絕覆蓋後可以改成另存副本，副本會�
     ageLocalCopy();
     const before = localTripIds();
 
-    // 第一問（覆蓋）取消、第二問（副本）確定。
+    // Cancels the first question (replace), confirms the second (copy).
     page.answerDialogs(false, true);
     await page.goto(sharedUrl);
 
     await waitFor(() => expect(status().textContent).toContain("已匯入"));
     expect(page.dialogs).toEqual([REPLACE_QUESTION, COPY_QUESTION]);
 
-    // 兩份共用同一個 trip.id 會讓它們搶同一個雲端檔案，所以副本一定要換身分。
+    // Two copies sharing one trip.id would fight over the same cloud file, so a copy must get a new
+    // identity.
     const after = localTripIds();
     expect(after.parked).toEqual([before.active]);
     expect(after.active).toBeTruthy();
@@ -233,14 +245,16 @@ test("分享行程按鈕：兩問都拒絕時什麼都不動，網址 token 仍�
     await screen.findByText("舊版區域一");
     expect(page.dialogs).toEqual([REPLACE_QUESTION, COPY_QUESTION]);
     expect(localTripIds()).toEqual(before);
-    // 覆蓋會保留 trip.id，所以 id 沒變不代表沒被寫過：本機那份一個字都不能動，備份環也不會多一份。
+    // Replacing keeps trip.id, so an unchanged id does not prove nothing was written: the local
+    // copy must not change by a single character, and the backup ring must not gain an entry.
     expect(window.localStorage.getItem("showmeway_user_yaml")).toBe(yamlBefore);
     expect(backupCount()).toBe(backupsBefore);
     expect(status().textContent).toBe("");
     expect(page.url()).not.toContain("#s=");
 });
 
-// 持久性連結會被重開來「看看有沒有更新」，沒更新才是常態；這時跳覆蓋確認只會教人按取消。
+// People reopen a lasting link to "see whether anything changed", and mostly nothing has; asking to
+// replace then only teaches them to press cancel.
 test("分享行程按鈕：連結裡的版本和本機一樣時不問也不寫，直接提示已是最新", async () => {
     const page = createPage();
     const sharedUrl = await shareOwnTrip(page);
@@ -257,16 +271,18 @@ test("分享行程按鈕：連結裡的版本和本機一樣時不問也不寫�
     expect(page.url()).not.toContain("#s=");
 });
 
-// 上面每一個測試走的都是 inline fallback：harness 擋掉所有非本機來源的請求，
-// 所以 hop 連不上、分享退回 #s=。以下的短連結（#h=<id>.<key>）測試
-// 改成在 test 內用 page.route 掛上 hop 的假伺服器（後掛的 route 優先於 harness 的擋法）。
+// Every test above takes the inline fallback: the harness blocks all requests to other origins, so
+// hop is unreachable and sharing falls back to #s=. The short link (#h=<id>.<key>) tests below set
+// up a fake hop server with page.route inside the test (a route added later wins over the harness's
+// block).
 
-/** `sent` 是 hop 收到的每一個請求：方法、網址、header、內容各一行。 */
+/** `sent` is every request hop received: method, URL, headers and body, a line each. */
 type HopStore = { uploaded: string; puts: { auth: string | null; url: string }[]; sent: string[] };
 
-// 真正的 hop 由 hono/cors 放行的方法與 header，加上瀏覽器本來就不 preflight 的那幾個。
-// 超出這些的請求到不了 hop：瀏覽器在 preflight 就讓 fetch 失敗。攔在 fetch 這一層沒有
-// 瀏覽器替我們擋，所以假 hop 自己照做 —— app 多帶一個 hop 不認的 header，在這裡就會壞。
+// The methods and headers the real hop allows through hono/cors, plus those browsers never
+// preflight. A request beyond these never reaches hop: the browser fails the fetch at the
+// preflight. Intercepting fetch means no browser does that for us, so the fake hop does it itself —
+// one extra header that hop does not accept, and the app breaks here.
 const HOP_CORS_METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE"];
 const HOP_CORS_HEADERS = [
     "authorization",
@@ -279,9 +295,10 @@ const HOP_CORS_HEADERS = [
 const BLOB_ID = "abcd1234";
 
 /**
- * POST 把 body 存起來、GET 再吐回去 —— 這樣就得到一次真的往返，跑的是 app 自己那份
- * 加解密，完全不需要伺服器。PUT 同樣覆寫存起來的 body，並記下帶來的 bearer。
- * 後掛的 route 蓋過先掛的，所以收件端換一組 opts 重掛一次就等於另一個分頁自己的 route。
+ * POST stores the body and GET returns it — which gives a real round trip through the app's own
+ * encryption and decryption, with no server at all. PUT likewise overwrites the stored body, and
+ * notes the bearer it came with. A route added later wins over an earlier one, so the receiving
+ * side setting this up again with other opts is the same as another tab having its own route.
  */
 function mockHop(
     page: AppPage,
@@ -289,7 +306,7 @@ function mockHop(
     opts: { getFails?: boolean; corrupt?: boolean } = {},
 ): void {
     page.route(`${hopBaseUrl()}/`, async (request) => {
-        // happy-dom 的 Headers 保留 app 寫的大小寫，規格上應該是小寫。
+        // happy-dom's Headers keeps the case the app wrote; by the spec it should be lower case.
         const unlisted = [...request.headers.keys()].filter(
             (name) => !HOP_CORS_HEADERS.includes(name.toLowerCase()),
         );
@@ -313,8 +330,9 @@ function mockHop(
                 expiresAt: Date.now() + 365 * 86400_000,
             });
         }
-        // 真的 hop 只在它發出去的 id 底下有東西。不看路徑的假 hop，會讓把整段 `<id>.<key>`
-        // 當成 id 送出去的 app 照樣拿到密文 —— 那時金鑰已經到了 hop 手上。
+        // The real hop has something only under the id it handed out. A fake hop that ignored the
+        // path would still give the ciphertext to an app that sent the whole `<id>.<key>` as the id
+        // — and by then hop would already have the key.
         if (pathname !== `/api/v1/blobs/${BLOB_ID}`)
             return new Response("not found", { status: 404 });
         if (request.method === "PUT") {
@@ -328,7 +346,7 @@ function mockHop(
     });
 }
 
-/** 連結 `#h=<id>.<key>` 的金鑰那一半。 */
+/** The key half of a link's `#h=<id>.<key>`. */
 const keyOf = (url: string) => url.split(".").pop()!;
 
 async function shareOwnTripShort(page: AppPage, store: HopStore): Promise<string> {
@@ -344,7 +362,7 @@ async function shareOwnTripShort(page: AppPage, store: HopStore): Promise<string
     return sharedUrl;
 }
 
-/** 在行程管理的編輯器裡把行程改名並儲存，儲存後會回到行程分頁。 */
+/** Renames the trip in the `行程管理` editor and saves, which goes back to the trip tab. */
 async function renameTripInEditor(page: AppPage, name: string): Promise<void> {
     const editor = document.querySelector<HTMLTextAreaElement>("#yaml-editor")!;
     const next = editor.value.replace("name: 測試行程", `name: ${name}`);
@@ -358,21 +376,24 @@ test("短連結分享：上傳的是密文，連結短到可以做成 QR code", 
     const hop: HopStore = { uploaded: "", puts: [], sent: [] };
     const sharedUrl = await shareOwnTripShort(page, hop);
 
-    // 這一行就是整個功能的核心不變條件：離開裝置的是密文，不是行程內容。
+    // This line is the invariant the whole feature rests on: what leaves the device is ciphertext,
+    // not the trip.
     expect(hop.uploaded.length).toBeGreaterThan(0);
     expect(hop.uploaded).not.toContain("測試行程");
     expect(hop.uploaded).not.toContain("測試事件一");
-    // 金鑰只能在網址片段裡：hop 收到的網址、header 或內容裡有它，hop 自己就解得開。
+    // The key may only be in the URL fragment: if any URL, header or body hop receives has it, hop
+    // can decrypt the trip itself.
     expect(hop.sent.join("\n")).not.toContain(keyOf(sharedUrl));
 
-    // 原本的 inline 連結是好幾千字元，做不成 QR code。正式站是
-    // https://trip.hsin19.com/#h=<8 碼>.<22 碼> ≈ 58 字元。
+    // The old inline links were thousands of characters long, too long for a QR code. The live
+    // site's is https://trip.hsin19.com/#h=<8 chars>.<22 chars> ≈ 58 characters.
     expect(sharedUrl.length).toBeLessThan(100);
 });
 
 /**
- * 沒有 Clipboard API 的瀏覽器（非 HTTPS 的頁面）：只能選取文字再 `execCommand("copy")`，而 happy-dom
- * 沒有這個指令。瀏覽器不准複製時它只回傳 `false`，不會丟錯誤。
+ * A browser without the Clipboard API (a page not on HTTPS): all it can do is select the text and
+ * call `execCommand("copy")`, a command happy-dom does not have. When the browser refuses to copy,
+ * it only returns `false` and throws nothing.
  */
 function copyOnlyBySelecting(allowed: boolean): { allowed: boolean; copied: string } {
     const browser = { allowed, copied: "" };
@@ -404,7 +425,8 @@ test("沒有 Clipboard API 時：改用選取的方式複製連結，不會說�
     expect(document.querySelector("body > textarea")).toBeNull();
 });
 
-// 點按過了幾秒就不算數，上傳得慢一點，瀏覽器就不准複製，要使用者再點一次。
+// A tap stops counting after a few seconds. If the upload is a little slow, the browser refuses to
+// copy and the user has to tap again.
 test("瀏覽器不准複製時：照實說，仍然告知行程已上傳，再點一次就複製到", async () => {
     const page = createPage();
     const browser = copyOnlyBySelecting(false);
@@ -425,17 +447,19 @@ test("瀏覽器不准複製時：照實說，仍然告知行程已上傳，再�
     expect(browser.copied).toContain("#h=");
 });
 
-// 持久性分享的核心：第二次分享不是再造一條連結，而是拿 editToken 覆寫同一個 id 的密文，
-// 所以印出去的 QR code 不會過時。金鑰只在網址片段裡，PUT 的網址與 header 都不能帶到。
+// The heart of lasting share links: sharing again does not make another link, it overwrites the
+// ciphertext of the same id with the editToken, so a printed QR code never goes out of date. The
+// key is only in the URL fragment; neither the PUT's URL nor its headers may carry it.
 test("再次分享同一趟行程：更新同一條連結而不是換一條，收件端拿到新版本", async () => {
     const page = createPage();
     const hop: HopStore = { uploaded: "", puts: [], sent: [] };
     const firstUrl = await shareOwnTripShort(page, hop);
     const firstUpload = hop.uploaded;
 
-    // 改個名字再分享一次。
+    // Rename it and share again.
     await openTripManagement(page.user);
-    // 行程管理頁看得到這條連結，並提供更新；切換器也標出這趟已經有分享連結。
+    // The `行程管理` page shows this link and offers to update it; the switcher marks the trip as
+    // having a share link too.
     screen.getByText(/最後更新/);
     expect(buttonName(expander())).toMatch(/已分享連結/);
     await renameTripInEditor(page, "測試行程二版");
@@ -452,36 +476,39 @@ test("再次分享同一趟行程：更新同一條連結而不是換一條，�
     expect(hop.puts[0]!.url).not.toContain(key);
     expect(hop.uploaded).not.toContain("測試行程二版");
 
-    // 同一條連結在另一個裝置打開，看到的是新版本。
+    // The same link opened on another device shows the new version.
     mockHop(page, hop);
     page.answerDialogs(true);
     await page.goto(secondUrl);
-    // 這個 localStorage 裡本來就是二版，連結解不開標題也照樣是二版；這則提示才表示
-    // 原本那把金鑰解出來的正是新版本。
+    // This localStorage already holds version two, so the title says version two even if the link
+    // cannot be decrypted; only this notice proves that the original key decrypted the new version.
     await waitFor(() => expect(status().textContent).toContain("已經是連結裡的版本"));
     await screen.findByRole("heading", { level: 2, name: "測試行程二版" });
-    // 建立、更新、收件端的讀取，三趟裡沒有一趟帶著金鑰。
+    // Creating, updating and the receiving side's read: none of the three requests carries the key.
     expect(hop.sent.join("\n")).not.toContain(key);
 });
 
 /**
- * 換成一台還沒有這趟行程的裝置：清掉這個 origin 的資料。安裝提示的拒絕記錄要補回去 ——
- * createPage 只在開頭寫過一次，清掉就沒了，而它的計時 toast 會跟測試要讀的那一則擠在同一個 status 區。
+ * Becomes a device that does not have this trip yet: clears this origin's data. The dismissal of
+ * the install prompt has to be put back — createPage writes it only once, at the start, so clearing
+ * loses it, and the prompt's timed toast would share the status area with the one the test wants to
+ * read.
  */
 function becomeFreshDevice(): void {
     window.localStorage.clear();
     window.localStorage.setItem("showmeway_pwa_install_dismissed", String(Date.now()));
 }
 
-// 收件端的背景檢查：對方之後更新了同一條連結，這台裝置重開時要主動問，而不是等使用者
-// 自己再開一次網址。金鑰是留在本機的那半條，所以整件事不需要網址列還帶著它。
+// The receiving side's background check: after the sender updates the same link, this device has to
+// ask on its next launch rather than wait for the user to open the URL again. The key is the half
+// of the link kept on this device, so none of this needs the address bar to still carry it.
 test("收件端背景檢查：對方更新連結後，重開就問要不要更新", async () => {
     const page = createPage();
     const hop: HopStore = { uploaded: "", puts: [], sent: [] };
     const sharedUrl = await shareOwnTripShort(page, hop);
     const firstUpload = hop.uploaded;
 
-    // 寄件端改名再分享一次：同一條連結、同一把金鑰，密文換成新版。
+    // The sender renames it and shares again: same link, same key, new ciphertext.
     await openTripManagement(page.user);
     await renameTripInEditor(page, "測試行程二版");
     await shareTripFromMenu(page);
@@ -494,12 +521,12 @@ test("收件端背景檢查：對方更新連結後，重開就問要不要更�
     await page.goto(sharedUrl);
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
 
-    // 對方發佈了新版之後，收件端重開。
+    // After the sender published the new version, the receiving side reopens.
     hop.uploaded = secondUpload;
     await page.goto("/");
 
     await screen.findByText("「測試行程二版」的分享連結有新版本");
-    // 只是提示：按下去之前，這台裝置上還是舊的那份。
+    // Only a notice: until it is tapped, this device still has the old one.
     screen.getByRole("heading", { level: 2, name: "測試行程" });
 
     await page.user.click(screen.getByRole("button", { name: "更新" }));
@@ -526,11 +553,12 @@ test("收件端手動檢查：提示出現後本機也改過，按「更新」�
     hop.uploaded = secondUpload;
     await openTripManagement(page.user);
     await page.user.click(screen.getByRole("button", { name: "檢查更新" }));
-    // 開機的背景檢查可能先跳出同一則提示；按鈕從「檢查中…」變回來才是手動那次的結果。
+    // The background check at startup may show the same notice first; the manual check's result is
+    // there only once the button changes back from `檢查中…`.
     await screen.findByRole("button", { name: "檢查更新" });
     await screen.findByText("「測試行程二版」的分享連結有新版本");
 
-    // 存檔後停在行程頁，提示還在。
+    // Saving stays on the trip page, and the notice is still there.
     await renameTripInEditor(page, "本機改的行程");
     await page.user.click(screen.getByRole("button", { name: "更新" }));
 
@@ -560,7 +588,8 @@ test("短連結匯入：收件端解密後正常匯入，網址片段被清除",
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
     await expectLinkVersionOnScreen();
     expect(page.url()).not.toContain("#h=");
-    // 取回密文只需要 id：金鑰從網址片段直接交給解密，不經過 hop。
+    // Fetching the ciphertext back needs only the id: the key goes from the URL fragment straight
+    // to decryption and never through hop.
     expect(hop.sent.join("\n")).not.toContain(keyOf(sharedUrl));
 });
 
@@ -573,7 +602,8 @@ test("短連結匯入：取不到密文時保留網址片段 —— 金鑰只存
     await page.goto(sharedUrl);
 
     await waitFor(() => expect(status().textContent).toContain("請檢查網路"));
-    // 清掉就等於銷毀使用者剛掃進來的那把金鑰，重新整理也救不回來。
+    // Clearing it would destroy the key the user just scanned in, and not even a refresh brings it
+    // back.
     expect(page.url()).toContain("#h=");
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
 });
@@ -587,18 +617,20 @@ test("短連結匯入：密文無法解密時提示內容無效並清除網址�
     await page.goto(sharedUrl);
 
     await waitFor(() => expect(status().textContent).toContain("分享連結內容無效"));
-    // 重新整理不會讓它變得可解密，所以這條連結留著沒有意義。
+    // A refresh will not make it decryptable, so there is no point in keeping this link.
     expect(page.url()).not.toContain("#h=");
 });
 
-// 刪行程與重置只是讓這台裝置忘記更新憑證，密文還留在 hop、拿到連結的人照樣打得開 ——
-// 確認框不說，刪除讀起來就像撤銷。沒有分享連結的行程維持原本的確認文字（profiles.test.ts）。
+// Deleting or resetting a trip only makes this device forget the credential for updates; the
+// ciphertext stays on hop and anyone with the link can still open it. If the confirmation did not
+// say so, deleting would read like revoking. Trips without a share link keep the original
+// confirmation (profiles.test.ts).
 test("有分享連結的行程：刪除與重置的確認框說明連結不會失效", async () => {
     const page = createPage();
     const hop: HopStore = { uploaded: "", puts: [], sent: [] };
     await shareOwnTripShort(page, hop);
 
-    // 新增行程之後，有連結的「測試行程」被停放成列表裡的一列
+    // After adding a trip, `測試行程`, which has the link, is parked as a row in the list
     await openTripManagement(page.user);
     const expander = () => screen.getByRole("button", { name: /目前行程/ });
     await page.user.click(expander());
@@ -628,7 +660,8 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     const sharedUrl = await shareOwnTripShort(page, hop);
     const firstUpload = hop.uploaded;
 
-    // 寄件端先勾選自己的待辦項目：分享連結應維持「已是最新」，且更新後不會把勾選送給收件端。
+    // The sender first ticks a todo of their own: the share link should stay `已是最新`, and the tick
+    // must not reach the receiving side after an update.
     await page.user.click(navTab("工具"));
     const senderTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
         name: /測試待辦項目/,
@@ -638,20 +671,20 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     await openTripManagement(page.user);
     screen.getByText("已是最新");
 
-    // 寄件端改行程名稱並更新連結。
+    // The sender renames the trip and updates the link.
     await renameTripInEditor(page, "測試行程二版");
     await shareTripFromMenu(page);
     await waitFor(() => expect(status().textContent).toContain("分享連結已更新"));
     const secondUpload = hop.uploaded;
 
-    // 換到全新收件裝置，先匯入第一版。
+    // Switch to a brand-new receiving device and import the first version.
     becomeFreshDevice();
     hop.uploaded = firstUpload;
     mockHop(page, hop);
     await page.goto(sharedUrl);
     await screen.findByRole("heading", { level: 2, name: "測試行程" });
 
-    // 收件端自己勾了待辦項目。
+    // The receiving side ticks a todo of its own.
     await page.user.click(navTab("工具"));
     const receiverTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
         name: /測試待辦項目/,
@@ -660,12 +693,13 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     await page.user.click(receiverTodo);
     await waitFor(() => expect(receiverTodo.checked).toBe(true));
 
-    // 寄件端發佈二版後，收件端在行程管理直接按「檢查更新」（不等 10 分鐘冷卻）。
+    // After the sender publishes version two, the receiving side taps `檢查更新` in `行程管理` right away
+    // (without waiting for the 10-minute cooldown).
     hop.uploaded = secondUpload;
     await openTripManagement(page.user);
     await page.user.click(screen.getByRole("button", { name: "檢查更新" }));
 
-    // 不該視為衝突：只問要不要更新，並提供可展開的「查看變更」。
+    // This must not count as a conflict: it only asks whether to update, with a `查看變更` to expand.
     await screen.findByText(/要更新成對方的版本嗎/);
     await page.user.click(screen.getByText("查看變更"));
     screen.getByText(/name: 測試行程二版/);
@@ -674,7 +708,7 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     await page.user.click(screen.getByRole("button", { name: "採用對方" }));
 
     await screen.findByRole("heading", { level: 2, name: "測試行程二版" });
-    // 收件端原本勾的待辦項目必須完整保留！
+    // The todo the receiving side had ticked must still be ticked!
     await page.user.click(navTab("工具"));
     await page.user.click(screen.getByRole("button", { name: "準備" }));
     const afterTodo = await screen.findByRole<HTMLInputElement>("checkbox", {
@@ -682,7 +716,8 @@ test("收件端勾選清單後手動檢查更新：保留個人勾選、不觸�
     });
     expect(afterTodo.checked).toBe(true);
 
-    // 停止追蹤：切回行程管理按「停止追蹤」並確認後，移除「來自分享」與「分享來源」列。
+    // Stop tracking: back in `行程管理`, tapping `停止追蹤` and confirming removes the `來自分享` badge and the
+    // `分享來源` row.
     await openTripManagement(page.user);
     await page.user.click(screen.getByRole("button", { name: "停止追蹤" }));
     await page.user.click(screen.getByRole("button", { name: "確定停止" }));

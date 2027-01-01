@@ -75,7 +75,7 @@ export function eventStartMinutes(event: Timed, dayDate: string): number | null 
  * The time chip's text: `time` as written, or else `start` – `end`. On a card that sits on
  * `dayDate`, a value reads against that day the way a ticket marks an arrival on another
  * date (`00:55 +1`), and a bare date on the day itself says nothing. Without a `dayDate`
- * (a hotel in 住宿) a value leads with MM/DD.
+ * (a hotel in `住宿`) a value leads with MM/DD.
  */
 export function formatEventTime(event: Timed, dayDate?: string): string {
     if (event.time) return event.time;
@@ -244,19 +244,19 @@ export function findScrollTargetEventIndex(
 /**
  * Is `date` a night spent at this hotel? Check-in day yes, checkout day no — the
  * two hotels share a changeover date and the night belongs to the new one, which
- * is what stops both from highlighting. Every 今晚住宿 answer in the app comes
+ * is what stops both from highlighting. Every `今晚住宿` answer in the app comes
  * from here so they cannot disagree.
  */
 export function isOvernightStay(hotel: { start: string; end: string }, date: string): boolean {
     return date >= hotel.start.slice(0, 10) && date < hotel.end.slice(0, 10);
 }
 
-/** Is `date` this hotel's checkout day? Drives the auto-inserted 退房 node. */
+/** Is `date` this hotel's checkout day? Drives the auto-inserted `退房` node. */
 export function isCheckoutDay(hotel: { end: string }, date: string): boolean {
     return date === hotel.end.slice(0, 10);
 }
 
-/** The 報平安 message for one day. Plain text, so it pastes cleanly into LINE. */
+/** One day's report, to let people at home know all is well. Plain text, so it pastes cleanly into LINE. */
 export function buildDayReport(
     dayData: {
         day: number;

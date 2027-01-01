@@ -38,7 +38,7 @@ export function listYamlBackups(): YamlBackup[] {
     );
 }
 
-/** The names the backup ring occupies in appStorage, for the storage accounting in App 設定. */
+/** The names the backup ring occupies in appStorage, for the storage accounting in `App 設定`. */
 export function yamlBackupKeys(): string[] {
     return appStorage.get(YAML_BACKUPS_KEY) === null ? [] : [YAML_BACKUPS_KEY];
 }

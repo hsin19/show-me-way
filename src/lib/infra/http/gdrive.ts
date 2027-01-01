@@ -322,7 +322,7 @@ export function signInNeedsPopup(prompt: GoogleAuthPrompt): boolean {
  * `closed` every 500 ms and leaves the request open when it reports it, so a popup that
  * posts its token and closes itself can be seen closed before the message is handled —
  * on an iOS home-screen app, which resumes with both queued, this happens in practice.
- * The token still arrives, after the error, and rejecting at once showed 連線失敗 over a
+ * The token still arrives, after the error, and rejecting at once showed `連線失敗` over a
  * sign-in that had succeeded.
  */
 const POPUP_CLOSED_GRACE_MS = 2000;
@@ -380,7 +380,7 @@ export async function requestGoogleAccessToken(
                     }
                     // Granular consent lets the user approve sign-in and still decline
                     // the Drive checkbox. Without this the token caches for an hour and
-                    // the UI reports 已連線 while every Drive call comes back 403.
+                    // the UI reports `已連線` while every Drive call comes back 403.
                     if (resp.scope && !resp.scope.split(" ").includes(GDRIVE_SCOPE_DRIVE_FILE)) {
                         reject(
                             new Error("未取得 Google 雲端硬碟權限，請在授權畫面允許存取雲端硬碟"),

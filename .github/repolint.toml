@@ -1,3 +1,1 @@
 extend = "hsin19"
-# Until the README and the comments are translated.
-ignore = ["non-english-text"]

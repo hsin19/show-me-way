@@ -23,7 +23,7 @@ export const edgeFade: Attachment<HTMLElement> = (node) => {
     node.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(node);
-    // The content too, not just the scrollport: chips come and go (工具 drops
+    // The content too, not just the scrollport: chips come and go (`工具` drops
     // pages without a trip) while the scrollport keeps its size.
     if (node.firstElementChild) observer.observe(node.firstElementChild);
     return () => {

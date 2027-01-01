@@ -170,7 +170,7 @@ describe("theme store", () => {
     describe("initTheme", () => {
         it("採用已儲存的偏好", () => {
             appStorage.set(THEME_KEY, "light");
-            install(true); // OS 偏好深色也要被明確的 light 覆蓋
+            install(true); // an explicit light has to win even when the OS prefers dark
             initTheme();
             expect(theme.pref).toBe("light");
             expect(theme.resolved).toBe("light");
@@ -193,7 +193,7 @@ describe("theme store", () => {
             install(true);
             initTheme();
 
-            media.emit(false); // OS 轉淺色
+            media.emit(false); // the OS turns light
             expect(theme.resolved).toBe("dark");
             expect(dom.document.documentElement.dataset.theme).toBe("dark");
         });
@@ -203,7 +203,7 @@ describe("theme store", () => {
             install(true);
             initTheme();
             media.emit(false);
-            expect(theme.resolved).toBe("dark"); // 被明確偏好鎖住
+            expect(theme.resolved).toBe("dark"); // held by the explicit preference
 
             setThemePref("system");
             media.emit(false);

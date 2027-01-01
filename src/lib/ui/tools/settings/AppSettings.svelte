@@ -47,7 +47,7 @@
     import { signInButton } from "./sign-in-button";
 
     // Everything here is a property of the device, not of a trip: nothing on this
-    // page travels with a profile. Trip-level settings are 行程管理.
+    // page travels with a profile. Trip-level settings are `行程管理`.
 
     const commitUrl = versionCommitUrl();
 

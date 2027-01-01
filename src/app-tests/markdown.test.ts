@@ -39,7 +39,7 @@ test("行程敘述的 Markdown 連結只顯示標籤，粗體成為真正的 str
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 
-    // 網址本身不出現在畫面上 —— 這是改用 Markdown 的重點。
+    // The URL itself is not on screen — that is the point of moving to Markdown.
     expect(screen.queryByText("https://example.com/tickets")).toBeNull();
 
     expect(screen.getByText("粗體提醒").tagName).toBe("STRONG");
@@ -149,8 +149,9 @@ test("裸網址不再自動變成連結", async () => {
 });
 
 test("links 與 mapLink 的 javascript: 目標不會進到 DOM", async () => {
-    // 這兩個 href 跟 Markdown 連結來自同一份匯入的 YAML，所以走同一道
-    // sanitizeHref：links 的整顆 chip 消失，mapLink 則退回 localName 搜尋。
+    // These two hrefs come from the same imported YAML as the Markdown links, so they go through
+    // the same sanitizeHref: for links the whole chip disappears, and mapLink falls back to
+    // searching by localName.
     await openDayOne(
         FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
@@ -171,7 +172,8 @@ test("links 與 mapLink 的 javascript: 目標不會進到 DOM", async () => {
     expect(ok.getAttribute("href")).toBe("https://example.com/ok");
     expect(screen.queryByRole("link", { name: "惡意チップ" })).toBeNull();
     expect(document.querySelectorAll("a[href^='javascript:']")).toHaveLength(0);
-    // Map chip 仍在，只是改用 localName 搜尋，而不是那個被拒絕的 mapLink。
+    // The Map chip is still there, only searching by localName instead of using the rejected
+    // mapLink.
     expect(screen.getByRole("link", { name: "Map" }).getAttribute("href")).toMatch(
         /^https:\/\/www\.google\.com\/maps\/search/,
     );
@@ -192,14 +194,15 @@ test("links 的 tel: / mailto: 仍可用，chip 換成電話、信封圖示，�
         ),
     );
 
-    // 改用白名單後，不能把電話、信箱的 chip 弄不見。
+    // Moving to an allowlist must not lose the phone and email chips.
     const tel = await screen.findByRole("link", { name: "訂位電話" });
     expect(tel.getAttribute("href")).toBe("tel:+81312345678");
     expect(tel.querySelector("svg.lucide-phone")).not.toBeNull();
     const mail = screen.getByRole("link", { name: "客服信箱" });
     expect(mail.getAttribute("href")).toBe("mailto:help@example.com");
     expect(mail.querySelector("svg.lucide-mail")).not.toBeNull();
-    // 撥號、寄信交給系統的 App，開新分頁只會先跳出一頁空白。
+    // Calling and mailing are handed to the system's apps; a new tab would only show a blank page
+    // first.
     expect(tel.hasAttribute("target")).toBe(false);
     expect(mail.hasAttribute("target")).toBe(false);
 });
@@ -266,8 +269,9 @@ test("用 | 寫成多行的說明會排成段落與條列", async () => {
 });
 
 test("links 缺少 url 時在載入這關就被擋下，而不是渲染時炸掉", async () => {
-    // 開機路徑把訊息收斂成一句通用文案（確切訊息由 src/lib/domain/trip.test.ts 斷言），這裡要證的
-    // 是「擋在 validateYaml，不是讓 undefined 走到 sanitizeLinkHref」。
+    // The startup path reduces the message to one general text (src/lib/domain/trip.test.ts asserts
+    // the exact ones). What has to be proved here is "stopped at validateYaml, not by undefined
+    // reaching sanitizeLinkHref".
     await launchApp(
         FIXTURE_YAML.replace(
             "        desc: 第一天的測試事件",
@@ -281,8 +285,9 @@ test("links 缺少 url 時在載入這關就被擋下，而不是渲染時炸掉
 });
 
 test("事件缺少 desc、待辦缺少 text 時只是空白，不會讓整頁掛掉", async () => {
-    // 兩個欄位在 normalizeTripData 都是選填，缺了只該少一行字。改用 parser 之後
-    // 一旦拋錯就會連整個日程面板／準備頁一起帶走。
+    // Both fields are optional in normalizeTripData; without one, only a line of text should be
+    // missing. Now that a parser is used, a throw would take the whole day panel / prepare page
+    // with it.
     const { user } = await openDayOne(
         FIXTURE_YAML.replace("        desc: 第一天的測試事件\n", "").replace(
             "  - text: 測試待辦項目",

@@ -6,7 +6,7 @@
     // The row a card's ⋯ (CardActionsToggle) unfolds.
 
     interface Props {
-        /** The share entry's name: 分享行程 on the overview, 分享今日行程 on a day. */
+        /** The share entry's name: `分享行程` on the overview, `分享今日行程` on a day. */
         shareLabel: string;
         onShare: () => void;
         /** A share link is being built; the entry waits for it. */

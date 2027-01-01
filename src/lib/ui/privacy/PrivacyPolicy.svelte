@@ -10,7 +10,7 @@
     //
     // The text reads as a policy rather than as app copy: bilingual headings, and the
     // Limited Use statement in section 3. The places that say the itinerary leaves the
-    // device (here, the README, the share toasts and the editor note in 行程管理) have to
+    // device (here, the README, the share toasts and the editor note in `行程管理`) have to
     // agree with what sync and the short link actually upload.
 
     const hopHost = new URL(hopBaseUrl()).host;
@@ -20,7 +20,7 @@
     <title>隱私權政策 (Privacy Policy) - ShowMeWay</title>
 </svelte:head>
 
-<!-- Only the card scrolls, so 回到 App stays on screen however far down the reader is. The
+<!-- Only the card scrolls, so `回到 App` stays on screen however far down the reader is. The
      page is the whole document, so it takes the height App.svelte's shell does, for the
      installed-PWA reason written there. -->
 <div

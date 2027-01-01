@@ -400,8 +400,8 @@ describe("isCheckoutDay", () => {
         const a = { start: "2026-06-11", end: "2026-06-14" };
         const b = { start: "2026-06-14", end: "2026-06-16" };
         const changeover = "2026-06-14";
-        expect(isCheckoutDay(a, changeover)).toBe(true); // 退房 A 顯示在頂端
-        expect(isOvernightStay(b, changeover)).toBe(true); // 回飯店 B 顯示在底端
+        expect(isCheckoutDay(a, changeover)).toBe(true); // checking out of A shows at the top
+        expect(isOvernightStay(b, changeover)).toBe(true); // returning to hotel B shows at the bottom
     });
 });
 

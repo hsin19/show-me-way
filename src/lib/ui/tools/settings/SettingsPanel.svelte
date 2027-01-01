@@ -91,7 +91,7 @@
     // and merge base, so a `?? "default"` fallback here would bind a second trip to the
     // first one's cloud file. A plain const, not `$derived`: it mints the id on first call,
     // and a reactive computation has no business writing storage. Switching profiles
-    // navigates back to 行程, which destroys this panel, so it cannot go stale.
+    // navigates back to `行程`, which destroys this panel, so it cannot go stale.
     const activeTripId = ensureActiveProfileId();
     // From the persisted copy, not the live editor value: this is a full js-yaml parse, and
     // binding it to the textarea ran one per keystroke to move a year-month label.
@@ -119,7 +119,7 @@
         return outcome?.kind === "landed";
     }
 
-    /** 儲存並解析 — also the import path for a pasted share link. */
+    /** `儲存並解析` — also the import path for a pasted share link. */
     async function save() {
         if (saving) return;
         saving = true;
@@ -131,7 +131,7 @@
     }
 
     /**
-     * Saves an unsaved editor draft before anything uploads it, as 儲存並解析 would — so what
+     * Saves an unsaved editor draft before anything uploads it, as `儲存並解析` would — so what
      * goes to Drive is canonical and carries a `trip.id`. False when there is nothing to go on
      * with: the draft does not parse (the error is in the editor), was turned down, or landed
      * as a trip other than the one whose cloud state this panel is showing, which closes it.
@@ -221,7 +221,7 @@
     }
 
     async function handleKeepBothShared() {
-        // Through landDraft, like the Drive strip's 兩份都留, so the copy kept is the trip the app is running.
+        // Through landDraft, like the Drive strip's `兩份都留`, so the copy kept is the trip the app is running.
         if (!(await landDraft())) return;
         if (applyLanding(await tripStore.keepBothOverSharedUpdate())) onDone();
     }
@@ -299,7 +299,7 @@
     </div>
 {:else if sharedUpdate}
     <div class="mb-2.5">
-        <!-- A received link has no second side to write back to, so 保留本機 settles the
+        <!-- A received link has no second side to write back to, so `保留本機` settles the
              offer by recording what the sender published as seen: only their next change
              asks again. -->
         <VersionChoiceStrip

@@ -2,12 +2,13 @@ import { type Matcher, screen, waitFor } from "@testing-library/dom";
 import { expect, test } from "vite-plus/test";
 import { createPage, navTab, type RouteHandler, status } from "./harness";
 
-// AI 聊天分頁（ChatPanel + gemini.ts）。Gemini 的兩個端點都用 page.route 接住（其餘
-// 外部來源一律被 harness 擋下）：GET /v1beta/models 回單頁模型清單（絕不可帶
-// nextPageToken，否則 listGeminiModels 會無限翻頁），POST /v1beta/interactions 回
-// Interactions steps 形狀的整包 JSON（模型文字 + edit_itinerary function_call）——
-// sendChatMessage 讀的是 res.json()，不是串流。兩個端點都像真的 Gemini 一樣只認
-// x-goog-api-key 標頭帶的金鑰、其餘回 400：不驗金鑰的話，存了卻沒送出去的金鑰照樣會過。
+// The AI chat tab (ChatPanel + gemini.ts). page.route answers both of Gemini's endpoints (the
+// harness blocks every other external origin): GET /v1beta/models returns a one-page model list (it
+// must never carry nextPageToken, or listGeminiModels keeps turning pages forever), and POST
+// /v1beta/interactions returns one JSON body shaped like Interactions steps (the model's text plus
+// an edit_itinerary function_call) — sendChatMessage reads res.json(), not a stream. Like the real
+// Gemini, both accept only a key in the x-goog-api-key header and answer 400 otherwise: without
+// that check, a key that was stored but never sent would pass too.
 
 const MODELS_URL_PREFIX = "https://generativelanguage.googleapis.com/v1beta/models";
 const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -22,7 +23,7 @@ const ONE_MODEL = {
     ],
 };
 
-/** 模型呼叫 edit_itinerary 新增一個待辦：只送這一筆修改，不是整份行程。 */
+/** The model calls edit_itinerary to add one todo: it sends that one edit, not the whole trip. */
 function addTodo(text: string, id = "c1") {
     return {
         type: "function_call",
@@ -118,9 +119,11 @@ test("AI 聊天：儲存金鑰、AI 建議修改行程、套用後保留至重�
     await screen.findByText("已幫你加入待辦。");
     screen.getByText("AI 建議修改行程");
 
-    // 展開 DiffView。斷言用正則、不釘 hunk 的確切數量。hunk 導覽只斷言計數文字，不斷言捲動位置：
-    // happy-dom 沒有版面可量；在瀏覽器裡 jump() 的顯式 smooth scroll 也壓不住 reducedMotion。
-    // 沒有 CSS 時 <details> 收合著內容也在 DOM 裡，所以展開要看 open，而不是看得到內容。
+    // Opens DiffView. Asserts with a pattern, not the exact number of hunks. For hunk navigation
+    // only the counter's text is asserted, not the scroll position: happy-dom has no layout to
+    // measure, and in a browser jump()'s explicit smooth scroll is not held back by reducedMotion
+    // either. Without CSS the content of a closed <details> is in the DOM as well, so being open is
+    // read from `open`, not from whether the content can be seen.
     const summary = screen.getByText("查看變更");
     await user.click(summary);
     expect(summary.closest("details")?.open).toBe(true);
@@ -137,7 +140,7 @@ test("AI 聊天：儲存金鑰、AI 建議修改行程、套用後保留至重�
     await user.click(screen.getByRole("button", { name: "準備" }));
     screen.getByRole("checkbox", { name: "換日幣" });
 
-    // 重新載入：確認確實寫進 showmeway_user_yaml，而不只是活在記憶體。
+    // Reload: proves it was written to showmeway_user_yaml and does not just live in memory.
     await page.reload();
     await user.click(navTab("工具"));
     await screen.findByRole("checkbox", { name: "換日幣" });
@@ -161,7 +164,7 @@ test("AI 聊天：先套用後一則建議，再套用較早的那則，兩個�
     await page.goto("/");
     const { user } = page;
 
-    // 連續送出兩個編輯請求：兩張卡都是對原始行程提出的。
+    // Sends two edit requests in a row: both cards propose changes to the original trip.
     await user.click(navTab("AI"));
     await page.fill(await screen.findByLabelText("輸入問題"), "加換日幣");
     await user.click(screen.getByRole("button", { name: "送出" }));
@@ -172,12 +175,14 @@ test("AI 聊天：先套用後一則建議，再套用較早的那則，兩個�
         expect(screen.getAllByRole("button", { name: "套用變更" })).toHaveLength(2),
     );
 
-    // 先套用第二張，行程就跟第一張的快照不一樣了。套上去的是不是被按的那一張，從存檔看。
+    // Applies the second one first, so the trip no longer matches the first one's snapshot. Whether
+    // the card that was tapped is the one applied shows in what was saved.
     await user.click(screen.getAllByRole("button", { name: "套用變更" })[1]!);
     await screen.findByText("已套用變更");
     expect(window.localStorage.getItem("showmeway_user_yaml")).toContain("text: 買轉接頭");
 
-    // 較早的那張是對目前的行程重跑它的修改，不是拿舊快照整份蓋掉，所以不用再確認一次。
+    // The earlier card reruns its edit on the current trip instead of overwriting it with the old
+    // snapshot, so there is nothing to confirm again.
     await user.click(screen.getByRole("button", { name: "套用變更" }));
     await waitFor(() => expect(screen.getAllByText("已套用變更")).toHaveLength(2));
 
@@ -237,7 +242,7 @@ test("AI 聊天：行程改過之後這則修改對不上了，就停下來說�
 
     await user.click(screen.getAllByRole("button", { name: "套用變更" })[0]!);
     await screen.findByText("已套用變更");
-    // 第二張要刪的「測試待辦項目」已經被改名了。
+    // The `測試待辦項目` the second card wants to delete has been renamed by now.
     await user.click(screen.getByRole("button", { name: "套用變更" }));
     expect((await screen.findByText(/這些修改對不上了/)).textContent).toContain(
         "清單裡找不到「測試待辦項目」",
@@ -319,7 +324,7 @@ test("AI 聊天：回覆裡的 Markdown 排成標題、條列與連結，提問�
     await screen.findByRole("heading", { name: "交通時間" });
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText("去程").tagName).toBe("STRONG");
-    // 縮排的那項排在「去程」底下，不是跟它同一層。
+    // The indented item belongs under `去程`, not on the same level.
     expect(screen.getByText("華航 CI075").closest("ul")?.closest("li")?.textContent).toContain(
         "去程",
     );
@@ -327,7 +332,7 @@ test("AI 聊天：回覆裡的 Markdown 排成標題、條列與連結，提問�
         "https://www.etihad.com",
     );
     expect(document.querySelectorAll("a[href^='javascript:']")).toHaveLength(0);
-    // 使用者自己打的字不當成 Markdown。
+    // What the user types is not treated as Markdown.
     screen.getByText("交通要多久？**很趕**嗎");
 });
 
@@ -491,15 +496,16 @@ test("AI 聊天：等待中顯示正在做什麼；按中止就停，問題放�
 });
 
 test("AI 聊天：Gemini 無法連線時顯示錯誤並保留提問", async () => {
-    // 金鑰已存在且模型清單抓得到 → 直接進入聊天畫面，只有送出會失敗。
-    // 模型清單必須 mock：抓不到會被當成金鑰不可用而擋掉整個分頁（見下一個測試）。
+    // The key is stored and the model list loads → straight to the chat; only sending fails. The
+    // model list has to be mocked: if it cannot load, the key counts as unusable and the whole tab
+    // is blocked (see the next test).
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "test-key");
     page.route(
         MODELS_URL_PREFIX,
         keyed("test-key", () => json(ONE_MODEL)),
     );
-    // 第一次送出失敗（handler 拋錯＝連線中斷），重試後成功。
+    // The first send fails (the handler throws, as a dropped connection does); the retry succeeds.
     let interactionCalls = 0;
     page.route(
         INTERACTIONS_URL,
@@ -521,11 +527,13 @@ test("AI 聊天：Gemini 無法連線時顯示錯誤並保留提問", async () =
     await user.click(screen.getByRole("button", { name: "送出" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("無法連線到 Gemini");
-    // 失敗的提問退回輸入框（不留在對話串，否則會被當成沒有回覆的歷史輪次重播）
+    // The failed question goes back to the input box (left in the thread, it would be replayed as a
+    // past turn that never got a reply)
     expect(composer().value).toBe("第二天去哪？");
     expect(screen.queryByText(/第二天去哪？/)).toBeNull();
 
-    // 一鍵重試：成功後錯誤消失、提問回到對話串、回覆出現
+    // One-tap retry: on success the error goes, the question is back in the thread and the reply
+    // shows
     await user.click(screen.getByRole("button", { name: "重試" }));
     await screen.findByText("第二天去明洞。");
     screen.getByText("第二天去哪？");
@@ -536,25 +544,25 @@ test("AI 聊天：Gemini 無法連線時顯示錯誤並保留提問", async () =
 test("AI 聊天：金鑰被拒時擋住整個分頁，不讓使用者送出注定失敗的提問", async () => {
     const page = createPage();
     window.localStorage.setItem("showmeway_gemini_api_key", "bad-key");
-    // 模型清單就是唯一的金鑰驗證管道，Gemini 沒有獨立的 verify endpoint。
+    // The model list is the only way a key is validated; Gemini has no separate verify endpoint.
     page.route(MODELS_URL_PREFIX, invalidKey);
     await page.goto("/");
     const { user } = page;
 
     await user.click(navTab("AI"));
 
-    // 阻斷式錯誤狀態：翻譯後的訊息 + 原始詳細資訊都要看得到
+    // A blocking error: both the translated message and the original details have to show
     await screen.findByRole("heading", { name: "AI 金鑰無法使用" });
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("API 金鑰無效或權限不足，請確認金鑰是否正確。");
     expect(alert.textContent).toContain("API key not valid.");
 
-    // 聊天介面完全不出現，沒有可以誤送的輸入框
+    // The chat UI does not appear at all, so there is no input box to send from by mistake
     expect(screen.queryByLabelText(/輸入問題/)).toBeNull();
     expect(screen.queryByLabelText(/選擇 AI 模型/)).toBeNull();
     screen.getByRole("button", { name: "前往 App 設定" });
 
-    // 重試會重打一次 models（listGeminiModels 失敗時會丟掉記憶體快取）
+    // Retrying calls models again (listGeminiModels drops its in-memory cache on failure)
     let calls = 0;
     page.route(MODELS_URL_PREFIX, () => {
         calls++;

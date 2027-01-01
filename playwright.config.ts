@@ -20,11 +20,12 @@ export default defineConfig({
         baseURL: BASE_URL,
         trace: "on-first-retry",
         serviceWorkers: "block",
-        // 日期以本地時間解析（src/lib/domain/utils.ts）；固定時區讓 CI（UTC）與本機一致。
+        // Dates are parsed in local time (src/lib/domain/utils.ts); a fixed time zone makes CI
+        // (UTC) behave like this machine.
         timezoneId: "Asia/Taipei",
-        // TabPager 會把選中的 chip smooth-scroll 進視野（尊重 prefers-reduced-motion）；
-        // 關閉動畫讓定位立即完成——smoke/today 兩支測試對 scrollLeft 與 chip 位置的
-        // 斷言就是靠這個才不會 race，別移除。
+        // TabPager smooth-scrolls the selected chip into view (respecting prefers-reduced-motion);
+        // without animation it is in place at once — that is what keeps the assertions of the smoke
+        // and today tests on scrollLeft and the chip's position from racing, so do not remove it.
         contextOptions: { reducedMotion: "reduce" },
     },
     projects: [

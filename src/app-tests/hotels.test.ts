@@ -2,13 +2,17 @@ import { screen, waitFor, within } from "@testing-library/dom";
 import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import { type AppPage, createPage } from "./harness";
 
-// 住宿和事件是同一種卡：住宿要排進總覽的住宿清單，也要變成每晚的「回飯店休息」與退房日的
-// 「退房」；只寫 start / end 的事件要自己組出時間。住宿刻意用舊欄位名 (name / checkIn /
-// checkOut) 寫，手機上、備份裡、別人手上的舊檔才有人替它們開門。
+// Hotels and events are the same kind of card: a hotel has to be in the overview's hotel list and
+// also become each night's `回飯店休息` and the checkout day's `退房`; an event that gives only start /
+// end has to put its time together itself. The hotels deliberately use the old field names (name /
+// checkIn / checkOut), or nothing would keep old files working — on phones, in backups, in other
+// people's hands.
 //
-// 時鐘停在第二天 23:00：「進行中」、今晚入住與今天卡片都只在旅程中出現，而紅眼班機 23:30
-// 才起飛，快轉過去就看得到今天卡片從「接下來」換成「進行中」。只換掉 Date —— Testing
-// Library 的等待靠真的計時器在輪詢 —— 所以快轉之後要像從別的 app 切回來一樣，讓 App 重讀時鐘。
+// The clock stands at 23:00 on day two: `進行中`, tonight's hotel and the today card appear only
+// during the trip, and the red-eye leaves at 23:30, so moving the clock forward shows the today
+// card change from `接下來` to `進行中`. Only Date is replaced — Testing Library polls on real timers —
+// so after moving the clock, the app has to be made to read it again, as when coming back from
+// another app.
 
 const YAML = `trip:
   name: 住宿測試
@@ -68,7 +72,8 @@ test("住宿：舊欄位名照樣讀進來，排進住宿清單、今晚入住�
 
     await user.click(screen.getByRole("button", { name: "總覽" }));
     await screen.findByText("今晚入住");
-    // 住宿清單沒有所在的那一天，所以日期照寫；正住著的那間跟進行中的事件一樣標出來。
+    // The hotel list has no day it belongs to, so the dates are written out; the one being stayed
+    // in is marked like an event in progress.
     const stay = cardOf("10/10 15:00 – 10/12 11:00");
     expect(within(stay).getByText("舊欄位飯店")).toBeTruthy();
     expect(within(stay).getByText("進行中")).toBeTruthy();
@@ -78,7 +83,7 @@ test("住宿：舊欄位名照樣讀進來，排進住宿清單、今晚入住�
 test("只寫 start / end 的事件自己組時間；放大卡只有帶地址時才用司機那句話", async () => {
     const { user } = await launch();
 
-    // 跨到隔天的結束時間像機票一樣標 +1。
+    // An end time on the next day is marked +1, as on a plane ticket.
     expect(within(cardOf("紅眼班機")).getByText("23:30 – 06:10 +1")).toBeTruthy();
 
     await user.click(

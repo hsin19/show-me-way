@@ -197,7 +197,7 @@ export async function copyToClipboard(text: string, successMsg = "已複製"): P
 }
 
 /**
- * What every 分享 action goes through, so they all behave the same way:
+ * What every `分享` action goes through, so they all behave the same way:
  * the native share sheet if there is one, else the clipboard fallback.
  * Declining the share sheet (AbortError) is a decision, not a failure — stay
  * silent rather than falling through to the copy.

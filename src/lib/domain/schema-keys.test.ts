@@ -34,8 +34,8 @@ describe("findUnexpectedKeys", () => {
         expect(findUnexpectedKeys(null, SCHEMA)).toEqual([]);
     });
 
-    // 用真的 schema 與範本，這樣 schema 的形狀一變（例如改用 $ref）這支走訪就會跟著紅，
-    // 不會變成什麼都認不得、或什麼都放行。
+    // Uses the real schema and template, so this walk fails as soon as the schema changes shape (to
+    // $ref, for example), instead of recognizing nothing or letting everything through.
     it("範本行程沒有多餘欄位；手誤的欄位名稱會被抓到", () => {
         expect(findUnexpectedKeys(parseYaml(templateYaml), generatedSchema)).toEqual([]);
         expect(

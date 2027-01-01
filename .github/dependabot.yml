@@ -7,7 +7,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # @types/node 的 major 跟著 .node-version（目前 Node 26 LTS），升 Node 時一起手動升
+      # The major of @types/node follows .node-version (now Node 26 LTS); raise both by hand when Node moves
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
     groups:
@@ -16,8 +16,9 @@ updates:
           - 'svelte'
           - 'svelte-*'
           - '@sveltejs/*'
-      # 每版 vite-plus 都綁定特定的 vite（vite-plus-core）和 vitest 版本，pnpm-workspace.yaml 的
-      # catalog 要手動跟著一起換，只升其中一個會錯開，所以不 auto-merge。
+      # Each vite-plus release is tied to one version of vite (vite-plus-core) and of vitest, and the
+      # catalog in pnpm-workspace.yaml has to be changed along by hand. Raising only one of them puts
+      # them out of step, so this is not auto-merged.
       vite-plus-manual:
         patterns:
           - 'vite-plus'
@@ -46,7 +47,8 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
-      # 上面那組只收版本更新，同一批套件的安全性更新要另一組接住，不然會進 security、照常 auto-merge。
+      # `vite-plus-manual` takes version updates only. Security updates of the same packages need a
+      # group of their own, or they go into `security` and are auto-merged as usual.
       vite-plus-security-manual:
         applies-to: security-updates
         patterns:
@@ -55,8 +57,9 @@ updates:
           - '@voidzero-dev/*'
           - 'vitest'
           - '@vitest/*'
-      # 安全性更新一個目錄合成一支 PR，不要一個套件一支；-manual 的套件有自己的安全性 group，要排在它前面
-      # （套件只進第一個符合的 group）。
+      # One PR of security updates per directory, not one per package. Packages of a -manual group have a
+      # security group of their own, which has to come before this one (a package goes into the first
+      # group that matches).
       security:
         applies-to: security-updates
         patterns:
@@ -71,7 +74,8 @@ updates:
       exclude:
         - 'hsin19/repolint'
     groups:
-      # 自己一支 PR：新版可能多出這裡還沒過的規則，不要連累其他 action 的更新
+      # A PR of its own: a new version may bring rules this repository does not pass yet, and that should
+      # not hold up the other actions' updates
       repolint:
         patterns:
           - 'hsin19/repolint'
@@ -82,14 +86,16 @@ updates:
           - 'actions/configure-pages'
           - 'actions/deploy-pages'
           - 'actions/upload-pages-artifact'
-      # deploy.yml 專用的三支 action 只在 push main 時執行，PR 檢查永遠跑不到它們，
-      # 升級等於未經驗證直上生產部署——獨立成組；組名以 -manual 結尾，auto-merge 會跳過它。
+      # Only deploy.yml uses these three actions, and it runs only on a push to main, so no PR check ever
+      # runs them: an upgrade would reach the production deploy untested. So they are a group of their
+      # own, and auto-merge skips it because its name ends in -manual.
       pages-actions-manual:
         patterns:
           - 'actions/configure-pages'
           - 'actions/deploy-pages'
           - 'actions/upload-pages-artifact'
-      # 上面那組只收版本更新；同幾支 action 的安全性更新要另一組接住，不然會沒有 group、照常 auto-merge。
+      # `pages-actions-manual` takes version updates only. Security updates of the same actions need a
+      # group of their own, or they go into `security` and are auto-merged as usual.
       pages-actions-security-manual:
         applies-to: security-updates
         patterns:

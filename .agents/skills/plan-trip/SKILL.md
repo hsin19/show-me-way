@@ -1,6 +1,6 @@
 ---
 name: plan-trip
-description: Plan or edit a ShowMeWay trip (排行程、改行程、加景點、整理筆記成行程) — turn notes into itinerary YAML, or change days, events, hotels, todos or packing in an existing trip. Use whenever the user asks for itinerary changes.
+description: Plan or edit a ShowMeWay trip ("排行程", "改行程", "加景點", "整理筆記成行程") — turn notes into itinerary YAML, or change days, events, hotels, todos or packing in an existing trip. Use whenever the user asks for itinerary changes.
 ---
 
 # Editing a trip

@@ -1,4 +1,4 @@
-// What backs the 本機儲存與快取 section of App 設定.
+// What backs the `本機儲存` section of `App 設定`.
 //
 // Deliberately NOT part of `storage-cache.ts`: that module is the leaf the caches
 // import, while this one composes the other direction — it asks each owner which
@@ -32,7 +32,7 @@ export interface StorageSummary {
     other: CategoryStorageStats;
 }
 
-/** Renders a `StorageSummary` byte count for display, e.g. in App 設定. */
+/** Renders a `StorageSummary` byte count for display, e.g. in `App 設定`. */
 export function formatBytes(bytes: number): string {
     if (bytes <= 0) return "0 B";
     if (bytes < 1024) return `${bytes} B`;

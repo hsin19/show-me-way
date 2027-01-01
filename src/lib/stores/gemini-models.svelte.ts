@@ -12,7 +12,7 @@ const FALLBACK_MODEL = "gemini-3.5-flash";
 
 /**
  * Which models this key can use, and which one is picked. ChatPanel's header
- * select is the only place the pick is made; App 設定 mounts one too, but only
+ * select is the only place the pick is made; `App 設定` mounts one too, but only
  * reads `error` / `loading` — listing the models is the sole key validation there is.
  *
  * Call it at component init: it registers an `$effect`, so the fetch is torn down

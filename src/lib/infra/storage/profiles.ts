@@ -94,7 +94,7 @@ function startDateFromParsed(data: Partial<TripData> | null): string | null {
     return null;
 }
 
-/** Display label for a stored trip. Falls back to 未命名行程 rather than throwing, so an unparseable profile is still listable. */
+/** Display label for a stored trip. Falls back to `未命名行程` rather than throwing, so an unparseable profile is still listable. */
 export function tripNameFromYaml(yaml: string): string {
     try {
         return nameFromParsed(parseYaml(yaml) as Partial<TripData> | null);

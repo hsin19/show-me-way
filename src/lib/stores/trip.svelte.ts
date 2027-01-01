@@ -92,7 +92,7 @@ export type LandOutcome =
     /** Nothing was written — the user declined, the trip switched underneath, or storage refused — and whatever needed saying was toasted. */
     | { kind: "aborted" };
 
-/** A newer version of a received trip, waiting on the user. What 行程管理's strip renders. */
+/** A newer version of a received trip, waiting on the user. What `行程管理`'s strip renders. */
 export interface SharedUpdate {
     profileId: string;
     /** The canonical YAML the link now carries — already validated and matched to this trip's id. */
@@ -139,8 +139,8 @@ function askAboutEditorYaml(question: PlaceQuestion): boolean {
 }
 
 /**
- * A Drive file's words. 確定載入 has already agreed to add it; only replacing a copy this
- * device holds is left to ask — a file the 雲端行程 list offers is one nothing here is bound
+ * A Drive file's words. `確定載入` has already agreed to add it; only replacing a copy this
+ * device holds is left to ask — a file the `雲端行程` list offers is one nothing here is bound
  * to, so a trip it matches is bound to another file and may carry edits that file lacks.
  */
 function askAboutCloudFile(question: PlaceQuestion): boolean {
@@ -204,7 +204,7 @@ export class TripStore {
      * Whether taking `sharedUpdate` would overwrite something done on this device: itinerary
      * content edited since the version last taken from the link, or a draft still in the YAML
      * editor. Read live, because the offer stands for as long as the user leaves it and an edit
-     * made meanwhile turns 更新 into a choice.
+     * made meanwhile turns `更新` into a choice.
      */
     sharedUpdateConflicts = $derived.by(() => {
         if (!this.sharedUpdate || !this.data) return false;
@@ -611,7 +611,7 @@ export class TripStore {
     }
 
     /**
-     * 背景檢查. Ask both places the active trip can have moved — its Drive file and, for a
+     * The background check. Ask both places the active trip can have moved — its Drive file and, for a
      * trip received from someone else, the share link it came from — and say what each
      * found. Nothing is transferred and nothing is decided: the tap on the notice is what
      * acts, and the Drive half re-decides against a live read rather than this snapshot.
@@ -714,7 +714,7 @@ export class TripStore {
      * the answer in front of the user. Only for a trip that arrived from someone else's
      * link and kept that link's identity; a trip of the user's own is Drive's business.
      *
-     * Background checks are rate-limited and silent on failure; a `manual` check from 行程管理
+     * Background checks are rate-limited and silent on failure; a `manual` check from `行程管理`
      * bypasses the cooldown and reports whether the trip is up to date or why the check failed.
      */
     async checkSharedTripForUpdates(
@@ -819,7 +819,7 @@ export class TripStore {
         }
     }
 
-    /** 採用對方版本 — land what the link now carries over this device's copy, keeping local checklist ticks and check-ins. */
+    /** `採用對方版本` — land what the link now carries over this device's copy, keeping local checklist ticks and check-ins. */
     async takeSharedUpdate(): Promise<LandOutcome | null> {
         const update = this.sharedUpdate;
         if (!update || !this.guardActive(update.profileId)) return null;
@@ -830,7 +830,7 @@ export class TripStore {
     }
 
     /**
-     * 保留本機版本. Records the sender's version as taken without applying it, which settles
+     * `保留本機版本`. Records the sender's version as taken without applying it, which settles
      * this offer rather than suppressing it: the local copy has knowingly diverged, so only
      * the sender moving *again* is worth asking about.
      */
@@ -856,7 +856,7 @@ export class TripStore {
     }
 
     /**
-     * 兩份都留 — the sender's version takes this slot, keeping its identity and its link, and
+     * `兩份都留` — the sender's version takes this slot, keeping its identity and its link, and
      * is parked there; what was here comes back as a trip of its own and is the one on
      * screen. The local copy is read out before the update overwrites it, and the branch
      * happens only once the new version has landed.
@@ -976,7 +976,7 @@ export class TripStore {
 
     /**
      * Replace the ciphertext behind this trip's existing link so the holders of that URL see
-     * the current version — the quiet half of 分享行程, with no share sheet and no clipboard,
+     * the current version — the quiet half of `分享行程`, with no share sheet and no clipboard,
      * because nobody asked for the URL again.
      */
     private async republishShareLink(profileId: string) {
@@ -1089,7 +1089,7 @@ export class TripStore {
     }
 
     /**
-     * 載入 from the 雲端行程 list: the file is placed by its `trip.id` like any arrival. Only an
+     * `載入` from the `雲端行程` list: the file is placed by its `trip.id` like any arrival. Only an
      * addition that kept the file's identity is that file's trip and takes its binding and
      * share link; a copy was split away from it, and a trip already here keeps the file it is
      * bound to. Null when the download failed, which has already been toasted. On invalid
@@ -1197,7 +1197,7 @@ export class TripStore {
     }
 
     /**
-     * 儲存並解析 — typed YAML and a pasted share link alike: each is a whole trip with an
+     * `儲存並解析` — typed YAML and a pasted share link alike: each is a whole trip with an
      * identity of its own, so both are placed by `trip.id` instead of being written over the
      * active trip, which would leave another trip wearing this one's Drive binding. `landed`
      * reports what the slot the trip is now in holds, which may not be `profileId`'s.
@@ -1372,7 +1372,7 @@ export class TripStore {
     }
 
     /**
-     * 兩份都留 — the conflict resolution that discards neither side. The cloud copy takes this
+     * `兩份都留` — the conflict resolution that discards neither side. The cloud copy takes this
      * trip's slot, keeping its id and Drive binding, and is parked there; what was here comes
      * back as a trip of its own and is the one on screen. The local YAML is read out before
      * the pull overwrites it, and the branch happens only once the cloud bytes have actually
@@ -1411,10 +1411,10 @@ export class TripStore {
     }
 
     /**
-     * 還原備份. The ring holds every trip's backups, so a backup is placed by its `trip.id` like
+     * Restores a backup. The ring holds every trip's backups, so a backup is placed by its `trip.id` like
      * any arrival: its own trip goes back to that version wherever it is parked, and a trip no
      * longer on this device comes back as one of its own — never written over whichever trip
-     * happens to be active. 確定還原 has already answered every question placing could ask.
+     * happens to be active. `確定還原` has already answered every question placing could ask.
      *
      * The entry is read out before anything is written, or a full ring could evict the very
      * backup being restored; validation runs before the pre-restore snapshot, so a failed
@@ -1447,7 +1447,7 @@ export class TripStore {
         };
     }
 
-    /** 回復預設行程: drop the active slot's YAML so the bundled template loads. False when nothing changed. */
+    /** Back to the default trip: drop the active slot's YAML so the bundled template loads. False when nothing changed. */
     async resetToDefault(profileId: string): Promise<boolean> {
         if (!this.guardActive(profileId)) return false;
         // A share or sync still in flight records its result on this slot when it lands, which
@@ -1467,9 +1467,9 @@ export class TripStore {
         // The slot stays and the template lands in it, so the old trip's ties have to go:
         // left bound, the first edit would offer to push the template over the cloud copy,
         // and the share link would reseal it for everyone holding that URL. The Drive copy
-        // survives and reappears in the 雲端行程 list.
+        // survives and reappears in the `雲端行程` list.
         this.forgetSlot(profileId);
-        // A standing 下載 offer was about the old trip's file; with the binding gone its tap
+        // A standing `下載` offer was about the old trip's file; with the binding gone its tap
         // would upload the template as a new one.
         this.dropOffers();
         showToast("已恢復為預設行程…");

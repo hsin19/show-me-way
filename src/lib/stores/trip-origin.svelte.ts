@@ -6,11 +6,11 @@
 // Reopening a persistent link for a trip this device already holds is taking an update to
 // your own trip rather than being handed someone else's, and a copy that had to be
 // re-identified to sit beside it (`placeTrip`'s `copy`) deliberately forked away from the link.
-// 停止追蹤 leaves a tombstone rather than nothing, because an empty slot is exactly what Drive
+// `停止追蹤` leaves a tombstone rather than nothing, because an empty slot is exactly what Drive
 // adoption fills in.
 //
 // A rune rather than a plain module read, because an import or Drive adoption lands while
-// 行程管理 is already on screen and the badge / remote card have to update without a remount.
+// `行程管理` is already on screen and the badge / remote card have to update without a remount.
 
 import { sharedYamlFingerprint } from "$lib/domain/trip-progress";
 import {
@@ -68,7 +68,7 @@ class TripOriginStore {
         return this.forTrip(profileId)?.takenHash ?? null;
     }
 
-    /** Slots whose local origin state (e.g. 保留本機版本, 停止追蹤) still needs a Drive metadata patch. */
+    /** Slots whose local origin state (e.g. `保留本機版本`, `停止追蹤`) still needs a Drive patch. */
     pendingPushIds(): string[] {
         return Object.entries(this.origins)
             .filter(([, origin]) => origin.pendingPush === true)

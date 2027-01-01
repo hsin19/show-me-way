@@ -62,7 +62,7 @@
         if (date) onMoveToDay?.(date);
     }
 
-    // 起訖時間 first, as the one to reach for: only a start the app can read drives 進行中 and a red-eye's next-day landing.
+    // `起訖時間` first, as the one to reach for: only a start the app can read drives `進行中` and a red-eye's next-day landing.
     const TIME_MODES: [TimeMode, string][] = [
         ["clock", "起訖時間"],
         ["text", "文字"],
@@ -79,7 +79,7 @@
     ] as const;
 
     type Link = NonNullable<TimelineEvent["links"]>[number];
-    // `prefix` is what a kind writes in front of what is typed; 網址 keeps the url as typed.
+    // `prefix` is what a kind writes in front of what is typed; `網址` keeps the url as typed.
     const LINK_KINDS = {
         url: {
             name: "網址",
@@ -108,9 +108,9 @@
     } as const;
     type LinkKind = keyof typeof LINK_KINDS;
 
-    // A row's kind is its url's scheme, in the draft from the moment ＋電話 / ＋Email adds the row,
+    // A row's kind is its url's scheme, in the draft from the moment `＋電話` / `＋Email` adds the row,
     // and not state of this card, which a tab switch or a move to another day rebuilds. So a `tel:`
-    // pasted into a 網址 row makes it a 電話 row, and tidyDraft drops a scheme left on its own.
+    // pasted into a `網址` row makes it a `電話` row, and tidyDraft drops a scheme left on its own.
     function kindOf(link: Link): LinkKind {
         return /^tel:/i.test(link.url) ? "tel" : /^mailto:/i.test(link.url) ? "mailto" : "url";
     }
@@ -602,7 +602,7 @@
                 <Plus size={12} aria-hidden="true" />新增欄位
             </button>
         {/if}
-        <!-- Beside 新增欄位 rather than behind it: it stays put through the upload, and a ticket is the field most often added. -->
+        <!-- Beside `新增欄位` rather than behind it: it stays put through the upload, and a ticket is the field most often added. -->
         <AttachmentUpload
             date={dayDate ?? dateOf(entry.start)}
             onUploaded={(attachment) => addTo("attachments", attachment)}
