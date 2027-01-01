@@ -399,7 +399,7 @@ export function listGeminiModels(apiKey: string): Promise<GeminiModel[]> {
 
         return [...collected].sort((a, b) => b.id.localeCompare(a.id));
     })().catch((err: unknown) => {
-        // Drop the memo on failure, or the picker's 重試 button would keep handing
+        // Drop the memo on failure, or the picker's `重試` button would keep handing
         // back the same rejection.
         if (cachedModelsKey === apiKey) {
             clearGeminiModelsMemory();
@@ -433,7 +433,7 @@ export function pickDefaultModel(models: GeminiModel[]): string | null {
 }
 
 // Google sheds load on a busy model with a 503 that usually clears within seconds. Waited
-// out here so the user does not have to tap 重試 for what a moment's pause fixes; nothing
+// out here so the user does not have to tap `重試` for what a moment's pause fixes; nothing
 // is lost by sending again, since an edit only ever lands on the user's own tap.
 const BUSY_RETRY_DELAYS_MS = [2000, 5000];
 

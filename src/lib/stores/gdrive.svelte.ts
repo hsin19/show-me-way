@@ -13,13 +13,13 @@
 //   strip's, the cloud button's, or the one on the toast TripStore raises once an edit
 //   settles — so this module answers questions (`cloudActionFor`, `hasUnpushedEdits`)
 //   and acts only when called.
-// - A conflict changes nothing on either side. It leaves the decision to 行程管理's
+// - A conflict changes nothing on either side. It leaves the decision to `行程管理`'s
 //   strip; `force` is how the user's answer comes back in. `diverged` lives on the
 //   record so the hold survives a reload.
 // - A `pulled` result is not yet recorded. The caller lands the bytes first and only
 //   then runs `commit`; recording ahead of that claims a version this device never took.
 // - `checkOnly` transfers nothing in either direction — a clean trip whose Drive file is
-//   gone decides `push`, and a button labelled 比對 may not re-create a deleted file.
+//   gone decides `push`, and a button labelled `比對` may not re-create a deleted file.
 
 import { googleClientId } from "$lib/config";
 import type { Attachment } from "$lib/domain/trip";
@@ -128,7 +128,7 @@ function isOffline(): boolean {
  * What the cloud button's next tap means, decided by `cloudActionFor` from this module's
  * own state. The panel maps each kind onto icon, label, and handler; the first three
  * kinds are the states with nothing a tap could do. `upload.overwrite` distinguishes a
- * bound trip's push (覆蓋雲端) from creating a brand-new Drive file.
+ * bound trip's push, `覆蓋雲端`, from creating a brand-new Drive file.
  */
 type CloudAction =
     | { kind: "connecting" }
@@ -147,8 +147,8 @@ export interface SyncOptions {
     /** Conflict resolution: which side wins. */
     force?: "local" | "remote";
     /**
-     * The 同步 button's own click: fetch and decide, but transfer nothing. Both directions
-     * only arm `pendingTransfer`, so the button turns into an explicit 上傳/下載 tap rather
+     * The `同步` button's own click: fetch and decide, but transfer nothing. Both directions
+     * only arm `pendingTransfer`, so the button turns into an explicit `上傳`/`下載` tap rather
      * than swapping the trip out from under — or uploading on behalf of — a user who only
      * asked to check.
      */
@@ -452,7 +452,7 @@ class GDriveSyncState {
      * Whether this trip has edits its Drive file has not been told about — the question the
      * publish prompt is raised from. False for a trip with no binding at all: an edit to a
      * trip that has never been uploaded is not an unsynced change, it is a trip that does
-     * not sync. False while a conflict holds it, too; that decision belongs to 行程管理's
+     * not sync. False while a conflict holds it, too; that decision belongs to `行程管理`'s
      * strip and a second prompt for the same trip would only compete with it.
      */
     hasUnpushedEdits(tripId: string, localYaml: string): boolean {
@@ -501,7 +501,7 @@ class GDriveSyncState {
         if (!record) return null;
         const file = this.cloudFiles.find((candidate) => candidate.id === record.fileId);
         // A listing entry without a checksum says nothing about whether the file moved, and
-        // this answer raises 行程管理's conflict strip, so it must not guess.
+        // this answer raises `行程管理`'s conflict strip, so it must not guess.
         if (!file?.md5Checksum) return null;
         const decision = decideSyncAction({
             record,
@@ -514,14 +514,14 @@ class GDriveSyncState {
     }
 
     /**
-     * The unresolved conflict on `tripId` holding `localYaml`, if any — what 行程管理 renders
+     * The unresolved conflict on `tripId` holding `localYaml`, if any — what `行程管理` renders
      * its decision strip from, and what every path that could transfer checks before acting.
      *
      * Three things raise one. A sync that ran into it this session. A `diverged` record,
      * which is the state a reload leaves behind; without it the strip would disappear while
      * the record that raised it still decides `push`. And a divergence the last listing
-     * already shows, so the strip is up when 行程管理 opens rather than after a tap on a
-     * button that offered 上傳; the answers in the strip all force a side, so none of them
+     * already shows, so the strip is up when `行程管理` opens rather than after a tap on a
+     * button that offered `上傳`; the answers in the strip all force a side, so none of them
      * needs a sync to have raised the conflict first.
      */
     conflictFor(tripId: string, localYaml: string): SyncConflict | null {
@@ -539,7 +539,7 @@ class GDriveSyncState {
     }
 
     /**
-     * What the 行程管理 cloud button's next tap means, so the decision lives with the
+     * What the `行程管理` cloud button's next tap means, so the decision lives with the
      * state it reads instead of being reassembled from exported flags.
      *
      * A conflict and a signed-out user are unambiguous. Otherwise `tripSyncState` tells
@@ -581,7 +581,7 @@ class GDriveSyncState {
         if (cached) return cached;
 
         if (mode === "cache-only" || !this.isConnected) {
-            // What follows a background path stopping here is a tap on 重新連線.
+            // What follows a background path stopping here is a tap on `重新連線`.
             if (this.isConnected) void this.prepareSignIn();
             throw new Error("尚未登入 Google 或登入憑證已過期");
         }
@@ -724,7 +724,7 @@ class GDriveSyncState {
                 this.lastRefreshAt = Date.now();
                 this.cloudListState = "ready";
                 // Flush pending local origin decisions before adopting from the listing so a
-                // queued 保留本機版本 or 停止追蹤 reaches Drive instead of being skipped or lost.
+                // queued `保留本機版本` or `停止追蹤` reaches Drive instead of being skipped or lost.
                 await this.flushPendingOriginPushes(token, files);
                 const localTrips = listLocalTrips();
                 const localByProfile = new Map(localTrips.map((t) => [t.profileId, t.yaml]));
@@ -825,7 +825,7 @@ class GDriveSyncState {
     }
 
     /**
-     * 按一下同步 — the one sync operation. Reconciles a trip with its Drive copy and
+     * One tap on `同步` — the one sync operation. Reconciles a trip with its Drive copy and
      * reports what it did.
      *
      * Never destructive on its own: a divergence surfaces as `conflict` with the record
@@ -835,9 +835,9 @@ class GDriveSyncState {
      * download it rejects cannot leave the trip claiming to hold a version it never took.
      *
      * `checkOnly` transfers nothing in either direction: it arms `pendingTransfer` so
-     * 行程管理's button can offer 下載/上傳 as its own tap. That covers the push side too —
+     * `行程管理`'s button can offer `下載`/`上傳` as its own tap. That covers the push side too —
      * a clean trip decides `push` exactly when its Drive file has gone, and re-creating a
-     * file the user deleted is not something a button labelled 比對 may do on its own.
+     * file the user deleted is not something a button labelled `比對` may do on its own.
      */
     async sync(
         localYaml: string,
@@ -1019,7 +1019,7 @@ class GDriveSyncState {
 
     /**
      * Uploads `file` into `trip`'s Drive folder as an attachment of `date` — edit mode's
-     * 上傳附件, as `trip:sync attach` does — and hands back what the YAML keeps of it, or null
+     * `上傳附件`, as `trip:sync attach` does — and hands back what the YAML keeps of it, or null
      * after saying why not. Only on a token already in hand: choosing the file has spent the
      * tap a sign-in popup would need, so the button signs in first when there is none.
      */

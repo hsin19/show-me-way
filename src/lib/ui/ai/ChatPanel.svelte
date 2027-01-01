@@ -34,11 +34,11 @@
         aiChat.bindTrip(tripData.trip.id);
     });
 
-    // Mirrors the stored key as a rune, so saving or clearing it in App 設定 is
+    // Mirrors the stored key as a rune, so saving or clearing it in `App 設定` is
     // reflected here without a reload.
     let apiKey = $state<string | null>(loadGeminiApiKey());
 
-    // The same helper App 設定's picker runs on, so the two cannot disagree about
+    // The same helper `App 設定`'s picker runs on, so the two cannot disagree about
     // which model is default.
     const modelPicker = createModelPicker(() => apiKey);
 
@@ -108,7 +108,7 @@
         scrollEl?.scrollTo({ top: scrollEl.scrollHeight, behavior: "smooth" });
     }
 
-    // The card only turns 已套用 on App's `true` — it revalidates, and can refuse.
+    // The card only turns `已套用` on App's `true` — it revalidates, and can refuse.
     function applyEdit(message: UiMessage) {
         if (!message.edits || message.editApplied) return;
         // Re-run on the trip as it is now, not the snapshot the diff was drawn from: a check-in,
@@ -157,7 +157,7 @@
         </div>
     {:else if modelPicker.error}
         <!-- Blocking, not a banner over a live composer: the models call hits the
-             same host as the chat, so if it failed, sending would fail too. 重試 is
+             same host as the chat, so if it failed, sending would fail too. `重試` is
              offered because the cause may be a network blip, which would otherwise
              dead-end on a settings page with nothing wrong to fix. -->
         <div
@@ -222,7 +222,7 @@
                 <!-- appearance-none because WebKit ignores min-height and vertical padding on a
                      native select: on the installed iOS PWA it stayed 20px tall. The chevron
                      the native control would draw is drawn here instead. A .btn-secondary, as
-                     the overview's 切換行程 is; the list it opens is still the native one. -->
+                     the overview's `切換行程` is; the list it opens is still the native one. -->
                 <div class="relative max-w-[10rem]">
                     <select
                         bind:value={modelPicker.selected}

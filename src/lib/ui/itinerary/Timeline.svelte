@@ -71,7 +71,7 @@
 
     let actionsOpen = $state(false);
 
-    // Every other day of the draft, for an event's 移到… picker.
+    // Every other day of the draft, for an event's `移到…` picker.
     const moveTargets = $derived(
         (tripEdit.draft?.days ?? [])
             .filter((d) => d.date !== dayData.date)

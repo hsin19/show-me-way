@@ -17,7 +17,7 @@
 
     let { hotels, todayIso, driverPrompt, mapProvider, onEnlarge }: Props = $props();
 
-    // Shared with Timeline and the 報平安 report, so a changeover day cannot end up
+    // Shared with Timeline and the day report, so a changeover day cannot end up
     // marking both hotels.
     function isCurrentStay(hotel: HotelInfo): boolean {
         return isOvernightStay(hotel, todayIso);

@@ -2,7 +2,7 @@ import { screen } from "@testing-library/dom";
 import { test } from "vite-plus/test";
 import { launchApp, navTab } from "./harness";
 
-// The one theme case that is app logic rather than theme resolution: App 設定 holds
+// The one theme case that is app logic rather than theme resolution: `App 設定` holds
 // the theme picker, and it must stay reachable when the trip failed to load. The rest
 // of e2e/tests/theme.spec.ts checks the theme resolved at load — by index.html's
 // pre-paint script and main.ts's initTheme(), neither of which runs here, since the

@@ -20,9 +20,9 @@
 
     interface Props {
         event: TimelineEvent;
-        /** The day the card sits on, so a `start` / `end` there shows its time of day alone; absent in 住宿. */
+        /** The day the card sits on, so a `start` / `end` there shows its time of day alone; absent in `住宿`. */
         day?: string;
-        /** Replaces the time chip's text, for a hotel's 退房 / 回飯店休息 node. */
+        /** Replaces the time chip's text, for a hotel's `退房` / `回飯店休息` node. */
         timeLabel?: string;
         /** From `classifyTimelineEvents`; null styles nothing. */
         timeStatus?: EventTimeStatus | null;

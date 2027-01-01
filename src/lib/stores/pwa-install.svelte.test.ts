@@ -275,7 +275,7 @@ describe("pwa-install module", () => {
             fireInstallPrompt(win, createInstallEvent());
             vi.advanceTimersByTime(FALLBACK_DELAY_MS);
             expect(toastModule.toast.items).toHaveLength(0);
-            // The event is still captured — App 設定 can offer the button on demand.
+            // The event is still captured — `App 設定` can offer the button on demand.
             expect(pwa.canPromptPwaInstall()).toBe(true);
         });
 

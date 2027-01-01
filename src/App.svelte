@@ -42,7 +42,7 @@
         activeTab = "tools";
     }
 
-    /** The drawer has no editor of its own, so an invalid download is handed to 行程管理's. */
+    /** The drawer has no editor of its own, so an invalid download is handed to `行程管理`'s. */
     async function loadCloudTripFromOverview(fileId: string, fileName: string) {
         const outcome = await tripStore.loadCloudTrip(fileId, fileName);
         if (outcome?.kind === "landed") activeTab = "itinerary";
@@ -135,7 +135,7 @@
                 </p>
             </div>
         {:else if activeTab === "tools"}
-            <!-- 工具 tab renders even on a YAML load error so 行程管理 stays
+            <!-- `工具` tab renders even on a YAML load error so `行程管理` stays
                  reachable to fix the data; trip-dependent pages hide instead. -->
             <ToolsTab bind:tab={toolsTab} hasTrip={!!tripStore.data}>
                 {#snippet prep()}

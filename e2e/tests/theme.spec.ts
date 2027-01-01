@@ -9,12 +9,12 @@ import { expect, seedItinerary, test } from "./fixtures";
 //
 // All of them need a real browser. The app tests mount App.svelte alone, so neither
 // the boot script nor main.ts's initTheme() runs there, and happy-dom loads no CSS:
-// - 淺色, 深色 and 跟隨系統: the theme resolved at load and the computed accent; 淺色
-//   also both theme-color metas, 跟隨系統 an OS switch mid-session;
+// - `淺色`, `深色` and `跟隨系統`: the theme resolved at load and the computed accent; `淺色`
+//   also both theme-color metas, `跟隨系統` an OS switch mid-session;
 // - the unset default: the theme resolved at load with nothing stored;
 // - the settings round trip: the computed accent, and a reload that re-runs the boot path;
 // - WCAG AA and the scrim: computed CSS tokens.
-// That App 設定 survives a load error is src/app-tests/theme.test.ts.
+// That `App 設定` survives a load error is src/app-tests/theme.test.ts.
 
 const THEME_KEY = "showmeway_theme";
 
@@ -107,7 +107,7 @@ test("設定頁：切換主題並在重新載入後保留", async ({ page }) => 
     await page.getByRole("button", { name: "App 設定", exact: true }).click();
     await expect(page.getByRole("heading", { level: 3, name: "外觀" })).toBeVisible();
 
-    // 跟隨系統 is the default, so it starts selected even with nothing stored.
+    // `跟隨系統` is the default, so it starts selected even with nothing stored.
     const group = page.getByRole("radiogroup", { name: "外觀主題" });
     await expect(group.getByRole("radio", { name: "跟隨系統" })).toHaveAttribute(
         "aria-checked",
@@ -123,7 +123,7 @@ test("設定頁：切換主題並在重新載入後保留", async ({ page }) => 
 });
 
 // Three of these were below AA when the light palette was first written (accent
-// on its own chip fill, muted on the page, and 預訂), so this is a guard, not a
+// on its own chip fill, muted on the page, and `預訂`), so this is a guard, not a
 // formality — every color here carries information rather than decoration.
 test("兩個主題的資訊性文字都要通過 WCAG AA", async ({ page }) => {
     await seedItinerary(page);

@@ -7,7 +7,7 @@
 // two copies to reconcile.
 //
 // `.svelte.ts` because whether an install is on offer must be a rune —
-// `beforeinstallprompt` can land while App 設定 is already open, and the button
+// `beforeinstallprompt` can land while `App 設定` is already open, and the button
 // has to appear (and later disappear) without a remount.
 
 import { appStorage } from "$lib/infra/storage/app-storage";
@@ -103,8 +103,8 @@ export async function promptPwaInstall(): Promise<boolean> {
 }
 
 /**
- * What the toast's 安裝 button does. Chromium installs from here; everywhere else
- * the only route is the per-browser instructions on App 設定.
+ * What the toast's `安裝` button does. Chromium installs from here; everywhere else
+ * the only route is the per-browser instructions on `App 設定`.
  */
 export function handleInstallAction(): void {
     if (canPromptPwaInstall()) void promptPwaInstall();

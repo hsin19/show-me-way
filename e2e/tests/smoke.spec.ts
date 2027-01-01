@@ -1,12 +1,12 @@
 import { expect, seedItinerary, test } from "./fixtures";
 
-// The one smoke case that needs a real browser: that the 總覽 chip stays put while
+// The one smoke case that needs a real browser: that the `總覽` chip stays put while
 // the day chips scroll, and that selecting it leaves their scroll alone, is layout
 // (scrollLeft and client rects), which happy-dom does not compute. The rest of the smoke suite — boot, fallback template, day switching,
 // check-in and checklist persistence, the error screen — runs in-process in
 // src/app-tests/smoke.test.ts.
 
-// TabPager renders the 總覽 chip OUTSIDE the scroller (pinnedCount=1), so it
+// TabPager renders the `總覽` chip OUTSIDE the scroller (pinnedCount=1), so it
 // cannot scroll away however long the trip is. Asserted structurally rather than
 // by offset: the point is that it is not part of the scrolling content.
 test("日程列：總覽 chip 不隨日期捲動離開，切到總覽也不把日期捲回開頭", async ({ page }) => {

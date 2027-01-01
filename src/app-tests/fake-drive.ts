@@ -1,9 +1,9 @@
 import { yamlFingerprint } from "$lib/domain/utils";
 import type { AppPage } from "./harness";
 
-// 一個「有狀態的假 Drive」：所有 googleapis.com 端點都由它接手，檔案內容存在測試進程裡、
-// 會隨 POST / PATCH / DELETE 真的變動 —— 所以 push → pull → conflict 是真的往返一輪，
-// 而不是每個呼叫各回一份罐頭。
+// A stateful fake Drive: it answers every googleapis.com endpoint, and the file contents live in
+// the test process and really change with POST / PATCH / DELETE — so push → pull → conflict is a
+// real round trip, not a canned response per call.
 
 const FAKE_FOLDER_ID = "folder-showmeway";
 
@@ -12,19 +12,27 @@ export interface FakeFile {
     name: string;
     content: string;
     trashed?: boolean;
-    /** 對應 Drive appProperties.startDate —— 決定切換器要不要把它摺起來 */
+    /** Drive's appProperties.startDate — decides whether the switcher folds it away */
     startDate?: string;
-    /** 對應 appProperties.showmewayTripId —— 重新綁定就是靠它認出「同一趟行程」 */
+    /** appProperties.showmewayTripId — what rebinding recognizes "the same trip" by */
     tripId?: string;
-    /** 上傳／PATCH 寫進來的其他 appProperties（分享連結就走這裡），null 代表清掉 */
+    /**
+     * Other appProperties written by an upload / PATCH (share links travel here); null clears one
+     */
     props?: Record<string, string>;
-    /** 所在的資料夾；沒指定的初始檔案會各自放進一個屬於它那趟行程的資料夾 */
+    /** The folder it is in; an initial file without one gets a folder of its own trip */
     parents?: string[];
-    /** Drive 記的標籤，預設是 app 自己寫的 text/yaml；別的工具寫進來的可能是別的 */
+    /**
+     * The label Drive keeps, by default the text/yaml the app itself writes; another tool's may
+     * differ
+     */
     mimeType?: string;
 }
 
-/** 附件：分段上傳（resumable）進來的檔案，跟行程檔分開記，不算進 `counts().uploads` */
+/**
+ * Attachments: files that arrive by resumable upload, kept apart from trip files and not in
+ * `counts().uploads`
+ */
 interface FakeAttachment {
     id: string;
     name: string;
@@ -33,7 +41,7 @@ interface FakeAttachment {
     trashed?: boolean;
 }
 
-/** 每趟行程自己的資料夾：靠 appProperties.showmewayTripId 找，不是靠名稱 */
+/** Each trip's own folder: found by appProperties.showmewayTripId, not by its name */
 interface FakeFolder {
     id: string;
     name: string;
@@ -42,25 +50,29 @@ interface FakeFolder {
 }
 
 export interface FakeDrive {
-    /** 測試中途改雲端那一側，模擬另一台裝置寫入 */
+    /** Changes the cloud side mid-test, as another device writing would */
     write: (id: string, content: string) => void;
     read: (id: string) => string | undefined;
     list: () => FakeFile[];
-    /** 每個端點被打了幾次：上傳、下載用來驗「按下去之前什麼都沒送」，清單用來確定開啟時那一輪已經問過 */
+    /**
+     * How often each endpoint was called: uploads and downloads prove nothing was sent before the
+     * tap, listings that the round at startup has asked
+     */
     counts: () => { uploads: number; downloads: number; listings: number };
-    /** 檔案上被寫進去的 appProperties —— 分享連結是 metadata，不在內容裡 */
+    /** The appProperties written to a file — a share link is metadata, not part of the content */
     props: (id: string) => Record<string, string>;
-    /** ShowMeWay 底下的行程資料夾，包括替預先放好的檔案建的 */
+    /** The trip folders under ShowMeWay, including those made for files put there beforehand */
     folders: () => FakeFolder[];
-    /** 上傳進來的附件 */
+    /** Uploaded attachments */
     attachments: () => FakeAttachment[];
 }
 
 /**
- * Drive 的 md5Checksum 的替身。app 自己從不算 md5（`crypto.subtle` 沒有 MD5），只拿它跟
- * 自己記下的值比「變了沒」，所以只要內容一變它就跟著變，哪種雜湊都一樣；src 的 tsconfig
- * 沒有 node 型別，用不到 node:crypto。加前綴讓它跟 contentHash（同一個 yamlFingerprint）
- * 永遠不相等 —— app 若把兩者拿錯來比，不會碰巧通過。
+ * Stands in for Drive's md5Checksum. The app never computes an md5 itself (`crypto.subtle` has no
+ * MD5); it only compares this with the value it noted before to see whether it changed. So it just
+ * has to change whenever the content does, and any hash will do; src's tsconfig has no node types,
+ * so node:crypto is out. The prefix keeps it from ever equalling contentHash (the same
+ * yamlFingerprint) — an app that compared the wrong two would not pass by luck.
  */
 export function md5Of(content: string): string {
     return `md5-${yamlFingerprint(content)}`;
@@ -73,10 +85,14 @@ function json(body: unknown, status = 200): Response {
     });
 }
 
-/** 在 `page` 上接手 googleapis.com。要在 `goto` 之前裝：app 一開啟就會列清單。 */
+/**
+ * Answers googleapis.com on `page`. Install it before `goto`: the app lists files as soon as it
+ * opens.
+ */
 export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeDrive {
     const folders = new Map<string, FakeFolder>();
-    // app 只讀行程資料夾裡的 YAML，所以預先放好的檔案也要在一個裡面，跟真的 Drive 一樣。
+    // The app only reads YAML inside trip folders, so files put here beforehand are in one too, as
+    // on the real Drive.
     const files = new Map(
         initial.map((f) => {
             if (f.parents) return [f.id, { ...f }];
@@ -93,7 +109,8 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
     let nextId = 1;
     let uploads = 0;
     const attachments: FakeAttachment[] = [];
-    // 分段上傳：POST 開一個工作拿到上傳位址，再 PUT 內容到那個位址
+    // Resumable upload: POST opens a job and returns an upload address, then PUT sends the content
+    // there
     const sessions = new Map<string, { name: string; parents: string[] }>();
     let downloads = 0;
     let listings = 0;
@@ -106,16 +123,18 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
         md5Checksum: md5Of(f.content),
         trashed: !!f.trashed,
         appProperties: {
-            // 沒指定就不帶：真的 Drive 上，沒記 tripId 的檔案就是「看不出是哪趟」，不是某個佔位 id。
+            // Left out when not given: on the real Drive a file without a tripId is one that cannot
+            // be told apart, not one with a placeholder id.
             ...(f.tripId ? { showmewayTripId: f.tripId } : {}),
-            // 真的算，不是寫死：假 Drive 每次被寫入都會重算，行為才跟真的 Drive 一致。
+            // Really computed, not hard-coded: the fake Drive recomputes it on every write, as the
+            // real one would.
             contentHash: yamlFingerprint(f.content),
             ...(f.startDate ? { startDate: f.startDate } : {}),
             ...(f.props ?? {}),
         },
     });
 
-    // Drive 的 appProperties 是合併寫入：沒提到的 key 留著，值為 null 的 key 被清掉。
+    // Drive merges appProperties on write: keys not mentioned stay, keys set to null are cleared.
     const mergeProps = (f: FakeFile, incoming: Record<string, string | null> | undefined) => {
         if (!incoming) return;
         f.props ??= {};
@@ -125,7 +144,7 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
         }
     };
 
-    // multipart/related：part[1] 是 JSON metadata，part[2] 是空行之後的 YAML
+    // multipart/related: part[1] is the JSON metadata, part[2] is the YAML after the blank line
     const parseMultipart = (body: string, boundary: string) => {
         const parts = body.split(`--${boundary}`);
         const head = parts[1]!;
@@ -190,7 +209,8 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
             return json(meta(files.get(id)!));
         }
 
-        // 行程 YAML、ShowMeWay 底下的資料夾、某趟行程的資料夾、ShowMeWay 本身，四種搜尋共用 files?q=。
+        // Four searches share files?q=: trip YAML, folders under ShowMeWay, one trip's folder, and
+        // ShowMeWay itself.
         if (url.pathname === "/drive/v3/files" && url.searchParams.has("q")) {
             const q = url.searchParams.get("q")!;
             const parents = [...q.matchAll(/'([^']+)' in parents/g)].map((m) => m[1]!);
@@ -256,7 +276,8 @@ export function installFakeDrive(page: AppPage, initial: FakeFile[] = []): FakeD
             downloads++;
             return new Response(file.content, { headers: { "Content-Type": "text/yaml" } });
         }
-        // metadata-only PATCH：分享連結的寫入、丟進垃圾桶，都不該動到內容，也不該重算 contentHash
+        // Metadata-only PATCH: writing a share link or moving to the trash must not touch the
+        // content, nor recompute contentHash
         if (method === "PATCH") {
             const body = JSON.parse((await request.text()) || "{}") as {
                 appProperties?: Record<string, string | null>;

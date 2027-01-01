@@ -30,7 +30,7 @@
     let tone = $derived(`${fill} ${edge}`);
 
     // The weekday belongs on the date line, at the same size and weight: it is part
-    // of the date, and next to the day number a bare 一/二/三 reads as a second digit.
+    // of the date, and next to the day number a bare `一`/`二`/`三` reads as a second digit.
     // 88px is what the widest pair ("04/04 六", 66.1px) needs inside p-2 — remeasure
     // before shrinking it.
     let parts = $derived(splitDayDate(date));

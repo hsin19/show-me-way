@@ -44,7 +44,7 @@
         onSelectDay: (day: number) => void;
         /** Ask App to open the fullscreen card; this component never renders a layer of its own. */
         onEnlarge: (card: EnlargedCard) => void;
-        /** Deep-links out of the phase card into a 工具 sub-page. */
+        /** Deep-links out of the phase card into a `工具` sub-page. */
         onOpenPrepare: () => void;
         onShare: () => void;
         /** Building a share link is a hop round trip now, so the button disables while it runs. */
@@ -502,7 +502,7 @@
     {/each}
 </div>
 
-<!-- Hotels live here rather than in 工具: mid-trip this is the panel you are
+<!-- Hotels live here rather than in `工具`: mid-trip this is the panel you are
      already on, so the driver card stays one tap away. -->
 {#if draftTrip}
     {@render editingHotels(draftTrip)}

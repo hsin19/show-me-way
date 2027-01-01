@@ -1,6 +1,6 @@
 # AGENTS.md
 
-ShowMeWay (下面一way) is a YAML-driven travel itinerary PWA (Svelte 5 runes, TypeScript, Vite+, Tailwind v4, valibot, Vitest, Playwright; `pnpm`). User-facing copy and validation errors are Traditional Chinese.
+ShowMeWay, `下面一way`, is a YAML-driven travel itinerary PWA (Svelte 5 runes, TypeScript, Vite+, Tailwind v4, valibot, Vitest, Playwright; `pnpm`). User-facing copy and validation errors are Traditional Chinese.
 
 Run `pnpm run check:slim` after every change. `pnpm run check`, for before a pull request, adds the e2e tests, so it runs what CI runs. Neither changes a file; `pnpm run fix` repairs what can be repaired.
 

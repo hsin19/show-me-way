@@ -7,14 +7,14 @@
 @custom-variant standalone (@media (display-mode: standalone));
 
 @theme {
-    /* Refined Dark（沉穩深藍）design tokens.
+    /* Refined Dark (a calm, deep blue) design tokens.
        `accent` is the ONLY interactive color; booked/must/option are semantic
        event-type colors and never mark interactive chrome. */
     --color-accent: #4cc2f7; /* sky — interactive: links, active states, CTAs */
     --color-accent-contrast: #06202e; /* text on solid accent surfaces */
-    --color-booked: #fbbf24; /* amber-400 — 預訂 events / checkout node */
-    --color-must: #fb7185; /* rose-400 — 必訪 events / today marker */
-    --color-option: #a78bfa; /* violet-400 — 備選 events */
+    --color-booked: #fbbf24; /* amber-400 — `booked` events / checkout node */
+    --color-must: #fb7185; /* rose-400 — `must-go` events / today marker */
+    --color-option: #a78bfa; /* violet-400 — `option` events */
     --color-positive: #34d399; /* emerald-400 — done / deposits / diff added */
     --color-danger: #fb7185; /* destructive hovers, errors, diff removed */
     --color-danger-contrast: #2b0a12; /* text on solid danger surfaces (error toasts) */
@@ -70,7 +70,7 @@
     color-scheme: dark;
 }
 
-/* 紙感淺色（Warm Paper）. Overrides every token whose meaning is theme-dependent;
+/* Warm Paper, the light theme. Overrides every token whose meaning is theme-dependent;
    `scrim` is deliberately absent because the enlarged-card blackout stays
    near-black in both themes. The translucent ramps flip from added white to
    added ink (#221d15, the palette's own near-black) — and `well`/`well-deep`
@@ -79,14 +79,14 @@
    script in index.html; this rule is un-layered on purpose so it outranks
    Tailwind's `@layer theme` defaults. */
 :root[data-theme="light"] {
-    /* 柿橘, a stop deeper than mockup B's #c2410c. Sky fails outright on paper
+    /* Persimmon orange, a stop deeper than mockup B's #c2410c. Sky fails outright on paper
        (≈1.8:1), but #c2410c only reached 4.70:1 on the card and dropped to
        3.8:1 once its own `bg-accent/15` chip fill sat behind it — under AA.
        orange-800 holds 6.7:1 on the card and 5.3:1 on the tint. */
     --color-accent: #9a3412;
     --color-accent-contrast: #fff8f2;
     /* yellow-800. mockup B's #a16207 measured 4.49:1 on the card — 0.01 short of
-       AA, and 預訂 badges are information, not decoration.
+       AA, and `booked` badges are information, not decoration.
        Kept yellower than `accent` so the two stay tellable apart on paper. */
     --color-booked: #854d0e;
     --color-must: #be123c;
@@ -160,7 +160,7 @@ body {
 
     /* The app's two buttons, each defined once so they cannot drift apart: the filled one
        for the action a section is for, the quiet one for an action beside the content
-       rather than leading it — the trip switcher, a card's ⋯ row, ＋ 新增…. Utilities
+       rather than leading it — the trip switcher, a card's ⋯ row, `＋ 新增…`. Utilities
        still win over both, so a caller adds w-full, border-dashed for an "add", a danger
        hover, or its own disabled look. */
     .btn-primary {

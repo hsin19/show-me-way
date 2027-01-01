@@ -1,5 +1,5 @@
 // The sender's memory of the persistent share link each trip has, keyed by profile slot
-// like the Drive binding is. Without it a second tap on 分享行程 would mint a second id
+// like the Drive binding is. Without it a second tap on `分享行程` would mint a second id
 // and a second key, and the QR code already printed would go on serving the old version.
 //
 // The record deliberately holds the decryption key next to the id. The privacy rule is

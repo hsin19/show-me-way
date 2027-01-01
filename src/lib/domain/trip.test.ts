@@ -219,7 +219,7 @@ describe("validateYaml — 結構與其餘 zh-TW 驗證", () => {
     });
 
     it("YAML 語法錯誤用繁中說明位置與修法，原始錯誤留在 cause", () => {
-        // 值裡有「: 」是手寫最常見的失誤
+        // A ": " inside a value is the most common slip when writing by hand
         const colon = `${validTripBlock}\ndays:\n  - date: '2027-01-01'\n    title: 京都: 一日遊\n`;
         expect(() => validateYaml(colon)).toThrow(
             /^YAML 語法錯誤（第 \d+ 行）：.*整段文字請用引號包起來/,
@@ -389,7 +389,7 @@ describe("validateYaml — 結構與其餘 zh-TW 驗證", () => {
         expect(parsed.days[0]?.day).toBe(1);
         expect(parsed.days[0]?.date).toBe("2026-10-01");
         expect(parsed.days[0]?.title).toBe("第一天行程");
-        // Day 2 (自動補齊)
+        // Day 2 (filled in automatically)
         expect(parsed.days[1]?.day).toBe(2);
         expect(parsed.days[1]?.date).toBe("2026-10-02");
         expect(parsed.days[1]?.title).toBe("自由活動");
@@ -579,8 +579,9 @@ describe("validateYaml — stops 形狀", () => {
 });
 
 describe("validateYaml — Markdown 欄位的形狀", () => {
-    // 這些欄位交給 markdown.ts 渲染，非文字會被靜靜丟掉而不是報錯，
-    // 所以驗證這一關要替作者攔下來。缺欄位仍然合法：一直都只是少一行字。
+    // markdown.ts renders these fields and silently drops what is not text instead of reporting an
+    // error, so validation has to stop it for the author. A missing field is still valid: it has
+    // only ever meant one line less.
     const plainEvent = [
         "",
         "      - time: '08:00'",
@@ -781,17 +782,19 @@ describe("serializeToYaml 與 round-trip", () => {
     });
 
     it("round-trip：兩次序列化字串相等", () => {
-        // validateYaml 會重新注入 _id，故比對序列化字串而非 deepEqual。
+        // validateYaml injects _id again, so compare the serialized strings instead of using
+        // deepEqual.
         const first = serializeToYaml(validateYaml(richYaml));
         const second = serializeToYaml(validateYaml(first));
         expect(second).toBe(first);
     });
 
-    // storage 只存 canonical：存過一次的 bytes 再存一次必須完全相同，否則每次 pull 或切換都會讀成本機有改動。
+    // Storage keeps only the canonical form: saving bytes that were saved once must give exactly
+    // the same bytes, or every pull or switch would read as changed on this device.
     it("canonical 是定點：補上的空白日、手排的欄位順序再存一次都不變", () => {
         const sources = [
             richYaml,
-            // 06-12 沒寫，會補一天空白日。
+            // 06-12 is not written, so a blank day is filled in.
             [
                 "trip:",
                 "  name: '跳過一天'",
@@ -832,7 +835,8 @@ describe("serializeToYaml 與 round-trip", () => {
         ).toBe(saved);
     });
 
-    // 同步記錄比的是 bytes：勾了又取消的項目，存出來要跟從沒勾過的一模一樣。
+    // The sync record compares bytes: an item ticked and unticked has to be saved exactly like one
+    // never ticked.
     it("未勾選是預設值：沒寫 checked 與 checked: false 存出來相同", () => {
         const unwritten = serializeToYaml(
             validateYaml(timelineYaml(" []") + "\ntodo:\n  - text: '換錢'"),

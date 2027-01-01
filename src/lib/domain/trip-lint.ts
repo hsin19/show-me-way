@@ -4,7 +4,7 @@ import { MARKDOWN_PATHS } from "./trip-schema";
 /*
  * What the schema accepts but the app shows wrong: Markdown where it renders literally, a
  * URL left bare, digits read as emphasis, a link no chip will open, a place with no map
- * button, a 退房 node the timeline already draws, an emoji where the owner wants none. `trip:validate` prints these, so whoever
+ * button, a `退房` node the timeline already draws, an emoji where the owner wants none. `trip:validate` prints these, so whoever
  * writes the YAML sees at check time what the phone would only show later. Prose is read
  * with the app's own parser and links with its own allowlist, so this cannot disagree
  * with what renders. It walks the parsed document before `normalizeTripData` sorts and

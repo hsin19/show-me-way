@@ -11,7 +11,7 @@ const BASE_ORIGIN = "http://localhost:8046";
 //
 // The install offer is pre-declined for the same reason: `pwa-install.svelte.ts`
 // raises it on a 3.5s timer in EVERY browser, so any test that outlives that
-// timer would get a toast over the bottom of the viewport — and its 安裝 / ✕
+// timer would get a toast over the bottom of the viewport — and its `安裝` / ✕
 // buttons are `pointer-events-auto`, so they swallow taps aimed at the nav.
 // Written unconditionally (unlike the itinerary seed): nothing in the app ever
 // reads this key back expecting its own value.
@@ -46,8 +46,9 @@ export async function seedItinerary(page: Page, yaml: string = FIXTURE_YAML): Pr
     );
 }
 
-// 本機 dist/ 可能包含個人的 itinerary.local.yaml（gitignored）；強制 404 讓
-// 回退鏈一定跳過它，行為與乾淨的 CI 環境一致（page.route 優先於 context 層的攔截）。
+// A local dist/ may contain the personal itinerary.local.yaml (gitignored); a forced 404 makes the
+// fallback chain always skip it, as in a clean CI environment (page.route wins over interception on
+// the context).
 export async function stubMissingLocalItinerary(page: Page): Promise<void> {
     await page.route("**/itinerary.local.yaml", (route) =>
         route.fulfill({ status: 404, body: "not found" }),

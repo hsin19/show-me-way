@@ -31,9 +31,9 @@ export interface TripOrigin {
     takenHash?: string;
     /** ISO date-time `takenHash` or link credentials last changed, for cross-device adoption order. */
     updatedAt?: string;
-    /** True once the user chose 停止追蹤 on this slot; kept as a tombstone so Drive never re-adopts an older origin. */
+    /** True once the user chose `停止追蹤` on this slot; kept as a tombstone so Drive never re-adopts an older origin. */
     untracked?: boolean;
-    /** True when a local origin change (e.g. 保留本機版本 or 停止追蹤) still needs to be patched onto Drive. */
+    /** True when a local origin change (e.g. `保留本機版本` or `停止追蹤`) still needs to be patched onto Drive. */
     pendingPush?: boolean;
 }
 

@@ -1,6 +1,6 @@
 /**
  * The one place a `ShareLink` becomes YAML text. Both import paths — the URL hash
- * at startup and a link pasted into 行程管理's editor — call this, so the failure
+ * at startup and a link pasted into `行程管理`'s editor — call this, so the failure
  * classification and its zh-TW copy live once. The two used to be written twice
  * and had already drifted apart in the same commit.
  */

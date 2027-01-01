@@ -283,7 +283,7 @@ describe("sync: pulling", () => {
     it("pulls an edit made outside this app, whose published hash is stale", async () => {
         // Someone edited the YAML in Drive itself: the bytes moved, but contentHash still
         // names the copy this app last wrote — which is exactly what is on this device.
-        // Trusting the hash here would report 已是最新 and overwrite them on the next push.
+        // Trusting the hash here would report `已是最新` and overwrite them on the next push.
         const agreedHash = yamlFingerprint(YAML_A);
         gdrive.saveTripSyncMap({
             [TRIP]: {
@@ -404,7 +404,7 @@ describe("sync: checkOnly", () => {
         await sync.sync(YAML_A, TRIP, { checkOnly: true });
         expect(sync.cloudActionFor(TRIP, YAML_A)).toEqual({ kind: "download" });
 
-        // The user typed an edit before tapping 下載: local is now dirty too, so the
+        // The user typed an edit before tapping `下載`: local is now dirty too, so the
         // follow-up call must land on "conflict", not blindly overwrite it.
         const res = await sync.sync(YAML_B, TRIP);
 
@@ -1149,7 +1149,7 @@ describe("remoteStatusFor", () => {
         createDriveStub({ list: [] });
         await sync.refreshFiles({ force: true });
 
-        // A vanished cloud copy is a decision for the 同步 button, not a background notice.
+        // A vanished cloud copy is a decision for the `同步` button, not a background notice.
         expect(sync.remoteStatusFor(TRIP, YAML_A)).toBeNull();
     });
 });
@@ -1435,7 +1435,7 @@ describe("sync: the share link rides in appProperties", () => {
             }),
         );
         await loadSync();
-        // Token expired while user chose 停止追蹤 → queued as pendingPush.
+        // Token expired while user chose `停止追蹤` → queued as pendingPush.
         gdrive.clearCachedAccessToken();
         const { tripOrigins } = await import("./trip-origin.svelte");
         tripOrigins.untrack(TRIP);

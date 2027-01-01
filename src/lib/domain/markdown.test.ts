@@ -214,7 +214,7 @@ describe("parseMarkdown", () => {
         expect(blocks("- 羅馬\n  - 競技場\n  先寄行李\n- 佛羅倫斯")).toEqual([
             "ul: 羅馬 [ul: 競技場⏎先寄行李] | 佛羅倫斯",
         ]);
-        // The shape gemini-3.6-flash wrote for 五漁村's rainy-day options.
+        // The shape gemini-3.6-flash wrote for the Cinque Terre's rainy-day options.
         expect(
             blocks(
                 "* **搭火車串村**\n  村落之間多在隧道\n  * **品嚐白酒**\n  * **海景咖啡館**\n* **教堂巡禮**",

@@ -34,7 +34,7 @@
 
     let cancelEl = $state<HTMLButtonElement>();
 
-    // Focus lands on 取消 (the safe default) when the bar appears: half the callers
+    // Focus lands on `取消` (the safe default) when the bar appears: half the callers
     // swap their trigger button out for this bar, which otherwise drops keyboard
     // focus to <body>, and screen readers get no announcement at all without it.
     // On unmount, focus returns to wherever it was IF that element survived — for

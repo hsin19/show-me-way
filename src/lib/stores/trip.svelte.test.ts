@@ -1416,7 +1416,7 @@ days:
         expect(tripOrigins.linkFor(profileId)).toEqual({ id: "wxyz9876", key: LINK.key });
     });
 
-    // 兩份都留 lands the editor's draft first, so the offer has to outlive that save.
+    // `兩份都留` lands the editor's draft first, so the offer has to outlive that save.
     it("keeps both even when the editor's draft was landed just before", async () => {
         await stubLinkPayload(received.replace("抵達機場", "抵達車站"));
         tripOrigins.markShared(profileId, LINK, received);

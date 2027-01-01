@@ -23,7 +23,7 @@
     import { signInButton } from "./sign-in-button";
 
     // Rendered by two hosts, so an edit here changes both: collapsed at the top of
-    // 行程管理, where it owns `expanded`, and forced open in TripOverview's drawer,
+    // `行程管理`, where it owns `expanded`, and forced open in TripOverview's drawer,
     // where the host owns it via `onToggleExpand`.
     interface Props {
         activeTripName: string;
@@ -140,7 +140,7 @@
         if (expanded && gdriveSync.isConnected) void gdriveSync.refreshFiles();
     });
 
-    // Only 行程管理 needs this — TripOverview's drawer unmounts the whole component — but
+    // Only `行程管理` needs this — TripOverview's drawer unmounts the whole component — but
     // the reset has to hold in both hosts.
     $effect(() => {
         if (!expanded) showEarlierCloudTrips = false;
@@ -239,7 +239,7 @@
     </button>
     {#if expanded}
         <div class="mt-2 space-y-1.5 animate-fade-in">
-            <!-- 1. 本機其他行程 (日期近者優先) -->
+            <!-- 1. Other trips on this device (nearest dates first) -->
             {#each sortedProfiles as profile (profile.id)}
                 {#if confirmingDeleteProfileId === profile.id}
                     {const cloudCopy = $derived(
@@ -298,7 +298,7 @@
                 {/if}
             {/each}
 
-            <!-- 2. 雲端：清單／讀取中／重新連線／登入，恆為四者之一 -->
+            <!-- 2. Cloud: the list / loading / reconnect / sign in, always exactly one of the four -->
             {#if cloudSlot === "list"}
                 {#each shownCloudFiles as file (file.id)}
                     {#if confirmingCloudFileId === file.id}
@@ -390,12 +390,12 @@
                 </button>
             {/if}
 
-            <!-- 3. 新增行程 -->
+            <!-- 3. Add a trip -->
             <button type="button" onclick={handleCreate} class="btn-secondary w-full border-dashed">
                 <Plus size={14} aria-hidden="true" /> 新增行程
             </button>
 
-            <!-- 4. 圖示說明 -->
+            <!-- 4. Icon legend -->
             {#if legend.synced || legend.shared || legend.received}
                 <p
                     class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 pt-0.5 text-[10px] text-text-muted"

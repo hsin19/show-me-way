@@ -1,7 +1,7 @@
 <script lang="ts">
     // Unified remote-sync card for the active trip (git-style two remotes: personal Google Drive
     // as `origin`, plus either the published share link `share` or the received `upstream` link).
-    // Keeping both remotes together in 行程管理 makes "where does this trip live outside this
+    // Keeping both remotes together in `行程管理` makes "where does this trip live outside this
     // device, and which side is behind?" answerable at a glance.
 
     import { buildShortShareUrl } from "$lib/domain/share";

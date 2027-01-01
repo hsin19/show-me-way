@@ -27,7 +27,7 @@
 </script>
 
 <!-- Bare chips, so the caller can group them in one row with any extra `links`.
-     No directions chip on purpose: the map app's own 前往 button is one tap away
+     No directions chip on purpose: the map app's own `前往` button is one tap away
      and always knows the travel mode. -->
 {#if mapUrl}
     <LinkChip label="Map" url={mapUrl} />

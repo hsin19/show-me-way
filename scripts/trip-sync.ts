@@ -64,7 +64,7 @@ import { dump as dumpYaml } from "js-yaml";
  * edit. Like the app it transfers only on an explicit checkout, pull, push or attach. The
  * `$lib` imports resolve through `resolve-hooks.ts`, which the script preloads.
  *
- * `attach` uploads into the trip's Drive folder as edit mode's 上傳附件 does, but prints the
+ * `attach` uploads into the trip's Drive folder as edit mode's `上傳附件` does, but prints the
  * entry for the YAML instead of writing it: which event it belongs to is the editor's call,
  * and the working copy may be mid-edit.
  *
@@ -462,7 +462,7 @@ function describe(plan: CloudSyncPlan): string {
 }
 
 /**
- * Stores what an up_to_date plan proved, as the app's 比對 does. It transfers nothing, and
+ * Stores what an up_to_date plan proved, as the app's `比對` does. It transfers nothing, and
  * leaving the old base in place would make the next edit on either side read as a conflict.
  */
 function settle(tripId: string, plan: CloudSyncPlan): void {

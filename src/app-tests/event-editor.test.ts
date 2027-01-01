@@ -4,10 +4,13 @@ import { expect, test } from "vite-plus/test";
 import { installFakeDrive } from "./fake-drive";
 import { type AppPage, createPage, firstDayChip, launchApp, navTab, status } from "./harness";
 
-// 編輯模式：卡片標題旁的 ⋯ →「編輯行程」打開後，畫面換成整趟行程的草稿，每個字都直接是輸入框，
-// 事件可以插入、刪除、上下移動；改完按日期列右邊的 ✓ 一次存回 showmeway_user_yaml，一個復原退回
-// 全部。寫回的 bytes 用 canonical 形式比對整份：沒動到的欄位（早餐的多行 desc）要一個 byte 都不變，
-// 否則每次存檔都會被當成一次編輯。午餐用文字寫時間、晚班機用 start / end，兩種寫法可以互相切換。
+// Edit mode: once the ⋯ beside a card's title → `編輯行程` is opened, the screen shows a draft of the
+// whole trip in which every text is an input. Events can be inserted, deleted and moved up or down;
+// the ✓ at the right of the date row saves it all to showmeway_user_yaml at once, and one undo
+// takes all of it back. The bytes written are compared whole, in canonical form: a field nobody
+// touched (breakfast's multi-line desc) must not change by a single byte, or every save would count
+// as an edit. Lunch gives its time as text and the late flight as start / end; the two ways can be
+// switched between.
 
 const canonical = (yaml: string) => serializeToYaml(validateYaml(yaml));
 
@@ -95,7 +98,7 @@ test("改時間要等按完成才存、才依時間重排；沒動的欄位原�
     const page = await editMode();
 
     await page.fill(within(card("早餐")).getByLabelText("時間"), "13:00");
-    // 打字當下卡片不跳位置，也還沒寫回。
+    // While typing, the card does not move and nothing is written back yet.
     expect(editing()).toEqual(["早餐", "午餐", "晚班機"]);
     expect(stored()).toBe(ORIGINAL);
 
@@ -135,7 +138,7 @@ ${FLIGHT("19:00", "2099-03-01T21:00")}`),
 test("時間可以在起訖時間和文字之間切換，切過去會帶入原本寫的時間", async () => {
     const page = await editMode();
 
-    // 起訖時間排第一個：鼓勵用 App 讀得懂的寫法。
+    // Start and end times come first: that encourages the form the app can read.
     expect(
         within(within(card("午餐")).getByRole("group", { name: "時間寫法" }))
             .getAllByRole("button")
@@ -165,7 +168,8 @@ test("存不了的不放人走：卡片上說原因、toast 指出是哪一張�
     const page = await editMode();
 
     await page.fill(within(card("早餐")).getByLabelText("標題"), "");
-    // 標題清空的那張只剩說明可以認，從說明往上找它的卡片。
+    // The card whose title was cleared can only be told by its description, so find the card upward
+    // from there.
     const breakfast = screen.getByDisplayValue(/第一行/).closest<HTMLElement>(".panel")!;
     await page.user.click(within(card("午餐")).getByRole("button", { name: "文字" }));
     await page.fill(within(card("午餐")).getByLabelText("時間"), "");
@@ -197,7 +201,7 @@ test("事件可以插入、刪除、上下移動；手動排的順序存檔時�
 
     await page.user.click(within(card("晚班機")).getByRole("button", { name: "上移" }));
     expect(editing()).toEqual(["早餐", "晚班機", "午餐"]);
-    // 最上面那張不能再上移，最下面那張不能再下移。
+    // The top one cannot move up, and the bottom one cannot move down.
     expect(
         within(card("早餐")).getByRole<HTMLButtonElement>("button", { name: "上移" }).disabled,
     ).toBe(true);
@@ -214,7 +218,8 @@ test("事件可以插入、刪除、上下移動；手動排的順序存檔時�
     await page.fill(within(inserted).getByLabelText("標題"), "咖啡");
     await page.fill(within(inserted).getByLabelText("開始"), "20:00");
 
-    // 加了卻什麼都沒填的，存檔時直接拿掉，不擋人；只開了一列空的電話欄也算沒填。
+    // One that was added but never filled in is simply dropped on save, without stopping anyone; a
+    // single empty phone row counts as not filled in too.
     await page.user.click(screen.getByRole("button", { name: "新增事件" }));
     expect(editing()).toEqual(["早餐", "咖啡", "晚班機", ""]);
     const blank = titleInputs()[3]!.closest<HTMLElement>(".panel")!;
@@ -222,7 +227,8 @@ test("事件可以插入、刪除、上下移動；手動排的順序存檔時�
     await page.user.click(within(blank).getByRole("button", { name: "電話" }));
 
     await saved(page);
-    // 晚班機是手動移的、時間沒變，留在原地；咖啡 20:00 排在晚班機 19:00 前面不對，就位到它後面。
+    // The late flight was moved by hand and its time did not change, so it stays; coffee at 20:00
+    // is wrong before the late flight at 19:00, so it goes to its place after it.
     expect(order()).toEqual(["早餐", "晚班機", "咖啡"]);
     expect(stored()).toBe(
         TRIP(`${BREAKFAST("09:00")}${FLIGHT("19:00", "2099-03-01T21:00")}      - start: '2099-03-01T20:00'
@@ -235,7 +241,7 @@ test("事件的其他欄位：類型、當地名稱、條列、地點、連結�
     const page = await editMode();
     const lunch = () => card("午餐");
 
-    // 沒填的欄位收在「新增欄位」後面，選一個就收回去。
+    // Fields not filled in are behind `新增欄位`; picking one takes it off the list.
     const add = async (name: string) => {
         await page.user.click(within(lunch()).getByRole("button", { name: "新增欄位" }));
         await page.user.click(within(lunch()).getByRole("button", { name }));
@@ -249,7 +255,8 @@ test("事件的其他欄位：類型、當地名稱、條列、地點、連結�
     await add("連結");
     await page.fill(within(lunch()).getByLabelText("連結文字"), "官網");
     await page.fill(within(lunch()).getByLabelText("連結網址"), "https://example.com");
-    // 加了又刪的地點、只加不填的條列，都不會留下空殼。
+    // A place added and deleted again, or a bullet list added and never filled in, leaves no empty
+    // shell behind.
     await add("地點");
     await page.user.click(within(lunch()).getByRole("button", { name: "刪除這個地點" }));
     await add("條列");
@@ -279,12 +286,13 @@ test("電話、Email 各有自己的新增鈕，只打號碼或信箱，存成 t
 
     await add("電話");
     await page.fill(within(lunch()).getByLabelText("連結文字"), "訂位");
-    // 號碼裡有空白，chip 就不會顯示，所以存的時候拿掉。
+    // With a space in the number the chip would not show, so saving removes it.
     await page.fill(within(lunch()).getByLabelText("連結電話"), "+81 3 1234 5678");
     await add("Email");
     await page.fill(within(lunch()).getAllByLabelText("連結文字")[1]!, "客服");
     await page.fill(within(lunch()).getByLabelText("連結 Email"), "help@example.com");
-    // 還沒填號碼的那列也是電話欄；就這樣存，不會留下一個只有 tel: 的空殼。
+    // A row without a number yet is a phone row too; saving it as it is leaves no empty shell with
+    // only tel:.
     await add("電話");
     expect(within(lunch()).getAllByLabelText("連結電話")).toHaveLength(2);
 
@@ -308,7 +316,7 @@ test("電話欄還沒填號碼就切到工具再回來，回來還是電話欄�
     await page.user.click(within(lunch()).getByRole("button", { name: "新增欄位" }));
     await page.user.click(within(lunch()).getByRole("button", { name: "電話" }));
     await page.fill(within(lunch()).getByLabelText("連結文字"), "訂位");
-    // 切走再回來，編輯卡整張重建，留下來的只有草稿。
+    // Leaving the tab and coming back rebuilds the whole edit card; only the draft survives.
     await page.user.click(navTab("工具"));
     await page.user.click(navTab("行程"));
     await waitFor(() =>
@@ -401,7 +409,7 @@ test("總覽：行程名稱、城市、語言、地圖與住宿都能改，住�
     await page.fill(within(card("測試飯店")).getByLabelText("退房時間"), "10:00");
     await page.user.click(screen.getByRole("button", { name: "新增住宿" }));
     await page.fill(within(card("")).getByLabelText("標題"), "第二間飯店");
-    // 新的住宿從上一間的退房日接著住。
+    // A new hotel continues from the previous one's checkout day.
     expect(within(card("第二間飯店")).getByLabelText<HTMLInputElement>("入住日期").value).toBe(
         "2099-03-02",
     );
@@ -438,7 +446,8 @@ test("事件可以搬到別天：時刻不變、日期跟著換，到了那天�
 
     await page.user.click(dayChip(1));
     await screen.findByLabelText("這天的標題");
-    // 皮蒂宮 10:00 之後是午餐 12:00，晚班機 19:00 最後，不管搬過來的先後。
+    // Pitti Palace at 10:00, then lunch at 12:00, and the late flight at 19:00 last, whatever order
+    // they were moved in.
     expect(editing()).toEqual(["皮蒂宮", "午餐", "晚班機"]);
 
     await saved(page);
@@ -530,7 +539,8 @@ ${SECOND_DAY()}`),
 /** Edit mode on day 1, signed in to Drive with a token in hand, against a fake Drive. */
 async function editModeOnDrive() {
     const page = createPage({ yaml: ORIGINAL });
-    // 已連線、手上有 token：選完檔案那一下已經用掉點擊，不能再跳登入視窗。
+    // Connected, with a token in hand: choosing the file has already used up the tap, so no sign-in
+    // window may open.
     window.localStorage.setItem(
         "showmeway_gdrive_user",
         JSON.stringify({ email: "tester@example.com", name: "測試者" }),
@@ -548,7 +558,7 @@ async function editModeOnDrive() {
     return { page, drive };
 }
 
-/** Picks `fileName` for 早餐 and uploads it under `name`, or under the file's own name. */
+/** Picks `fileName` for `早餐` and uploads it under `name`, or under the file's own name. */
 async function uploadTo(page: AppPage, fileName: string, name?: string) {
     await page.user.upload(
         within(card("早餐")).getByLabelText("選擇附件檔案"),
@@ -566,7 +576,8 @@ test("編輯中可以把車票上傳到這趟的 Drive 資料夾：先取名，�
         within(card("早餐")).getByLabelText("選擇附件檔案"),
         new File(["%PDF-1.4"], "IMG_0123.pdf", { type: "application/pdf" }),
     );
-    // 名稱先填原檔名，上傳前改；送出去之前 Drive 上什麼都沒有。
+    // The name starts as the original file name and is changed before uploading; Drive has nothing
+    // until it is sent.
     expect(within(card("早餐")).getByLabelText<HTMLInputElement>("上傳檔名").value).toBe(
         "IMG_0123",
     );
@@ -621,11 +632,12 @@ test("只有編輯模式才有輸入框，住宿節點不能改；草稿切分�
     expect(screen.getAllByRole("button", { name: "標記為已完成" })).toHaveLength(3);
 
     await startEditing(page);
-    // 自動產生的「回飯店休息」照樣是字，打卡按鈕也收起來。
+    // The automatic `回飯店休息` stays text, and the check-in button is put away too.
     await waitFor(() => expect(titleInputs()).toHaveLength(3));
     expect(screen.getByText("回飯店休息")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "標記為已完成" })).toBeNull();
-    // 編輯中標題卡的 ⋯ 收起來，離開只走日期列右邊出現的 ✕ 和 ✓。
+    // While editing, the title card's ⋯ is put away; the only ways out are the ✕ and ✓ at the right
+    // of the date row.
     expect(screen.queryByRole("button", { name: "更多" })).toBeNull();
 
     await page.fill(within(card("早餐")).getByLabelText("說明"), "改過的說明");
@@ -646,7 +658,7 @@ test("只有編輯模式才有輸入框，住宿節點不能改；草稿切分�
     await waitFor(() => expect(titleInputs()).toHaveLength(0));
     expect(stored()).toBe(ORIGINAL);
 
-    // 什麼都沒改就不用問。
+    // Nothing changed, so there is nothing to ask.
     await startEditing(page);
     await page.user.click(screen.getByRole("button", { name: "取消" }));
     await waitFor(() => expect(titleInputs()).toHaveLength(0));
@@ -657,7 +669,8 @@ test("總覽也能進編輯模式，切到某一天就能改；展開的那排�
     const page = await launchApp(ORIGINAL);
     await screen.findByRole("heading", { level: 2, name: "編輯測試" });
 
-    // 分享和編輯都收在標題旁的 ⋯ 裡：兩個都不常用，卡片標題列留給讀的人。
+    // Sharing and editing are both inside the ⋯ beside the title: neither is used often, so the
+    // title row is left to the reader.
     await page.user.click(screen.getByRole("button", { name: "更多" }));
     expect(screen.getByRole("button", { name: "分享行程" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "編輯行程" })).toBeTruthy();
